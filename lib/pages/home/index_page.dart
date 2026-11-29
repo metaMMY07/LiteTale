@@ -28,7 +28,9 @@ import 'recommend_page.dart';
 import '../search_page.dart';
 
 class IndexPage extends StatefulWidget {
-  const IndexPage({super.key});
+  const IndexPage({super.key, this.sourceScope});
+
+  final String? sourceScope;
 
   @override
   State<IndexPage> createState() => _IndexPageState();
@@ -43,6 +45,14 @@ class _IndexPageState extends State<IndexPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
+  }
+
+  @override
+  void didUpdateWidget(covariant IndexPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sourceScope != oldWidget.sourceScope) {
+      _tabController.index = 0;
+    }
   }
 
   void _openSources() => Navigator.push(

@@ -309,7 +309,7 @@ class IosReaderBackButton extends StatelessWidget {
     this.keepGlassInSheets = false,
   });
 
-  static const double iosIconSize = 24;
+  static const double iosIconSize = AppleGlassActions.defaultIconSize;
 
   final VoidCallback onPressed;
   final String label;
@@ -394,7 +394,7 @@ class ReaderRoundAction extends StatelessWidget {
                     label: label,
                     symbol: symbol,
                     glyph: useIconGlyphInGlass ? icon : null,
-                    glyphSize: iconSize ?? 24,
+                    glyphSize: iconSize ?? AppleGlassActions.defaultIconSize,
                     onPressed: onPressed,
                     foreground: color,
                     brightness: brightness,

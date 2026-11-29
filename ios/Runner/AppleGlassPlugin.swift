@@ -2,6 +2,15 @@ import CoreText
 import Flutter
 import UIKit
 
+enum AppleGlassIcon {
+  static let size: CGFloat = 22
+  private static let configuration = UIImage.SymbolConfiguration(pointSize: size, weight: .semibold)
+
+  static func image(_ name: String) -> UIImage? {
+    UIImage(systemName: name, withConfiguration: configuration)
+  }
+}
+
 // Native UIKit chrome. The host/controller containment approach is informed by
 // native_liquid_glass (MIT); see third_party/licenses/native_liquid_glass.txt.
 final class AppleGlassFactory: NSObject, FlutterPlatformViewFactory {
@@ -286,8 +295,8 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
 
   private func prepare(
     _ button: UIButton,
-    symbol: String?,
-    glyphImage: UIImage? = nil,
+    symbol: String? = nil,
+    icon: UIImage? = nil,
     title: String? = nil,
     tint: UIColor? = nil,
     foreground: UIColor = .label
@@ -298,15 +307,8 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
     ])
     let effectiveForeground = (button.isEnabled ? foreground : foreground.withAlphaComponent(0.38))
       .resolvedColor(with: traits)
-    let image: UIImage?
-    if let glyphImage {
-      image = glyphImage.withTintColor(effectiveForeground, renderingMode: .alwaysOriginal)
-    } else {
-      let symbolImage = symbol.flatMap { UIImage(systemName: $0) }
-      image = tint == nil
-        ? symbolImage
-        : symbolImage?.withTintColor(foreground, renderingMode: .alwaysOriginal)
-    }
+    let image = (icon ?? symbol.flatMap(AppleGlassIcon.image))?
+      .withTintColor(effectiveForeground, renderingMode: .alwaysOriginal)
     button.tintColor = tint
     if #available(iOS 15.0, *) {
       var style: UIButton.Configuration
@@ -317,13 +319,12 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       }
       style.image = image
       style.title = title
-      style.imagePadding = (glyphImage != nil && title == nil) ? 0 : 4
-      if glyphImage != nil && title == nil {
+      style.imagePadding = title == nil ? 0 : 4
+      if title == nil {
         style.contentInsets = .zero
       }
       style.titleLineBreakMode = .byTruncatingTail
       if title != nil {
-        style.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 16)
         style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { input in
           var output = input
           output.font = UIFont.preferredFont(forTextStyle: .subheadline)
@@ -335,8 +336,6 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       if let tint {
         style.baseBackgroundColor = tint
         style.imageColorTransformer = UIConfigurationColorTransformer { _ in foreground }
-      } else if glyphImage != nil {
-        style.imageColorTransformer = UIConfigurationColorTransformer { _ in effectiveForeground }
       }
       button.configuration = style
     } else {
@@ -382,6 +381,7 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
     // Flutter sheet paints its barrier above the view.
     clipsToBounds = clipsGlassToHostBounds || keepGlassInSheets
     let dark = config["dark"] as? Bool ?? false
+    let appearanceChanged = dark != isDark
     isDark = dark
     overrideUserInterfaceStyle = dark ? .dark : .light
     let argb = (config["accent"] as? NSNumber)?.uint32Value ?? 0xFFFF2D55
@@ -398,16 +398,17 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       }
       let resolvedTint = colorFromARGB(config["tint"])
       let displayScale = window?.screen.scale ?? UIScreen.main.scale
-      let glyphImage = AppleGlassIconGlyphRenderer.shared.image(
-        family: config["iconFontFamily"] as? String,
-        codePoint: (config["iconCodePoint"] as? NSNumber)?.intValue,
-        pointSize: CGFloat((config["iconSize"] as? NSNumber)?.doubleValue ?? 24),
-        scale: displayScale
-      )
+      let symbol = config["symbol"] as? String
+      let icon = symbol.flatMap(AppleGlassIcon.image)
+        ?? AppleGlassIconGlyphRenderer.shared.image(
+          family: config["iconFontFamily"] as? String,
+          codePoint: (config["iconCodePoint"] as? NSNumber)?.intValue,
+          pointSize: AppleGlassIcon.size,
+          scale: displayScale
+        )
       prepare(
         button,
-        symbol: config["symbol"] as? String,
-        glyphImage: glyphImage,
+        icon: icon,
         tint: resolvedTint,
         foreground: colorFromARGB(config["foreground"]) ?? .label
       )
@@ -525,15 +526,17 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       let source = config["source"] as? String ?? "书源"
       sourceButton.accessibilityLabel = "切换书源，当前\(source)"
       if #available(iOS 15.0, *) {
-        var style = sourceButton.configuration
-        style?.title = source
-        sourceButton.configuration = style
-        var theme = themeButton.configuration
-        theme?.image = UIImage(systemName: dark ? "sun.max" : "moon")
-        themeButton.configuration = theme
+        if var style = sourceButton.configuration, style.title != source {
+          style.title = source
+          sourceButton.configuration = style
+        }
       } else {
         sourceButton.setTitle(source, for: .normal)
-        themeButton.setImage(UIImage(systemName: dark ? "sun.max" : "moon"), for: .normal)
+      }
+      if appearanceChanged {
+        prepare(sourceButton, symbol: "books.vertical", title: source)
+        prepare(themeButton, symbol: dark ? "sun.max" : "moon")
+        prepare(searchButton, symbol: "magnifyingglass")
       }
     }
   }
@@ -559,7 +562,6 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
     ])
     let baseForeground = colorFromARGB(config["foreground"]) ?? .label
     let displayScale = window?.screen.scale ?? UIScreen.main.scale
-    let symbolStyle = UIImage.SymbolConfiguration(pointSize: 19, weight: .regular)
     for (view, action) in zip(stack.arrangedSubviews, actions) {
       guard let button = view as? UIButton else { continue }
       let enabled = action["enabled"] as? Bool ?? false
@@ -567,20 +569,17 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       button.accessibilityLabel = action["label"] as? String
       button.isEnabled = enabled
       button.tintColor = baseForeground.resolvedColor(with: traits)
-      if let glyphImage = AppleGlassIconGlyphRenderer.shared.image(
+      let image = (action["symbol"] as? String).flatMap(AppleGlassIcon.image)
+        ?? AppleGlassIconGlyphRenderer.shared.image(
         family: action["iconFontFamily"] as? String,
         codePoint: (action["iconCodePoint"] as? NSNumber)?.intValue,
-        pointSize: CGFloat((action["iconSize"] as? NSNumber)?.doubleValue ?? 20),
+        pointSize: AppleGlassIcon.size,
         scale: displayScale
-      ) {
-        let normalColor = baseForeground.resolvedColor(with: traits)
-        let disabledColor = baseForeground.withAlphaComponent(0.38).resolvedColor(with: traits)
-        button.setImage(glyphImage.withTintColor(normalColor, renderingMode: .alwaysOriginal), for: .normal)
-        button.setImage(glyphImage.withTintColor(disabledColor, renderingMode: .alwaysOriginal), for: .disabled)
-      } else if let symbol = action["symbol"] as? String {
-        button.setImage(nil, for: .disabled)
-        button.setImage(UIImage(systemName: symbol, withConfiguration: symbolStyle), for: .normal)
-      }
+      )
+      let normalColor = baseForeground.resolvedColor(with: traits)
+      let disabledColor = baseForeground.withAlphaComponent(0.38).resolvedColor(with: traits)
+      button.setImage(image?.withTintColor(normalColor, renderingMode: .alwaysOriginal), for: .normal)
+      button.setImage(image?.withTintColor(disabledColor, renderingMode: .alwaysOriginal), for: .disabled)
     }
   }
 

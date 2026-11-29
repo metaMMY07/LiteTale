@@ -218,7 +218,8 @@ class IosAppDockHost extends StatelessWidget {
       final media = MediaQuery.of(context);
       final keyboard = media.viewInsets.bottom > 0;
       final reader = state.readerAnimation;
-      final hidden = keyboard || (state.fullscreen && reader == null);
+      final hidden =
+          keyboard || state.folderSheet || (state.fullscreen && reader == null);
       final blocked = hidden || state.fullscreen || state.blocked;
       final direction = Directionality.of(context);
       final progress = reader ?? kAlwaysDismissedAnimation;

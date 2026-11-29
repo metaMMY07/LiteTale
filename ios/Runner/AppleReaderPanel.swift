@@ -70,6 +70,23 @@ final class AppleReaderPanelChannel: NSObject {
         guard activeSession == nil, let presenter = self.parent, presenter.presentedViewController == nil else {
           result(FlutterError(code: "panel_busy", message: "Another panel is already presented", details: nil)); return
         }
+        if configuration["kind"] as? String == "bookshelfFolderName" {
+          let controller = AppleBookshelfFolderSheet(configuration: configuration)
+          controller.onSubmit = { [weak self, weak controller] name in
+            controller?.dismiss(animated: true) {
+              self?.finish(session, selection: ["name": name])
+            }
+          }
+          controller.onCancel = { [weak self] in
+            self?.finish(session, selection: nil)
+          }
+          controller.configurePresentation(width: presenter.view.bounds.width)
+          activeSession = session
+          activeController = controller
+          presenter.present(controller, animated: true)
+          result(nil)
+          return
+        }
         let controller = AppleReaderFormController(configuration: configuration)
         controller.model.sendChange = { [weak self] event, reply in
           guard let self, activeSession == session else { reply(nil); return }
@@ -108,6 +125,107 @@ final class AppleReaderPanelChannel: NSObject {
     var args: [String: Any] = ["session": session]
     if let selection { args["selection"] = selection }
     channel.invokeMethod("dismissed", arguments: args)
+  }
+}
+
+@available(iOS 15.0, *)
+private final class AppleBookshelfFolderSheet: UIHostingController<AppleBookshelfFolderForm>,
+  UIAdaptivePresentationControllerDelegate {
+  var onSubmit: ((String) -> Void)?
+  var onCancel: (() -> Void)?
+
+  init(configuration: [String: Any]) {
+    let form = AppleBookshelfFolderForm(
+      title: configuration["title"] as? String ?? "新建文件夹",
+      submitLabel: configuration["submit"] as? String ?? "创建文件夹",
+      initialName: configuration["initialName"] as? String ?? "",
+      accent: readerColor(configuration["accent"])
+    )
+    super.init(rootView: form)
+    rootView.submit = { [weak self] name in self?.onSubmit?(name) }
+    overrideUserInterfaceStyle = configuration["dark"] as? Bool == true ? .dark : .light
+    modalPresentationStyle = .formSheet
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  func configurePresentation(width: CGFloat) {
+    let formWidth = min(max(width - 16, 1), 480)
+    view.backgroundColor = .secondarySystemGroupedBackground
+    guard let sheet = sheetPresentationController else { return }
+    sheet.delegate = self
+    sheet.prefersGrabberVisible = true
+    sheet.prefersScrollingExpandsWhenScrolledToEdge = false
+    sheet.prefersEdgeAttachedInCompactHeight = true
+    if #available(iOS 26.0, *) { sheet.prefersPageSizing = false }
+    if #available(iOS 16.0, *) {
+      let height = sizeThatFits(in: CGSize(width: formWidth, height: 640)).height
+      preferredContentSize = CGSize(width: formWidth, height: height)
+      sheet.detents = [.custom { min(height, $0.maximumDetentValue) }]
+    } else {
+      sheet.detents = [.medium()]
+    }
+  }
+
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    onCancel?()
+  }
+}
+
+@available(iOS 15.0, *)
+private struct AppleBookshelfFolderForm: View {
+  let title: String
+  let submitLabel: String
+  let accent: UIColor
+  var submit: (String) -> Void = { _ in }
+  @State private var name: String
+  @State private var submitting = false
+  @FocusState private var focused: Bool
+
+  init(title: String, submitLabel: String, initialName: String, accent: UIColor) {
+    self.title = title
+    self.submitLabel = submitLabel
+    self.accent = accent
+    _name = State(initialValue: initialName)
+  }
+
+  private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text(title)
+        .font(.title3.weight(.semibold))
+        .accessibilityAddTraits(.isHeader)
+      TextField("请输入文件夹名称", text: $name)
+        .focused($focused)
+        .submitLabel(.done)
+        .onSubmit(commit)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 48)
+        .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+      HStack {
+        Spacer(minLength: 0)
+        Button(action: commit) {
+          Label(submitLabel, systemImage: "checkmark")
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .disabled(trimmedName.isEmpty || submitting)
+      }
+    }
+    .padding(.horizontal, 24)
+    .padding(.top, 28)
+    .padding(.bottom, 24)
+    .fixedSize(horizontal: false, vertical: true)
+    .tint(Color(uiColor: accent))
+    .onAppear { focused = true }
+  }
+
+  private func commit() {
+    guard !trimmedName.isEmpty, !submitting else { return }
+    submitting = true
+    submit(trimmedName)
   }
 }
 
@@ -434,7 +552,13 @@ private final class AppleReaderFormController: UIViewController, UIAdaptivePrese
     super.viewDidLoad()
     title = model.title
     if navigationController != nil {
-      navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in self?.onClose?(nil) })
+      let close = UIBarButtonItem(
+        image: AppleGlassIcon.image("xmark"),
+        primaryAction: UIAction { [weak self] _ in self?.onClose?(nil) }
+      )
+      close.accessibilityLabel = "关闭"
+      close.tintColor = .label
+      navigationItem.rightBarButtonItem = close
     }
     let content = UIHostingController(rootView: ReaderNativeForm(model: model))
     content.overrideUserInterfaceStyle = model.interfaceStyle

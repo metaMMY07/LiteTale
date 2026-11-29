@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:wild/theme/ios_dock_insets.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/apple_reader_panel.dart';
 import 'package:wild/widgets/bookshelf_tile.dart';
 import 'package:wild/widgets/platform_controls.dart';
 
@@ -10,19 +11,49 @@ typedef BookshelfDestination =
 Future<String?> showBookshelfFolderName(
   BuildContext context, {
   String? initialName,
-}) => showAppBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  useGlass: false,
-  useSafeArea: true,
-  showDragHandle: true,
-  routeSettings: const RouteSettings(name: bookshelfFolderSheetRouteName),
-  builder:
-      (sheetContext) => _ShelfSheet(
-        title: initialName == null ? '新建文件夹' : '重命名文件夹',
-        body: _FolderNameField(initialName: initialName),
-      ),
-);
+}) async {
+  final title = initialName == null ? '新建文件夹' : '重命名文件夹';
+  const routeSettings = RouteSettings(name: bookshelfFolderSheetRouteName);
+  if (usesAppleGlass) {
+    final available = await AppleReaderPanel.available;
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) {
+      return null;
+    }
+    if (available) {
+      final theme = Theme.of(context);
+      final selection = await AppleReaderPanel.show(
+        context,
+        routeSettings: routeSettings,
+        configuration:
+            () => {
+              'kind': 'bookshelfFolderName',
+              'title': title,
+              'submit': initialName == null ? '创建文件夹' : '确认重命名',
+              'initialName': initialName ?? '',
+              'dark': theme.brightness == Brightness.dark,
+              'accent': theme.colorScheme.primary.toARGB32(),
+            },
+      );
+      final selectionName = selection?['name'];
+      if (selectionName is! String) return null;
+      final name = selectionName.trim();
+      return name.isEmpty ? null : name;
+    }
+  }
+  return showAppBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useGlass: false,
+    useSafeArea: true,
+    showDragHandle: true,
+    routeSettings: routeSettings,
+    builder:
+        (sheetContext) => _ShelfSheet(
+          title: title,
+          body: _FolderNameField(initialName: initialName),
+        ),
+  );
+}
 
 Future<BookshelfDestination?> showBookshelfMoveSheet(
   BuildContext context, {

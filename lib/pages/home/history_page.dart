@@ -35,51 +35,68 @@ String historyChapterCapsuleLabel(w8.ReadingHistory history) {
 }
 
 class HistoryPage extends StatelessWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.sourceScope});
+
+  final String? sourceScope;
 
   @override
   Widget build(BuildContext context) {
     final apple = usesAppleGlass;
     final cubit = context.read<HistoryCubit>();
     final localOnly = context.select((HistoryCubit value) => value.localOnly);
+    Future<void> clearHistory() async {
+      final source = cubit.historySource;
+      final confirm = await showAdaptiveDialog<bool>(
+        context: context,
+        builder:
+            (context) => AlertDialog.adaptive(
+              title: const Text('清空历史'),
+              content: Text('确定要清空${source.label}的阅读历史吗？此操作不可恢复。'),
+              actions: [
+                AppButton.text(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('取消'),
+                ),
+                AppButton.text(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('确定'),
+                ),
+              ],
+            ),
+      );
+      if (confirm == true) {
+        await w8.deleteAllHistory(source: source);
+        if (context.mounted) context.read<HistoryCubit>().load();
+      }
+    }
+
     return IosTopBarScaffold(
       appBar: AppBar(
         title: Text('阅读历史', style: apple ? iosHomeTitleStyle : null),
         actions: [
-          AppIconButton(
-            tooltip: '清空历史',
-            icon: Icon(
-              apple ? CupertinoIcons.trash : Icons.delete_outline_rounded,
-            ),
-            onPressed: () async {
-              final source = cubit.historySource;
-              final confirm = await showAdaptiveDialog<bool>(
-                context: context,
-                builder:
-                    (context) => AlertDialog.adaptive(
-                      title: const Text('清空历史'),
-                      content: Text('确定要清空${source.label}的阅读历史吗？此操作不可恢复。'),
-                      actions: [
-                        AppButton.text(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: const Text('取消'),
-                        ),
-                        AppButton.text(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: const Text('确定'),
-                        ),
-                      ],
+          if (apple)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 12),
+              child: Center(
+                child: AppleGlassActions(
+                  actions: [
+                    AppleGlassAction(
+                      id: 'clear-history',
+                      label: '清空历史',
+                      symbol: 'trash',
+                      fallbackIcon: CupertinoIcons.trash,
+                      onPressed: clearHistory,
                     ),
-              );
-              if (confirm == true) {
-                await w8.deleteAllHistory(source: source);
-                // 重新加载历史
-                if (context.mounted) {
-                  context.read<HistoryCubit>().load();
-                }
-              }
-            },
-          ),
+                  ],
+                ),
+              ),
+            )
+          else
+            AppIconButton(
+              tooltip: '清空历史',
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: clearHistory,
+            ),
         ],
         bottom:
             supportsLocalEpub
@@ -107,6 +124,7 @@ class HistoryPage extends StatelessWidget {
                 : null,
       ),
       body: BlocBuilder<HistoryCubit, HistoryState>(
+        key: ValueKey(sourceScope),
         builder: (context, state) {
           if (state is HistoryLoading) {
             return const CenteredLoadingIndicator();

@@ -45,6 +45,7 @@ class AppleReaderPanel {
     BuildContext context, {
     required Map<String, Object?> Function() configuration,
     AppleReaderChange? onChange,
+    RouteSettings? routeSettings,
   }) {
     if (!_listening) {
       _listening = true;
@@ -66,14 +67,24 @@ class AppleReaderPanel {
         return null;
       });
     }
-    final route = _AppleReaderRoute(++_nextId, configuration, onChange);
+    final route = _AppleReaderRoute(
+      ++_nextId,
+      configuration,
+      onChange,
+      settings: routeSettings,
+    );
     _routes[route.id] = route;
     return Navigator.of(context).push(route);
   }
 }
 
 class _AppleReaderRoute extends PopupRoute<Map<Object?, Object?>> {
-  _AppleReaderRoute(this.id, this.configuration, this.onChange);
+  _AppleReaderRoute(
+    this.id,
+    this.configuration,
+    this.onChange, {
+    super.settings,
+  });
   final int id;
   final Map<String, Object?> Function() configuration;
   final AppleReaderChange? onChange;
@@ -83,7 +94,7 @@ class _AppleReaderRoute extends PopupRoute<Map<Object?, Object?>> {
   @override
   bool get barrierDismissible => false;
   @override
-  String? get barrierLabel => '阅读面板';
+  String? get barrierLabel => '面板';
   @override
   Duration get transitionDuration => Duration.zero;
   @override
@@ -138,7 +149,7 @@ class _AppleReaderRouteHostState extends State<_AppleReaderRouteHost> {
         if (!mounted) return;
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('无法打开阅读面板：$error')));
+        )?.showSnackBar(SnackBar(content: Text('无法打开面板：$error')));
         widget.route.finish(null);
       }
     });

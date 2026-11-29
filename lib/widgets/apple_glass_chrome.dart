@@ -158,7 +158,7 @@ class AppleGlassButton extends StatelessWidget {
     super.key,
     this.symbol,
     this.glyph,
-    this.glyphSize = 24,
+    this.glyphSize = AppleGlassActions.defaultIconSize,
     required this.label,
     required this.onPressed,
     required this.fallback,
@@ -223,7 +223,10 @@ class AppleGlassButton extends StatelessWidget {
       },
       sizeToFallback: true,
       fallback: preview,
-      attachmentFallback: preview,
+      attachmentFallback: DecoratedBox(
+        decoration: _glassCapsulePreviewDecoration(appearance, tint: tint),
+        child: Opacity(opacity: 0, child: fallback),
+      ),
     );
   }
 }
@@ -374,15 +377,7 @@ class AppleGlassMenu extends StatelessWidget {
           if (a == 'select') onSelect(v as String);
         },
         attachmentFallback:
-            textOnly
-                ? value
-                : _GlassButtonPreview(
-                  label: label,
-                  icon: switch (symbol) {
-                    'ellipsis' => CupertinoIcons.ellipsis,
-                    _ => CupertinoIcons.line_horizontal_3_decrease,
-                  },
-                ),
+            textOnly ? value : _GlassButtonPreview(label: label),
         fallback: PopupMenuButton<String>(
           tooltip: label,
           onSelected: onSelect,
@@ -417,13 +412,6 @@ class AppleGlassBottomBar extends StatelessWidget {
     CupertinoIcons.clock,
     CupertinoIcons.person_crop_circle,
   ];
-  static const _selectedIcons = [
-    CupertinoIcons.compass_fill,
-    CupertinoIcons.book_fill,
-    CupertinoIcons.clock_fill,
-    CupertinoIcons.person_crop_circle_fill,
-  ];
-
   static double heightFor(MediaQueryData media) =>
       76 + media.viewPadding.bottom;
 
@@ -483,7 +471,7 @@ class AppleGlassActions extends StatelessWidget {
     this.keepGlassInSheets = false,
   });
 
-  static const double defaultIconSize = 20;
+  static const double defaultIconSize = 22;
 
   final List<AppleGlassAction> actions;
   final Brightness? brightness;
@@ -522,26 +510,7 @@ class AppleGlassActions extends StatelessWidget {
             ],
           ),
     );
-    final visualPreview = DecoratedBox(
-      decoration: decoration,
-      child: Row(
-        children: [
-          for (final action in actions)
-            Expanded(
-              child: Center(
-                child: Icon(
-                  action.resolvedIcon,
-                  size: iconSize,
-                  color:
-                      action.onPressed == null
-                          ? foregroundColor.withValues(alpha: .38)
-                          : foregroundColor,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    final visualPreview = DecoratedBox(decoration: decoration);
     return SizedBox(
       width: actions.length * buttonSize,
       height: buttonSize,
@@ -702,9 +671,8 @@ class AppleGlassToolbar extends StatelessWidget {
 
 // Simple paint while UIKit attaches, with matching bounds and readable labels.
 class _GlassButtonPreview extends StatelessWidget {
-  const _GlassButtonPreview({required this.icon, this.label = ''});
+  const _GlassButtonPreview({this.label = ''});
 
-  final IconData icon;
   final String label;
 
   @override
@@ -712,26 +680,20 @@ class _GlassButtonPreview extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: _previewDecoration(colors),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: label.isEmpty ? 0 : 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: label.isEmpty ? 21 : 16, color: colors.onSurface),
-            if (label.isNotEmpty) ...[
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: colors.onSurface, fontSize: 15),
+      child:
+          label.isEmpty
+              ? null
+              : Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.onSurface, fontSize: 15),
+                  ),
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
@@ -822,17 +784,7 @@ class _DockPreview extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
-                              i == index
-                                  ? AppleGlassBottomBar._selectedIcons[i]
-                                  : AppleGlassBottomBar._icons[i],
-                              size: 23,
-                              color:
-                                  i == index
-                                      ? colors.primary
-                                      : colors.onSurface,
-                            ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 25),
                             Text(
                               AppleGlassBottomBar._labels[i],
                               maxLines: 1,
@@ -880,10 +832,7 @@ class _ToolbarPreview extends StatelessWidget {
             top: 6,
             height: 44,
             width: leadingWidth,
-            child: _GlassButtonPreview(
-              icon: CupertinoIcons.book,
-              label: source,
-            ),
+            child: _GlassButtonPreview(label: source),
           ),
           if (width > titleInset * 2)
             Positioned(
@@ -902,24 +851,19 @@ class _ToolbarPreview extends StatelessWidget {
                 ),
               ),
             ),
-          Positioned(
+          const Positioned(
             right: 60,
             top: 6,
             height: 44,
             width: 44,
-            child: _GlassButtonPreview(
-              icon:
-                  Theme.of(context).brightness == Brightness.dark
-                      ? CupertinoIcons.sun_max
-                      : CupertinoIcons.moon,
-            ),
+            child: _GlassButtonPreview(),
           ),
           const Positioned(
             right: 8,
             top: 6,
             height: 44,
             width: 44,
-            child: _GlassButtonPreview(icon: CupertinoIcons.search),
+            child: _GlassButtonPreview(),
           ),
         ],
       );

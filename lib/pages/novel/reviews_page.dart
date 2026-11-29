@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/models/source_comment.dart';
 import 'package:wild/services/read_request.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart' as api;
+import 'package:wild/settings/settings_widgets.dart' show settingsAppBar;
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart' show usesAppleGlass;
 import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/bili_recovery_button.dart';
@@ -220,8 +223,18 @@ class _ReviewsPageState extends State<ReviewsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final source = sourceOf(widget.aid);
+    final apple = usesAppleGlass;
+    final pageTitle =
+        widget.threadId != null
+            ? '评论回复'
+            : apple && _feed == CommentFeed.reviews
+            ? '书评'
+            : '评论';
     return Scaffold(
-      appBar: AppBar(title: Text(widget.threadId == null ? '评论' : '评论回复')),
+      appBar:
+          apple
+              ? settingsAppBar(context, pageTitle)
+              : AppBar(title: Text(pageTitle)),
       body:
           !_loaded && _loading
               ? SourceLoadingIndicator(source: source, requestKey: _request)
@@ -232,19 +245,21 @@ class _ReviewsPageState extends State<ReviewsPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(
                     16,
-                    12,
+                    apple ? 8 : 12,
                     16,
                     24 + MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
-                    Text(widget.title, style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${source.label} · 原站评论',
-                      style: theme.textTheme.bodySmall,
-                    ),
+                    if (!apple) ...[
+                      Text(widget.title, style: theme.textTheme.titleLarge),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${source.label} · 原站评论',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
                     if (_feeds.length > 1) ...[
-                      const SizedBox(height: 16),
+                      SizedBox(height: apple ? 8 : 16),
                       AppSegmentedButton<CommentFeed>(
                         segments: const [
                           ButtonSegment(
@@ -265,8 +280,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
                       Text(_notice!, style: theme.textTheme.bodyMedium),
                     ],
                     if (widget.parentComment case final parent?)
-                      _CommentTile(comment: parent),
-                    const SizedBox(height: 12),
+                      _CommentTile(comment: parent, apple: apple),
+                    SizedBox(height: apple ? 4 : 12),
                     if (_loaded &&
                         _items.isEmpty &&
                         _notice == null &&
@@ -281,6 +296,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                           '${widget.aid}:${_feed.name}:${comment.id}',
                         ),
                         comment: comment,
+                        apple: apple,
                         onReplies:
                             !comment.canOpenThread
                                 ? null
@@ -304,10 +320,28 @@ class _ReviewsPageState extends State<ReviewsPage> {
                         child: Center(child: AppLoadingIndicator()),
                       )
                     else if (_hasMore && _error == null)
-                      AppButton.text(
-                        onPressed: _load,
-                        child: const Text('加载更多评论'),
-                      ),
+                      apple
+                          ? Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 8),
+                            child: Center(
+                              child: CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                minSize: 44,
+                                onPressed: _load,
+                                child: Text(
+                                  '加载更多评论',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                          : AppButton.text(
+                            onPressed: _load,
+                            child: const Text('加载更多评论'),
+                          ),
                   ],
                 ),
               ),
@@ -316,9 +350,15 @@ class _ReviewsPageState extends State<ReviewsPage> {
 }
 
 class _CommentTile extends StatefulWidget {
-  const _CommentTile({super.key, required this.comment, this.onReplies});
+  const _CommentTile({
+    super.key,
+    required this.comment,
+    this.onReplies,
+    this.apple = false,
+  });
   final SourceComment comment;
   final VoidCallback? onReplies;
+  final bool apple;
   @override
   State<_CommentTile> createState() => _CommentTileState();
 }
@@ -337,6 +377,7 @@ class _CommentTileState extends State<_CommentTile> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.apple) return _buildIos(context);
     final comment = widget.comment;
     final theme = Theme.of(context);
     return IosSolidCard(
@@ -436,6 +477,215 @@ class _CommentTileState extends State<_CommentTile> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildIos(BuildContext context) {
+    final comment = widget.comment;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final author =
+        comment.author.trim().isEmpty ? '匿名读者' : comment.author.trim();
+    final initial = author.characters.isEmpty ? '匿' : author.characters.first;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final contentStyle = theme.textTheme.bodyLarge?.copyWith(
+      height: 1.55,
+      color: colors.onSurface,
+    );
+
+    Widget textAction(
+      String label,
+      VoidCallback? onPressed, {
+      IconData? icon,
+    }) => CupertinoButton(
+      padding: EdgeInsets.zero,
+      minSize: 32,
+      pressedOpacity: .65,
+      onPressed: onPressed,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 16, color: colors.primary),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              color: colors.primary,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    Widget reply(String author, String time, String content) => Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsetsDirectional.only(start: 12),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: .55),
+            width: 2,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            author.isEmpty ? '匿名读者' : author,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (time.isNotEmpty)
+            Text(
+              time,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          const SizedBox(height: 4),
+          SelectableText(
+            content,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              height: 1.5,
+              color: colors.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Padding(
+      key: ValueKey('ios-comment-${comment.id}'),
+      padding: const EdgeInsets.only(top: 14, bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              key: ValueKey('comment-avatar-${comment.id}'),
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                initial,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  author,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (comment.time.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(comment.time, style: muted),
+                ],
+                const SizedBox(height: 8),
+                if (comment.spoiler && !_revealed)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      minSize: 32,
+                      onPressed: () => setState(() => _revealed = true),
+                      child: Text(
+                        '含剧透，点击查看',
+                        style: TextStyle(color: colors.primary),
+                      ),
+                    ),
+                  )
+                else ...[
+                  if (comment.title.isNotEmpty) ...[
+                    Text(
+                      comment.title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  SelectableText(
+                    comment.content,
+                    style: contentStyle,
+                    maxLines:
+                        !_expanded && comment.content.length > 450 ? 8 : null,
+                  ),
+                  if (comment.content.length > 450)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: textAction(_expanded ? '收起' : '展开全文', () {
+                        setState(() => _expanded = !_expanded);
+                      }),
+                    ),
+                  if (comment.preview)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('原站公开摘要', style: muted),
+                    ),
+                  if (comment.replies.isNotEmpty)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: textAction(
+                        _replies ? '收起回复' : '查看回复（${comment.replies.length}）',
+                        () => setState(() => _replies = !_replies),
+                      ),
+                    ),
+                  if (_replies)
+                    for (final replyComment in comment.replies)
+                      reply(
+                        replyComment.author,
+                        replyComment.time,
+                        replyComment.content,
+                      ),
+                  if (widget.onReplies != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: textAction(
+                        comment.replyCount > 0
+                            ? '回复 ${comment.replyCount}'
+                            : '回复',
+                        widget.onReplies,
+                        icon: CupertinoIcons.reply,
+                      ),
+                    )
+                  else if (comment.replyCount > 0 && comment.replies.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('${comment.replyCount} 条原站回复', style: muted),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

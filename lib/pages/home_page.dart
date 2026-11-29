@@ -37,10 +37,14 @@ class _HomePageState extends State<HomePage> {
   List<Widget> _createTabPages() {
     final sourceKey = '${activeSource.value}:${sourceRevision.value}';
     return [
-      IndexPage(key: ValueKey('index:$sourceKey')),
+      usesAppleGlass
+          ? IndexPage(sourceScope: sourceKey)
+          : IndexPage(key: ValueKey('index:$sourceKey')),
       const BookshelfPage(),
-      HistoryPage(key: ValueKey('history:$sourceKey')),
-      MorePage(key: ValueKey(activeSource.value)),
+      usesAppleGlass
+          ? HistoryPage(sourceScope: sourceKey)
+          : HistoryPage(key: ValueKey('history:$sourceKey')),
+      MorePage(key: usesAppleGlass ? null : ValueKey(activeSource.value)),
     ];
   }
 
