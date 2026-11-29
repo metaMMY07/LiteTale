@@ -4,7 +4,7 @@ import UIKit
 
 enum AppleGlassIcon {
   static let size: CGFloat = 22
-  private static let configuration = UIImage.SymbolConfiguration(pointSize: size, weight: .semibold)
+  private static let configuration = UIImage.SymbolConfiguration(pointSize: size, weight: .regular)
 
   static func image(_ name: String) -> UIImage? {
     UIImage(systemName: name, withConfiguration: configuration)
