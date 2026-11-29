@@ -130,7 +130,7 @@ final class AppleReaderPanelChannel: NSObject {
 
 @available(iOS 15.0, *)
 private final class AppleBookshelfFolderSheet: UIHostingController<AppleBookshelfFolderForm>,
-  UIAdaptivePresentationControllerDelegate {
+  UISheetPresentationControllerDelegate {
   var onSubmit: ((String) -> Void)?
   var onCancel: (() -> Void)?
 
