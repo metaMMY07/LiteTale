@@ -1,7 +1,14 @@
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/theme/material_you.dart';
+import 'package:wild/settings/settings_widgets.dart';
+import 'package:wild/settings/reader_settings_page.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/theme/ios_glass_theme.dart' show iosHomeTitleStyle;
+import 'package:wild/theme/ios_dock_insets.dart';
 import 'package:wild/pages/auth_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/pages/home/account_page.dart';
@@ -12,6 +19,7 @@ import 'package:wild/pages/novel/novel_download_page.dart';
 import 'package:wild/settings/source_settings_page.dart';
 import 'package:wild/settings/reading_statistics_page.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
+import 'package:wild/widgets/reader_controls.dart';
 
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
@@ -20,6 +28,7 @@ class MorePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<UpdateCubit, UpdateState>(
       builder: (context, state) {
+        if (usesAppleGlass) return _iosPage(context, state);
         if (usesMaterialYou) return _mobilePage(context, state);
         return Scaffold(
           appBar: AppBar(title: const Text('更多')),
@@ -116,6 +125,112 @@ class MorePage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _iosPage(BuildContext context, UpdateState state) {
+    final canPop = ModalRoute.of(context)?.canPop ?? false;
+    void open(Widget page) => openSettingsPage(context, page);
+
+    return IosTopBarScaffold(
+      appBar: AppBar(
+        title: const Text('我的', style: iosHomeTitleStyle),
+        centerTitle: true,
+        automaticallyImplyLeading: false,
+        leadingWidth: canPop ? 60 : null,
+        leading:
+            canPop
+                ? Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: Center(
+                    child: IosReaderBackButton(
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
+                  ),
+                )
+                : null,
+      ),
+      body: RepaintBoundary(
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: LeftAlignedScrollView(
+            key: const PageStorageKey('ios-more-scroll'),
+            phoneInset: 16,
+            topInset: 8,
+            bottomInset:
+                20 +
+                MediaQuery.paddingOf(context).bottom -
+                IosDockInsets.bottomOf(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                IosSettingsSection(
+                  key: const ValueKey('more-navigation-card'),
+                  title: '账号',
+                  rows: [
+                    IosSettingsRow(
+                      key: const ValueKey('more-entry-source'),
+                      icon: CupertinoIcons.person_crop_circle,
+                      title: '书源与账号',
+                      onTap: () => open(const SourceSettingsPage()),
+                    ),
+                  ],
+                ),
+                IosSettingsSection(
+                  title: '通用',
+                  rows: [
+                    IosSettingsRow(
+                      icon: CupertinoIcons.book,
+                      title: '阅读',
+                      onTap: () => open(const ReaderSettingsPage()),
+                    ),
+                    IosSettingsRow(
+                      key: const ValueKey('more-entry-display'),
+                      icon: CupertinoIcons.paintbrush,
+                      title: '外观',
+                      onTap:
+                          () => open(const SettingsPage(appearanceOnly: true)),
+                    ),
+                  ],
+                ),
+                IosSettingsSection(
+                  title: '数据',
+                  rows: [
+                    IosSettingsRow(
+                      icon: CupertinoIcons.arrow_down_to_line,
+                      title: '离线下载',
+                      onTap: () => open(const NovelDownloadPage()),
+                    ),
+                    IosSettingsRow(
+                      icon: CupertinoIcons.chart_bar,
+                      title: '阅读统计',
+                      onTap: () => open(const ReadingStatisticsPage()),
+                    ),
+                    IosSettingsRow(
+                      icon: CupertinoIcons.archivebox,
+                      title: '缓存',
+                      onTap: () => open(const CacheSettingsPage()),
+                    ),
+                  ],
+                ),
+                IosSettingsSection(
+                  title: '关于',
+                  rows: [
+                    IosSettingsRow(
+                      key: const ValueKey('more-entry-about'),
+                      icon: CupertinoIcons.info_circle,
+                      title: '应用相关',
+                      value: state.updateInfo == null ? null : '发现新版本',
+                      onTap: () => Navigator.pushNamed(context, '/about'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -217,9 +332,12 @@ class MorePage extends StatelessWidget {
         phoneInset: 20,
         tabletInset: 32,
         topInset: 12,
-        // The home Scaffold extends beneath its glass navigation bar. Reserve
+        // The home Scaffold extends beneath its navigation bar. Reserve
         // its inherited inset so the final operation can scroll above the bar.
-        bottomInset: 12 + MediaQuery.paddingOf(context).bottom,
+        bottomInset:
+            12 +
+            MediaQuery.paddingOf(context).bottom -
+            IosDockInsets.bottomOf(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -255,38 +373,14 @@ class MorePage extends StatelessWidget {
                                   ),
                                 ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '收藏喜欢的故事，按自己的节奏阅读。',
-                            style: TextStyle(color: colors.onPrimaryContainer),
-                          ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Card.filled(
+                  SettingsTileGroup(
                     key: const ValueKey('more-navigation-card'),
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < entries.length;
-                          index++
-                        ) ...[
-                          if (index > 0)
-                            Divider(
-                              height: 1,
-                              indent: 76,
-                              endIndent: 16,
-                              color: colors.outlineVariant,
-                            ),
-                          entries[index],
-                        ],
-                      ],
-                    ),
+                    children: entries,
                   ),
                 ],
               ),

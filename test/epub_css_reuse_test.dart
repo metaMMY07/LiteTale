@@ -24,6 +24,9 @@ void main() {
   late LocalEpubBook book;
   final readers = <EpubCssReader>[];
   var prepares = 0, captures = 0, releases = 0;
+  var pageCount = 2;
+  int? pausedPage;
+  var missingSessionOnCapture = false;
   Completer<void>? started, gate;
   Completer<void>? captureStarted, captureGate;
   late Uint8List captureBytes;
@@ -63,6 +66,9 @@ void main() {
           XFile.fromData(buildEpubFixture(), path: 'sample.epub'),
         )).book;
     prepares = captures = releases = 0;
+    pageCount = 2;
+    pausedPage = null;
+    missingSessionOnCapture = false;
     started = gate = null;
     captureStarted = captureGate = null;
     captureBytes = epubFixturePng();
@@ -72,12 +78,24 @@ void main() {
         prepares++;
         if (started != null && !started!.isCompleted) started!.complete();
         await gate?.future;
-        return response;
+        return {
+          ...response,
+          if (pageCount != 2) ...{
+            'count': pageCount,
+            'ranges': List.generate(pageCount, (_) => {'start': 0, 'end': 4}),
+          },
+        };
       }
       if (call.method == 'capture') {
         captures++;
-        captureStarted?.complete();
-        await captureGate?.future;
+        if (missingSessionOnCapture) {
+          missingSessionOnCapture = false;
+          throw PlatformException(code: 'missing_session');
+        }
+        if (pausedPage == null || pausedPage == call.arguments['page']) {
+          captureStarted?.complete();
+          await captureGate?.future;
+        }
         return captureBytes;
       }
       if (call.method == 'close' && call.arguments['all'] == true) releases++;
@@ -104,6 +122,46 @@ void main() {
     }
     expect((await paginate(a))[0].cssPage!.key, first[0].cssPage!.key);
     expect(prepares, 5);
+  });
+
+  test(
+    'a long chapter decodes only the two visible leaves before showing',
+    () async {
+      pageCount = 65;
+      pausedPage = 19;
+      captureStarted = Completer();
+      captureGate = Completer();
+      final owner = reader();
+      final pages = await paginate(owner);
+      var completed = false;
+      final prepared = EpubCssReader.warm(
+        pages,
+        18,
+        count: 2,
+        strict: true,
+        decode: true,
+      ).then((_) => completed = true);
+      await captureStarted!.future;
+      expect(completed, isFalse);
+      captureGate!.complete();
+      await prepared;
+      expect(completed, isTrue);
+      expect(captures, 2);
+      expect(prepares, 1);
+    },
+  );
+
+  test('restoring an evicted WebView keeps other layout maps cached', () async {
+    final owner = reader();
+    final first = await paginate(owner);
+    await paginate(owner, width: 660);
+    expect(first.first.cssPage!.readImages, isNull);
+    missingSessionOnCapture = true;
+
+    expect(await first.first.cssPage!.read(), captureBytes);
+    await paginate(owner, width: 660);
+    expect(prepares, 3);
+    expect(captures, 2);
   });
 
   test('native lossless WebP captures decode and remain reusable', () async {

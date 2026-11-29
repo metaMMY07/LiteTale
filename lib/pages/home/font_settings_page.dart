@@ -1,9 +1,15 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/cubits/font_settings_cubit.dart';
 import 'package:wild/services/imported_fonts.dart';
+import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/theme/app_fonts.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
+import 'package:wild/widgets/platform_controls.dart';
 
 class FontSettingsPage extends StatelessWidget {
   const FontSettingsPage({super.key});
@@ -36,8 +42,8 @@ class FontSettingsPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('字体设置')),
+  Widget build(BuildContext context) => IosTopBarScaffold(
+    appBar: settingsAppBar(context, '字体设置'),
     body: BlocBuilder<FontSettingsCubit, FontSettingsState>(
       builder: (context, state) {
         final colors = Theme.of(context).colorScheme;
@@ -65,7 +71,8 @@ class FontSettingsPage extends StatelessWidget {
               ],
               for (final scope in FontScope.values) ...[
                 const SizedBox(height: 20),
-                Card.filled(
+                SettingsCard(
+                  filled: true,
                   margin: EdgeInsets.zero,
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -128,28 +135,41 @@ class FontSettingsPage extends StatelessWidget {
                         Wrap(
                           spacing: 12,
                           runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            FilledButton.icon(
-                              key: ValueKey('font-import-${scope.name}'),
-                              onPressed:
-                                  state.busy != null
-                                      ? null
-                                      : () => _change(context, scope),
-                              icon:
-                                  state.busy == scope
-                                      ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                      : const Icon(Icons.file_open_outlined),
-                              label: Text(
-                                state.busy == scope ? '正在处理…' : '导入字体',
+                            if (usesAppleGlass)
+                              IosAccentPillButton(
+                                key: ValueKey('font-import-${scope.name}'),
+                                icon: CupertinoIcons.doc_on_doc,
+                                busy: state.busy == scope,
+                                label: state.busy == scope ? '正在处理…' : '导入字体',
+                                onPressed:
+                                    state.busy != null
+                                        ? null
+                                        : () => _change(context, scope),
+                              )
+                            else
+                              AppButton.filledIcon(
+                                key: ValueKey('font-import-${scope.name}'),
+                                onPressed:
+                                    state.busy != null
+                                        ? null
+                                        : () => _change(context, scope),
+                                icon:
+                                    state.busy == scope
+                                        ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                        : const Icon(Icons.file_open_outlined),
+                                label: Text(
+                                  state.busy == scope ? '正在处理…' : '导入字体',
+                                ),
                               ),
-                            ),
-                            TextButton(
+                            AppButton.text(
                               key: ValueKey('font-reset-${scope.name}'),
                               onPressed:
                                   state.busy != null ||

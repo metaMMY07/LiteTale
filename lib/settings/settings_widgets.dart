@@ -1,8 +1,297 @@
+import 'package:wild/widgets/platform_controls.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
+import 'package:wild/widgets/reader_controls.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
 import 'package:wild/settings/app_logs.dart';
+import 'package:wild/theme/material_you.dart';
+
+AppBar settingsAppBar(
+  BuildContext context,
+  String title, {
+  List<Widget>? actions,
+}) {
+  if (!usesAppleGlass) return AppBar(title: Text(title), actions: actions);
+  return AppBar(
+    toolbarHeight: 48,
+    leadingWidth: 60,
+    leading:
+        ModalRoute.of(context)?.impliesAppBarDismissal == true
+            ? Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16),
+              child: Center(
+                child: IosReaderBackButton(
+                  onPressed: () => Navigator.maybePop(context),
+                ),
+              ),
+            )
+            : null,
+    title: Text(
+      title,
+      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+    ),
+    actions: actions,
+  );
+}
+
+class SettingsCard extends StatelessWidget {
+  const SettingsCard({
+    super.key,
+    required this.child,
+    this.color,
+    this.margin,
+    this.filled = false,
+  });
+
+  final Widget child;
+  final Color? color;
+  final EdgeInsetsGeometry? margin;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    if (usesAppleGlass) {
+      return Padding(
+        padding: margin ?? const EdgeInsets.all(4),
+        child: IosGroupedCardSurface(
+          color: color,
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+      );
+    }
+    return filled
+        ? Card.filled(color: color, margin: margin, child: child)
+        : Card(color: color, margin: margin, child: child);
+  }
+}
+
+class IosSettingsSection extends StatelessWidget {
+  const IosSettingsSection({
+    super.key,
+    required this.title,
+    required this.rows,
+  });
+
+  final String title;
+  final List<Widget> rows;
+
+  static const double titleStartIndent = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 8),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          IosGroupedCardSurface(
+            color: theme.colorScheme.surface,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var index = 0; index < rows.length; index++) ...[
+                  if (index > 0)
+                    iosGroupedDivider(
+                      context,
+                      indent: const EdgeInsetsDirectional.only(
+                        start: titleStartIndent,
+                      ),
+                    ),
+                  rows[index],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class IosSettingsRow extends StatelessWidget {
+  const IosSettingsRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.description,
+    this.value,
+    this.trailing = const CupertinoListTileChevron(),
+    this.onTap,
+    this.iconColor,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? description;
+  final String? value;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? iconColor;
+
+  static const double minRowHeight = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final titleText = Text(
+      title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.titleMedium?.copyWith(
+        fontSize: 17,
+        fontWeight: FontWeight.w400,
+        color: colors.onSurface,
+      ),
+    );
+    Widget row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: minRowHeight),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: Center(
+                child: ExcludeSemantics(
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: iconColor ?? colors.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child:
+                    description == null || description!.isEmpty
+                        ? titleText
+                        : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            titleText,
+                            const SizedBox(height: 2),
+                            Text(
+                              description!,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+              ),
+            ),
+            if (value != null && value!.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 0,
+                child: ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      value!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontSize: 16,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: trailing,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (value != null && value!.isNotEmpty) {
+      row = Semantics(value: value, child: row);
+    }
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: IosPressFeedback(
+        onTap: onTap,
+        underlay: true,
+        borderRadius: BorderRadius.zero,
+        highlightColor:
+            theme.brightness == Brightness.dark
+                ? Colors.white.withValues(alpha: 0.09)
+                : Colors.black.withValues(alpha: 0.055),
+        child: row,
+      ),
+    );
+  }
+}
+
+/// Connected Material You tiles for the display settings page.
+class SettingsTileGroup extends StatelessWidget {
+  const SettingsTileGroup({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[
+        if (i > 0 && usesMaterialYou) const SizedBox(height: 2),
+        if (usesMaterialYou)
+          ClipRRect(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(i == 0 ? materialCardRadius : 6),
+              bottom: Radius.circular(
+                i == children.length - 1 ? materialCardRadius : 6,
+              ),
+            ),
+            child: Material(
+              color: materialRaisedSurface(Theme.of(context).colorScheme),
+              child: children[i],
+            ),
+          )
+        else
+          children[i],
+      ],
+    ],
+  );
+}
 
 Color settingsSurfaceLayer(ColorScheme colors, Color role, double contrast) {
+  if (usesAppleGlass) return Colors.transparent;
   // Older Android dynamic palettes omit the newer M3 surface roles. Their
   // Flutter fallback is the base surface, which erases the settings groups.
   return role == colors.surface
@@ -15,8 +304,13 @@ Color settingsSurfaceLayer(ColorScheme colors, Color role, double contrast) {
 
 // Layout and grouping follow LightNovelReader 1.1.0 (Apache-2.0).
 // See docs/LNR_SETTINGS_REFERENCE_REVIEW.md for the pinned reference.
-void openSettingsPage(BuildContext context, Widget page) =>
-    Navigator.push(context, HorizontalCoverPageRoute(builder: (_) => page));
+void openSettingsPage(BuildContext context, Widget page) => Navigator.push(
+  context,
+  HorizontalCoverPageRoute(
+    builder: (_) => page,
+    cachePageDuringTransition: !usesAppleGlass,
+  ),
+);
 
 Future<void> settingsAction(
   BuildContext context,
@@ -64,68 +358,76 @@ class _SettingsGroupState extends State<SettingsGroup> {
     final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      child: Material(
-        color: settingsSurfaceLayer(colors, colors.surfaceContainerLow, 0.04),
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            InkWell(
-              onTap: () => setState(() => expanded = !expanded),
-              child: Semantics(
-                button: true,
-                expanded: expanded,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: settingsSurfaceLayer(
-                            colors,
-                            colors.surfaceContainerHigh,
-                            0.10,
+      child: AppleGlassSurface(
+        child: Material(
+          color: settingsSurfaceLayer(colors, colors.surfaceContainerLow, 0.04),
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              IosPressFeedback(
+                passive: true,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  onTap: () => setState(() => expanded = !expanded),
+                  child: Semantics(
+                    button: true,
+                    expanded: expanded,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: settingsSurfaceLayer(
+                                colors,
+                                colors.surfaceContainerHigh,
+                                0.10,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              widget.icon,
+                              color: colors.primary,
+                              size: 22,
+                            ),
                           ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          widget.icon,
-                          color: colors.primary,
-                          size: 22,
-                        ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              widget.title,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Icon(
+                            expanded ? Icons.expand_less : Icons.expand_more,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          widget.title,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      Icon(expanded ? Icons.expand_less : Icons.expand_more),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (expanded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < widget.children.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 6),
-                        widget.children[i],
+              if (expanded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < widget.children.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 6),
+                          widget.children[i],
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -156,35 +458,48 @@ class SettingsEntry extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Material(
       color:
-          filled
-              ? settingsSurfaceLayer(colors, colors.surfaceContainer, 0.07)
+          usesAppleGlass
+              ? Colors.transparent
+              : filled
+              ? settingsSurfaceLayer(colors, colors.surfaceContainerHigh, 0.07)
               : colors.surface,
-      child: ListTile(
-        leading: Icon(icon, color: colors.onSurfaceVariant, size: 22),
-        title: Text(title, style: Theme.of(context).textTheme.bodyLarge),
-        subtitle:
-            description == null && option == null
-                ? null
-                : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (description != null)
-                      Text(
-                        description!,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (option != null)
-                      Text(
-                        option!,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: colors.primary),
-                      ),
-                  ],
-                ),
-        trailing: trailing,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-        onTap: onTap,
+      child: IosPressFeedback(
+        passive: true,
+        enabled: onTap != null,
+        borderRadius: BorderRadius.zero,
+        child: ListTile(
+          leading: Icon(
+            icon,
+            color: usesAppleGlass ? colors.onSurface : colors.onSurfaceVariant,
+            size: 22,
+          ),
+          title: Text(title, style: Theme.of(context).textTheme.bodyLarge),
+          subtitle:
+              description == null && option == null
+                  ? null
+                  : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (description != null)
+                        Text(
+                          description!,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      if (option != null)
+                        Text(
+                          option!,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.primary),
+                        ),
+                    ],
+                  ),
+          trailing: trailing,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 2,
+          ),
+          onTap: onTap,
+        ),
       ),
     );
   }
@@ -213,7 +528,7 @@ class SettingsSwitch extends StatelessWidget {
     description: description,
     filled: filled,
     onTap: onChanged == null ? null : () => onChanged!(!value),
-    trailing: Switch(value: value, onChanged: onChanged),
+    trailing: AppSwitch(value: value, onChanged: onChanged),
   );
 }
 
@@ -237,31 +552,34 @@ Future<T?> chooseSetting<T>(
   String title,
   Map<T, String> options,
   T selected,
-) => showDialog<T>(
+) => showAdaptiveDialog<T>(
   context: context,
   builder:
-      (context) => AlertDialog(
+      (context) => AlertDialog.adaptive(
         title: Text(title),
         contentPadding: const EdgeInsets.symmetric(vertical: 16),
         content: SizedBox(
           width: 360,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final entry in options.entries)
-                  RadioListTile<T>(
-                    title: Text(entry.value),
-                    value: entry.key,
-                    groupValue: selected,
-                    onChanged: (v) => Navigator.pop(context, v),
-                  ),
-              ],
+          child: Material(
+            type: MaterialType.transparency,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final entry in options.entries)
+                    AppRadioListTile<T>(
+                      title: Text(entry.value),
+                      value: entry.key,
+                      groupValue: selected,
+                      onChanged: (v) => Navigator.pop(context, v),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
         actions: [
-          TextButton(
+          AppButton.text(
             onPressed: () => Navigator.pop(context),
             child: const Text('取消'),
           ),

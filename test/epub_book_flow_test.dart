@@ -11,6 +11,7 @@ void main() {
     List<int> sizes, {
     int maxPages = 64,
     bool deferAhead = false,
+    bool chapterByChapter = false,
     int pageStride = 1,
     Future<SourceChapter> Function(Chapter)? read,
     bool Function()? isCurrent,
@@ -23,6 +24,7 @@ void main() {
     isCurrent: isCurrent ?? () => true,
     maxPages: maxPages,
     deferAhead: deferAhead,
+    chapterByChapter: chapterByChapter,
     maxNeighbourChapters: deferAhead ? 1 : 2,
     pageStride: pageStride,
     paginate:
@@ -35,6 +37,30 @@ void main() {
               textEnd: (i + 1) * 10,
             ),
         ],
+  );
+
+  test(
+    'chapter preparation keeps both sides of a spread in the chapter',
+    () async {
+      final reads = <String>[];
+      final book = flow(
+        [2, 3, 4],
+        chapterByChapter: true,
+        pageStride: 2,
+        read: (c) async {
+          reads.add(c.cid);
+          return SourceChapter(c.cid);
+        },
+      );
+      final window = await book.open('1', initialPage: -1);
+      expect(window.pages.map((p) => p.content), ['1/0', '1/1', '1/2']);
+      expect(window.index, 2);
+      expect(await book.warm(window, 2), isNull);
+      expect(reads, ['1']);
+      final next = (await book.across(window, 1))!;
+      expect(next.pages.map((p) => p.chapterId).toSet(), {'2'});
+      expect(reads, ['1', '2']);
+    },
   );
 
   test(
