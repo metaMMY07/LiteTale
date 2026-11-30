@@ -14,6 +14,7 @@ import 'package:wild/src/rust/api/system.dart';
 const maxSnapshotBytes = 256 * 1024 * 1024;
 const snapshotSettingKeys = {
   'font_size',
+  'font_weight',
   'line_height',
   'paragraph_spacing',
   'top_bar_height',
