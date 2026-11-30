@@ -148,29 +148,34 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('阅读显示'), findsOneWidget);
-    for (final title in [
-      '字号',
-      '行距',
-      '段间距',
-      '阅读模式',
-      '仿真翻页',
-      '音量键翻页',
-      '上边距',
-      '下边距',
-      '左边距',
-      '右边距',
-    ]) {
-      expect(find.text(title), findsOneWidget);
-    }
-    for (final title in ['点击翻页', '边界切换章节', '避免误触返回', '屏幕']) {
-      expect(find.text(title), findsNothing);
-    }
-    expect(tester.takeException(), isNull);
-    for (var page = 0; page < 5; page++) {
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+    for (final entry
+        in <String, List<String>>{
+          '排版': ['字号', '行高', '段间距', '左侧留白', '右侧留白', '上边距', '下边距'],
+          '阅读方式': ['阅读模式', '翻页效果', '音量键翻页'],
+          '阅读器外观': [],
+        }.entries) {
+      await tester.tap(find.text(entry.key));
       await tester.pumpAndSettle();
-      final layoutException = tester.takeException();
-      expect(layoutException, isNull, reason: '$layoutException');
+      for (final title in entry.value) {
+        await tester.scrollUntilVisible(
+          find.text(title),
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text(title), findsOneWidget);
+      }
+      for (final title in ['点击翻页', '边界切换章节', '避免误触返回', '屏幕']) {
+        expect(find.text(title), findsNothing);
+      }
+      for (var page = 0; page < 5; page++) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+        await tester.pumpAndSettle();
+        final layoutException = tester.takeException();
+        expect(layoutException, isNull, reason: '$layoutException');
+      }
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('阅读显示'), findsOneWidget);
     }
 
     _useViewport(tester, const Size(1024, 900));

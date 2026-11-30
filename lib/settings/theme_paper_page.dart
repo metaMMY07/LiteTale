@@ -1,3 +1,7 @@
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/platform_controls.dart';
+import 'package:wild/theme/ios_system_colors.dart';
+import 'package:wild/theme/ios_glass_theme.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,6 +17,7 @@ import 'package:wild/widgets/launcher_icon_settings.dart';
 import 'package:wild/settings/settings_preferences.dart';
 import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/settings/settings_platform.dart';
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
 
 class ThemePaperPage extends StatefulWidget {
@@ -49,8 +54,8 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
         darkPaper
             ? background.getDarkBackgroundPath()
             : background.getLightBackgroundPath();
-    return Scaffold(
-      appBar: AppBar(title: const Text('主题与纸张')),
+    return IosTopBarScaffold(
+      appBar: settingsAppBar(context, '主题与纸张'),
       body: LeftAlignedScrollView(
         bottomInset: 28,
         child: Column(
@@ -89,55 +94,93 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
               ),
             ),
             const SizedBox(height: 10),
-            SettingsSwitch(
-              icon: Icons.format_color_fill_outlined,
-              title: '系统动态配色',
-              description: '从系统主题提取应用颜色（Android 12+）',
-              value: accent == 'system',
-              onChanged:
-                  Platform.isAndroid && sdk < 31
-                      ? null
-                      : (v) => settingsAction(
-                        context,
-                        () => context.read<AppAccentCubit>().select(
-                          v ? 'system' : 'iris',
-                        ),
-                      ),
-            ),
-            SettingsEntry(
-              icon: Icons.palette_outlined,
-              title: '应用配色',
-              description: '预设颜色或自定义颜色',
-              option:
-                  accent == 'system'
-                      ? '跟随系统'
-                      : appAccentColors[accent]?.$1 ?? '自定义颜色',
-              filled: false,
-              onTap: () => showAppColors(context),
-              trailing: _ColorDot(colors.primary),
-            ),
-            SettingsSwitch(
-              icon: Icons.nightlight_round,
-              title: '纯黑深色主题',
-              description: '深色模式使用更深的应用背景',
-              value: preferences.blackTheme,
-              onChanged:
-                  (v) => settingsAction(
-                    context,
-                    () => context.read<SettingsPreferencesCubit>().update(
-                      (s) => s.copyWith(blackTheme: v),
+            if (usesAppleGlass) ...[
+              SettingsEntry(
+                icon: Icons.palette_outlined,
+                title: '应用配色',
+                description: 'iOS 系统颜色，自动适配深浅色',
+                option: iosAccentColors[iosAccentKey(accent)]?.$1,
+                filled: false,
+                onTap: () => showAppColors(context),
+                trailing: _ColorDot(colors.primary),
+              ),
+            ] else ...[
+              SettingsTileGroup(
+                children: [
+                  SettingsEntry(
+                    icon: Icons.format_color_fill_outlined,
+                    title: '系统动态配色',
+                    description: '需 Android 12+',
+                    filled: false,
+                    onTap:
+                        Platform.isAndroid && sdk < 31
+                            ? null
+                            : () => settingsAction(
+                              context,
+                              () => context.read<AppAccentCubit>().select(
+                                accent == 'system' ? 'iris' : 'system',
+                              ),
+                            ),
+                    trailing: AppSwitch(
+                      value: accent == 'system',
+                      onChanged:
+                          Platform.isAndroid && sdk < 31
+                              ? null
+                              : (v) => settingsAction(
+                                context,
+                                () => context.read<AppAccentCubit>().select(
+                                  v ? 'system' : 'iris',
+                                ),
+                              ),
                     ),
                   ),
-            ),
-            if (Platform.isAndroid)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 2),
+                  SettingsEntry(
+                    icon: Icons.palette_outlined,
+                    title: '应用配色',
+                    option:
+                        accent == 'system'
+                            ? '跟随系统'
+                            : appAccentColors[accent]?.$1 ?? '自定义颜色',
+                    filled: false,
+                    onTap: () => showAppColors(context),
+                    trailing: _ColorDot(colors.primary),
+                  ),
+                  SettingsEntry(
+                    icon: Icons.nightlight_round,
+                    title: '纯黑深色主题',
+                    filled: false,
+                    onTap:
+                        () => settingsAction(
+                          context,
+                          () => context.read<SettingsPreferencesCubit>().update(
+                            (s) => s.copyWith(blackTheme: !preferences.blackTheme),
+                          ),
+                        ),
+                    trailing: AppSwitch(
+                      value: preferences.blackTheme,
+                      onChanged:
+                          (v) => settingsAction(
+                            context,
+                            () => context
+                                .read<SettingsPreferencesCubit>()
+                                .update((s) => s.copyWith(blackTheme: v)),
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (Platform.isAndroid) ...[
+              const SizedBox(height: 12),
+              const SettingsCard(
+                margin: EdgeInsets.zero,
                 child: LauncherIconSettings(),
               ),
+            ],
             const SettingsSectionLabel('纸张'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: SegmentedButton<bool>(
+              child: AppSegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(
                     value: false,
@@ -184,132 +227,269 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                 ),
               ),
             ),
-            SettingsSwitch(
-              icon: Icons.wallpaper_outlined,
-              title: '背景图片',
-              description: '使用内置纸张或自行导入图片',
-              value: background.state.enabled,
-              onChanged:
-                  (v) =>
-                      settingsAction(context, () => background.setEnabled(v)),
-            ),
-            if (background.state.enabled) ...[
+            if (usesAppleGlass) ...[
+              SettingsSwitch(
+                icon: Icons.wallpaper_outlined,
+                title: '背景图片',
+                description: '使用内置纸张或自行导入图片',
+                value: background.state.enabled,
+                onChanged:
+                    (v) =>
+                        settingsAction(context, () => background.setEnabled(v)),
+              ),
+              if (background.state.enabled) ...[
+                SettingsEntry(
+                  icon: Icons.texture_outlined,
+                  title: '图片来源',
+                  filled: false,
+                  option: background.state.builtin ? '内置纸张' : '自定义图片',
+                  onTap: () async {
+                    final v = await chooseSetting(context, '图片来源', {
+                      true: '内置纸张',
+                      false: '自定义图片',
+                    }, background.state.builtin);
+                    if (v != null && context.mounted) {
+                      await settingsAction(
+                        context,
+                        () => background.setBuiltin(v),
+                      );
+                    }
+                  },
+                ),
+                if (!background.state.builtin)
+                  SettingsEntry(
+                    icon: Icons.add_photo_alternate_outlined,
+                    title: '选择${darkPaper ? '深色' : '浅色'}背景',
+                    filled: false,
+                    option: paperPath == null ? '尚未选择' : '已保存在应用中',
+                    onTap:
+                        () => settingsAction(
+                          context,
+                          darkPaper
+                              ? background.updateDarkBackground
+                              : background.updateLightBackground,
+                        ),
+                    trailing:
+                        paperPath == null
+                            ? const Icon(Icons.add)
+                            : AppIconButton(
+                              tooltip: '恢复纯色纸张',
+                              icon: const Icon(Icons.close),
+                              onPressed:
+                                  () => settingsAction(
+                                    context,
+                                    darkPaper
+                                        ? background.deleteDarkBackground
+                                        : background.deleteLightBackground,
+                                  ),
+                            ),
+                  ),
+                SettingsValueSlider(
+                  title: '图片强度',
+                  value: background.state.opacity * 100,
+                  min: 0,
+                  max: 100,
+                  suffix: '%',
+                  onSaved: (v) => background.updateOpacity(v / 100),
+                ),
+              ],
               SettingsEntry(
-                icon: Icons.texture_outlined,
-                title: '图片来源',
+                icon: Icons.format_color_fill_outlined,
+                title: '背景颜色',
                 filled: false,
-                option: background.state.builtin ? '内置纸张' : '自定义图片',
+                description: '自定义阅读纸张颜色',
+                trailing: _ColorDot(paperColor),
                 onTap: () async {
-                  final v = await chooseSetting(context, '图片来源', {
-                    true: '内置纸张',
-                    false: '自定义图片',
-                  }, background.state.builtin);
-                  if (v != null && context.mounted) {
-                    await settingsAction(
-                      context,
-                      () => background.setBuiltin(v),
-                    );
-                  }
+                  final value = await pickSettingsColor(
+                    context,
+                    '背景颜色',
+                    paperColor,
+                  );
+                  if (value == null || !context.mounted) return;
+                  await settingsAction(
+                    context,
+                    () =>
+                        darkPaper
+                            ? context
+                                .read<ThemeCubit>()
+                                .updateDarkBackgroundColor(value)
+                            : context
+                                .read<ThemeCubit>()
+                                .updateLightBackgroundColor(value),
+                  );
                 },
               ),
-              if (!background.state.builtin)
-                SettingsEntry(
-                  icon: Icons.add_photo_alternate_outlined,
-                  title: '选择${darkPaper ? '深色' : '浅色'}背景',
-                  filled: false,
-                  option: paperPath == null ? '尚未选择' : '已保存在应用中',
-                  onTap:
-                      () => settingsAction(
-                        context,
+              const SettingsSectionLabel('文本'),
+              SettingsEntry(
+                icon: Icons.format_color_text_outlined,
+                title: '文本颜色',
+                filled: false,
+                description: '自定义阅读文字颜色',
+                trailing: _ColorDot(inkColor),
+                onTap: () async {
+                  final value = await pickSettingsColor(
+                    context,
+                    '文本颜色',
+                    inkColor,
+                  );
+                  if (value == null || !context.mounted) return;
+                  await settingsAction(
+                    context,
+                    () =>
                         darkPaper
-                            ? background.updateDarkBackground
-                            : background.updateLightBackground,
-                      ),
-                  trailing:
-                      paperPath == null
-                          ? const Icon(Icons.add)
-                          : IconButton(
-                            tooltip: '恢复纯色纸张',
-                            icon: const Icon(Icons.close),
-                            onPressed:
-                                () => settingsAction(
-                                  context,
-                                  darkPaper
-                                      ? background.deleteDarkBackground
-                                      : background.deleteLightBackground,
+                            ? context.read<ThemeCubit>().updateDarkTextColor(
+                              value,
+                            )
+                            : context.read<ThemeCubit>().updateLightTextColor(
+                              value,
+                            ),
+                  );
+                },
+              ),
+              SettingsEntry(
+                icon: Icons.font_download_outlined,
+                title: '文本字体',
+                filled: false,
+                description: '分别选择全局界面与阅读字体',
+                option: fonts.reader?.name ?? '默认阅读字体',
+                onTap: () => openSettingsPage(context, const FontSettingsPage()),
+              ),
+            ] else ...[
+              SettingsTileGroup(
+                children: [
+                  SettingsSwitch(
+                    icon: Icons.wallpaper_outlined,
+                    title: '背景图片',
+                    value: background.state.enabled,
+                    onChanged:
+                        (v) => settingsAction(
+                          context,
+                          () => background.setEnabled(v),
+                        ),
+                  ),
+                  if (background.state.enabled) ...[
+                    SettingsEntry(
+                      icon: Icons.texture_outlined,
+                      title: '图片来源',
+                      filled: false,
+                      option: background.state.builtin ? '内置纸张' : '自定义图片',
+                      onTap: () async {
+                        final v = await chooseSetting(context, '图片来源', {
+                          true: '内置纸张',
+                          false: '自定义图片',
+                        }, background.state.builtin);
+                        if (v != null && context.mounted) {
+                          await settingsAction(
+                            context,
+                            () => background.setBuiltin(v),
+                          );
+                        }
+                      },
+                    ),
+                    if (!background.state.builtin)
+                      SettingsEntry(
+                        icon: Icons.add_photo_alternate_outlined,
+                        title: '选择${darkPaper ? '深色' : '浅色'}背景',
+                        filled: false,
+                        option: paperPath == null ? '尚未选择' : '已保存在应用中',
+                        onTap:
+                            () => settingsAction(
+                              context,
+                              darkPaper
+                                  ? background.updateDarkBackground
+                                  : background.updateLightBackground,
+                            ),
+                        trailing:
+                            paperPath == null
+                                ? const Icon(Icons.add)
+                                : AppIconButton(
+                                  tooltip: '恢复纯色纸张',
+                                  icon: const Icon(Icons.close),
+                                  onPressed:
+                                      () => settingsAction(
+                                        context,
+                                        darkPaper
+                                            ? background.deleteDarkBackground
+                                            : background.deleteLightBackground,
+                                      ),
                                 ),
-                          ),
-                ),
-              SettingsValueSlider(
-                title: '图片强度',
-                value: background.state.opacity * 100,
-                min: 0,
-                max: 100,
-                suffix: '%',
-                onSaved: (v) => background.updateOpacity(v / 100),
+                      ),
+                    SettingsValueSlider(
+                      title: '图片强度',
+                      value: background.state.opacity * 100,
+                      min: 0,
+                      max: 100,
+                      suffix: '%',
+                      onSaved: (v) => background.updateOpacity(v / 100),
+                    ),
+                  ],
+                  SettingsEntry(
+                    icon: Icons.format_color_fill_outlined,
+                    title: '背景颜色',
+                    filled: false,
+                    trailing: _ColorDot(paperColor),
+                    onTap: () async {
+                      final value = await pickSettingsColor(
+                        context,
+                        '背景颜色',
+                        paperColor,
+                      );
+                      if (value == null || !context.mounted) return;
+                      await settingsAction(
+                        context,
+                        () =>
+                            darkPaper
+                                ? context
+                                    .read<ThemeCubit>()
+                                    .updateDarkBackgroundColor(value)
+                                : context
+                                    .read<ThemeCubit>()
+                                    .updateLightBackgroundColor(value),
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SettingsSectionLabel('文本'),
+              SettingsTileGroup(
+                children: [
+                  SettingsEntry(
+                    icon: Icons.format_color_text_outlined,
+                    title: '文本颜色',
+                    filled: false,
+                    trailing: _ColorDot(inkColor),
+                    onTap: () async {
+                      final value = await pickSettingsColor(
+                        context,
+                        '文本颜色',
+                        inkColor,
+                      );
+                      if (value == null || !context.mounted) return;
+                      await settingsAction(
+                        context,
+                        () =>
+                            darkPaper
+                                ? context.read<ThemeCubit>().updateDarkTextColor(
+                                  value,
+                                )
+                                : context.read<ThemeCubit>().updateLightTextColor(
+                                  value,
+                                ),
+                      );
+                    },
+                  ),
+                  SettingsEntry(
+                    icon: Icons.font_download_outlined,
+                    title: '文本字体',
+                    filled: false,
+                    option: fonts.reader?.name ?? '默认阅读字体',
+                    onTap:
+                        () =>
+                            openSettingsPage(context, const FontSettingsPage()),
+                  ),
+                ],
               ),
             ],
-            SettingsEntry(
-              icon: Icons.format_color_fill_outlined,
-              title: '背景颜色',
-              filled: false,
-              description: '自定义阅读纸张颜色',
-              trailing: _ColorDot(paperColor),
-              onTap: () async {
-                final value = await pickSettingsColor(
-                  context,
-                  '背景颜色',
-                  paperColor,
-                );
-                if (value == null || !context.mounted) return;
-                await settingsAction(
-                  context,
-                  () =>
-                      darkPaper
-                          ? context
-                              .read<ThemeCubit>()
-                              .updateDarkBackgroundColor(value)
-                          : context
-                              .read<ThemeCubit>()
-                              .updateLightBackgroundColor(value),
-                );
-              },
-            ),
-            const SettingsSectionLabel('文本'),
-            SettingsEntry(
-              icon: Icons.format_color_text_outlined,
-              title: '文本颜色',
-              filled: false,
-              description: '自定义阅读文字颜色',
-              trailing: _ColorDot(inkColor),
-              onTap: () async {
-                final value = await pickSettingsColor(
-                  context,
-                  '文本颜色',
-                  inkColor,
-                );
-                if (value == null || !context.mounted) return;
-                await settingsAction(
-                  context,
-                  () =>
-                      darkPaper
-                          ? context.read<ThemeCubit>().updateDarkTextColor(
-                            value,
-                          )
-                          : context.read<ThemeCubit>().updateLightTextColor(
-                            value,
-                          ),
-                );
-              },
-            ),
-            SettingsEntry(
-              icon: Icons.font_download_outlined,
-              title: '文本字体',
-              filled: false,
-              description: '分别选择全局界面与阅读字体',
-              option: fonts.reader?.name ?? '默认阅读字体',
-              onTap: () => openSettingsPage(context, const FontSettingsPage()),
-            ),
           ],
         ),
       ),
@@ -323,10 +503,10 @@ Future<Color?> pickSettingsColor(
   Color initial,
 ) {
   var value = initial;
-  return showDialog<Color>(
+  return showAdaptiveDialog<Color>(
     context: context,
     builder:
-        (context) => AlertDialog(
+        (context) => AlertDialog.adaptive(
           title: Text(title),
           content: SingleChildScrollView(
             child: ColorPicker(
@@ -337,11 +517,11 @@ Future<Color?> pickSettingsColor(
             ),
           ),
           actions: [
-            TextButton(
+            AppButton.text(
               onPressed: () => Navigator.pop(context),
               child: const Text('取消'),
             ),
-            FilledButton(
+            AppButton.filled(
               onPressed: () => Navigator.pop(context, value),
               child: const Text('保存'),
             ),
@@ -442,10 +622,16 @@ class _ThemePreviewPainter extends CustomPainter {
     canvas.save();
     canvas.clipRRect(rect);
     void preview(bool dark) {
-      final scheme = ColorScheme.fromSeed(
-        seedColor: seed,
-        brightness: dark ? Brightness.dark : Brightness.light,
-      );
+      final scheme =
+          usesAppleGlass
+              ? iosGlassTheme(
+                dark ? Brightness.dark : Brightness.light,
+                accent: seed,
+              ).colorScheme
+              : ColorScheme.fromSeed(
+                seedColor: seed,
+                brightness: dark ? Brightness.dark : Brightness.light,
+              );
       final paint = Paint()..color = scheme.surface;
       canvas.drawRect(Rect.fromLTWH(0, 0, 100, height), paint);
       paint.color = scheme.secondaryContainer;
@@ -550,7 +736,7 @@ class _SettingsValueSliderState extends State<SettingsValueSlider> {
               Text('${value.toStringAsFixed(widget.decimals)}${widget.suffix}'),
             ],
           ),
-          Slider(
+          AppSlider(
             value: value,
             min: widget.min,
             max: widget.max,
