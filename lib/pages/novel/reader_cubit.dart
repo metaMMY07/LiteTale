@@ -139,7 +139,24 @@ class ReaderCubit extends Cubit<ReaderState> {
        _prefetch =
            read != null && prefetch == null
                ? null
-               : ReaderChapterPrefetch(prefetch ?? prefetchReaderChapter),
+               : ReaderChapterPrefetch(
+                 prefetch ?? prefetchReaderChapter,
+                 windowAhead: read == null && prefetch == null ? 3 : 1,
+                 windowBehind: read == null && prefetch == null ? 2 : 0,
+                 stepDelay: const Duration(milliseconds: 800),
+                 isCached:
+                     read == null && prefetch == null
+                         ? isReaderChapterCached
+                         : null,
+                 onWindowPlanned:
+                     read == null && prefetch == null
+                         ? updateReaderWindow
+                         : null,
+                 onCancel:
+                     read == null && prefetch == null
+                         ? cancelReaderPrefetch
+                         : null,
+               ),
        super(ReaderInitial());
 
   String _findChapterTitle(String aid, String cid) {
@@ -409,7 +426,8 @@ class ReaderCubit extends Cubit<ReaderState> {
                 _session(targetAid) == session &&
                 (sourceOf(targetAid) == SourceId.localEpub ||
                     (sourceRevision.value == revision &&
-                        activeSource.value == sourceOf(targetAid))),
+                        (sourceOf(targetAid) != SourceId.bili ||
+                            activeSource.value == SourceId.bili))),
       );
     } catch (e) {
       if (isClosed || request != _request || !sourceMatches()) return;

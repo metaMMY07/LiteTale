@@ -35,6 +35,8 @@ import 'package:wild/services/bounded_detail_cache.dart';
 import 'package:wild/services/read_diagnostics.dart';
 import 'package:wild/services/read_request.dart';
 import 'package:wild/services/read_result_cache.dart';
+import 'package:wild/services/reader_images.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/models/bookshelf_unread.dart';
 import 'package:wild/models/source_comment.dart';
 import 'package:wild/services/book_comments_repository.dart';
@@ -56,6 +58,7 @@ export 'package:wild/src/rust/api/wenku8.dart'
         moveBookcase,
         listReadingHistory,
         novelHistoryById,
+        deleteHistoryByNovelId,
         deleteAllHistory,
         allDownloads,
         tags,
@@ -70,6 +73,30 @@ export 'package:wild/src/rust/api/wenku8.dart'
 final _wenkuBrowser = Wenku8BrowserSession.instance;
 final wenku8ShelfRevision = ValueNotifier<int>(0);
 
+String sourceDiskScope(SourceId source) {
+  if (source == SourceId.lightNovelShelf) {
+    return ShelfSession.instance.signedIn.value ? 'shelf:auth' : 'shelf:anon';
+  }
+  if (source.isRule) {
+    return RuleSourceRegistry
+            .instance[source.ruleId]
+            ?.definition
+            .baseUrl
+            .origin ??
+        'rule:${source.ruleId}';
+  }
+  return 'public';
+}
+
+SourceCacheStore get _diskCache {
+  final store = SourceCacheStore.instance;
+  store.scopeFor = sourceDiskScope;
+  return store;
+}
+
+bool _usesDiskSourceCache(SourceId source) =>
+    source != SourceId.wenku8 && source != SourceId.localEpub;
+
 void invalidateWenku8ReadingCache() {
   _wenkuBrowser.invalidateBookshelfSnapshot();
   final source = bookSources[SourceId.wenku8];
@@ -80,7 +107,25 @@ void invalidateWenku8ReadingCache() {
 
 Future<void> cleanAllWebCache() async {
   invalidateWenku8ReadingCache();
+  _detailCache.clear();
   await w8.cleanAllWebCache();
+  await _diskCache.clearDetails();
+}
+
+Future<void> clearChapterCache() async {
+  _chapterCache.clear();
+  await _diskCache.clearChapters();
+}
+
+Future<void> clearImageCache() async {
+  ReaderImageRepository.instance.clearCache();
+  await _diskCache.clearImages();
+}
+
+Future<void> clearAllAppCaches() async {
+  await cleanAllWebCache();
+  await clearChapterCache();
+  await clearImageCache();
 }
 
 /// Account identity for an opened book; changing discovery alone is unrelated.
@@ -513,21 +558,43 @@ final _detailCache = BoundedDetailCache<(String, int)>();
 final _detailLoads = SharedReadPool<(String, int), SourceBookDetail>();
 final _chapterLoads = SharedReadPool<(String, String, int), SourceChapter>();
 final _chapterCache = ReadResultCache<(String, String, int), SourceChapter>(
-  maxEntries: 4,
-  maxWeight: 4 * 1024 * 1024,
-  ttl: const Duration(minutes: 5),
+  maxEntries: 12,
+  maxWeight: 8 * 1024 * 1024,
+  ttl: const Duration(minutes: 15),
   weightOf: (chapter) => chapter.content.length * 2 + 128,
   cacheable: (chapter) => chapter.content.trim().isNotEmpty,
   validEntry: (key, chapter) => _isValidCachedChapter(key.$1, chapter),
 );
+
+ReadRequest? _activePrefetchRequest;
+
+void cancelReaderPrefetch() {
+  final pending = _activePrefetchRequest;
+  if (pending != null) {
+    _activePrefetchRequest = null;
+    pending.cancel(const Wenku8PrefetchDeferred());
+  }
+}
 
 /// Evicts only the targeted chapter's cached read result and verified Bili
 /// page snapshots, preserving unrelated books and chapters in memory.
 void invalidateReaderChapter({required String aid, required String cid}) {
   final generation = readerSessionGeneration(aid);
   _chapterCache.invalidate((aid, cid, generation));
-  if (sourceOf(aid) == SourceId.bili) {
+  final source = sourceOf(aid);
+  if (source == SourceId.bili) {
     BiliBrowserSession.instance.invalidateChapter(aid, cid);
+  }
+  final store = _diskCache;
+  if (_usesDiskSourceCache(source) && store.isInitialized) {
+    unawaited(
+      store.removeChapter(
+        source: source,
+        scope: sourceDiskScope(source),
+        bookId: aid,
+        chapterId: cid,
+      ),
+    );
   }
 }
 
@@ -546,6 +613,17 @@ SourceChapter? debugPeekReaderChapterCache({
   required String aid,
   required String cid,
 }) => _chapterCache.peek((aid, cid, readerSessionGeneration(aid)));
+
+@visibleForTesting
+void debugResetSourceReadCaches() {
+  cancelReaderPrefetch();
+  _detailCache.clear();
+  _chapterCache.clear();
+  _chapterFonts.clear();
+  ReaderImageRepository.instance.clearCache();
+  // ignore: invalid_use_of_visible_for_testing_member
+  SourceCacheStore.instance.debugReset();
+}
 final _chapterFonts = <String, String?>{};
 String coverForBook(String aid) =>
     _detailCache.peek((aid, readerSessionGeneration(aid)))?.info.imgUrl ?? '';
@@ -591,46 +669,91 @@ void clearShelfSessionCache() {
     (k, _) => sourceOf(k.$1) == SourceId.lightNovelShelf,
   );
   shelfSource.clearSessionCache();
+  final store = _diskCache;
+  if (store.isInitialized) {
+    unawaited(store.clearSource(SourceId.lightNovelShelf));
+  }
 }
 
 Future<List<HomeBlock>> index() => sourceAdapter(activeSource.value).discover();
 
 /// The caller owns this complete result, even if its directory exceeds cache
-/// limits. Opening a detail still refreshes through the source's own policy.
+/// limits. Pass [reuse] to read cached details without hitting the network, and
+/// [refresh] to bypass both memory and disk caches.
 Future<SourceBookDetail> loadBookDetail({
   required String aid,
   bool reuse = false,
+  bool refresh = false,
 }) {
+  final source = sourceOf(aid);
   final generation = readerSessionGeneration(aid);
   final key = (aid, generation);
   ReadRequest.current?.check();
-  final cached = reuse ? _detailCache[key] : null;
-  if (cached != null) {
-    ReadDiagnostics.record(
-      sourceOf(aid).name,
-      'detail_cache_hit',
-      Duration.zero,
-    );
-    return Future.value(cached);
+  if (refresh) {
+    _detailCache.remove(key);
+    final adapter = bookSources[source];
+    if (adapter is Wenku8Source) {
+      adapter._reads.invalidateDetail(aid);
+    }
+  } else if (reuse) {
+    final cached = _detailCache[key];
+    if (cached != null) {
+      ReadDiagnostics.record(source.name, 'detail_cache_hit', Duration.zero);
+      return Future.value(cached);
+    }
   }
   if (_detailLoads.contains(key)) {
-    ReadDiagnostics.record(
-      sourceOf(aid).name,
-      'detail_shared_join',
-      Duration.zero,
-    );
+    ReadDiagnostics.record(source.name, 'detail_shared_join', Duration.zero);
   }
+  final store = _diskCache;
+  final usesDisk = _usesDiskSourceCache(source) && store.isInitialized;
   return _detailLoads.run(key, () async {
+    if (usesDisk && reuse && !refresh) {
+      final cached = await store.readDetail(
+        source: source,
+        scope: sourceDiskScope(source),
+        bookId: aid,
+      );
+      ReadRequest.current?.check();
+      if (cached != null) {
+        if (generation != readerSessionGeneration(aid)) {
+          throw StateError('书源或账号已变化，请重试。');
+        }
+        ReadDiagnostics.record(
+          source.name,
+          'detail_disk_cache_hit',
+          Duration.zero,
+        );
+        _detailCache[key] = cached;
+        return cached;
+      }
+    }
+    if (refresh && usesDisk) {
+      await store.removeDetail(
+        source: source,
+        scope: sourceDiskScope(source),
+        bookId: aid,
+      );
+    }
+    cancelReaderPrefetch();
     final detail = await ReadDiagnostics.measure(
-      sourceOf(aid).name,
+      source.name,
       'detail',
-      () => sourceAdapter(sourceOf(aid)).detail(aid),
+      () => sourceAdapter(source).detail(aid),
     );
     ReadRequest.current?.check();
     if (generation != readerSessionGeneration(aid)) {
       throw StateError('书源或账号已变化，请重试。');
     }
     _detailCache[key] = detail;
+    if (usesDisk) {
+      await store.writeDetail(
+        source: source,
+        scope: sourceDiskScope(source),
+        bookId: aid,
+        detail: detail,
+      );
+    }
     return detail;
   });
 }
@@ -659,29 +782,82 @@ Future<String> chapterContent({
   return chapter.content;
 }
 
+bool isReaderChapterCached(String aid, String cid) {
+  final source = sourceOf(aid);
+  final generation = readerSessionGeneration(aid);
+  if (_chapterCache.peek((aid, cid, generation)) != null) return true;
+  final store = _diskCache;
+  if (_usesDiskSourceCache(source) && store.isInitialized) {
+    return store.hasChapterSync(
+      source: source,
+      scope: sourceDiskScope(source),
+      bookId: aid,
+      chapterId: cid,
+    );
+  }
+  return false;
+}
+
+void updateReaderWindow(String aid, List<String> windowCids) {
+  final source = sourceOf(aid);
+  final store = _diskCache;
+  if (_usesDiskSourceCache(source) && store.isInitialized) {
+    unawaited(store.updateReadingWindow(aid, windowCids));
+  }
+}
+
 Future<SourceChapter> readerChapter({
   required String aid,
   required String cid,
   bool Function()? isCurrent,
   bool refresh = false,
+}) => _readChapter(
+  aid: aid,
+  cid: cid,
+  isCurrent: isCurrent,
+  refresh: refresh,
+  isPrefetch: false,
+);
+
+Future<SourceChapter> _readChapter({
+  required String aid,
+  required String cid,
+  bool Function()? isCurrent,
+  bool refresh = false,
+  required bool isPrefetch,
 }) async {
+  final source = sourceOf(aid);
   final generation = readerSessionGeneration(aid);
   if (isCurrent?.call() == false) throw const Wenku8PrefetchDeferred();
-  final adapter = sourceAdapter(sourceOf(aid));
+  final adapter = sourceAdapter(source);
   ReadRequest.current?.check();
   if (refresh) {
     invalidateReaderChapter(aid: aid, cid: cid);
   }
+  final store = _diskCache;
+  final usesDisk = _usesDiskSourceCache(source) && store.isInitialized;
+  if (!isPrefetch && usesDisk) {
+    unawaited(store.touchRecentBook(aid));
+  }
   if (!refresh &&
       ReadDiagnostics.enabled &&
-      sourceOf(aid) != SourceId.wenku8 &&
-      sourceOf(aid) != SourceId.localEpub &&
+      _usesDiskSourceCache(source) &&
       _chapterCache.peek((aid, cid, generation)) != null) {
-    ReadDiagnostics.record(
-      sourceOf(aid).name,
-      'chapter_cache_hit',
-      Duration.zero,
-    );
+    ReadDiagnostics.record(source.name, 'chapter_cache_hit', Duration.zero);
+  }
+  final key = (aid, cid, generation);
+  if (!isPrefetch && !refresh) {
+    if (!_chapterLoads.contains(key) &&
+        _chapterCache.peek(key) == null &&
+        (!usesDisk ||
+            !store.hasChapterSync(
+              source: source,
+              scope: sourceDiskScope(source),
+              bookId: aid,
+              chapterId: cid,
+            ))) {
+      cancelReaderPrefetch();
+    }
   }
   final chapter =
       adapter is Wenku8Source
@@ -691,18 +867,39 @@ Future<SourceChapter> readerChapter({
             isCurrent: isCurrent,
             refresh: refresh,
           )
-          : sourceOf(aid) == SourceId.localEpub
+          : source == SourceId.localEpub
           ? await adapter.chapter(aid, cid)
           : await _chapterLoads.run(
-            (aid, cid, generation),
-            () => _chapterCache.getOrLoad((aid, cid, generation), () async {
+            key,
+            () => _chapterCache.getOrLoad(key, () async {
               final request = ReadRequest.current;
               final remove = request?.onCancel(
-                (_) => _chapterCache.invalidate((aid, cid, generation)),
+                (_) => _chapterCache.invalidate(key),
               );
               try {
+                if (!refresh && usesDisk) {
+                  final cached = await store.readChapter(
+                    source: source,
+                    scope: sourceDiskScope(source),
+                    bookId: aid,
+                    chapterId: cid,
+                  );
+                  request?.check();
+                  if (cached != null && _isValidCachedChapter(aid, cached)) {
+                    if (generation != readerSessionGeneration(aid)) {
+                      throw StateError('书源或账号已变化，请重试。');
+                    }
+                    ReadDiagnostics.record(
+                      source.name,
+                      'chapter_disk_cache_hit',
+                      Duration.zero,
+                    );
+                    return cached;
+                  }
+                }
+                if (!isPrefetch) cancelReaderPrefetch();
                 final value = await ReadDiagnostics.measure(
-                  sourceOf(aid).name,
+                  source.name,
                   'chapter',
                   () => adapter.chapter(aid, cid),
                 ).timeout(
@@ -717,7 +914,7 @@ Future<SourceChapter> readerChapter({
                 if (generation != readerSessionGeneration(aid)) {
                   throw StateError('书源或账号已变化，请重试。');
                 }
-                if (sourceOf(aid) == SourceId.bili &&
+                if (source == SourceId.bili &&
                     biliHasIncompleteChapterNotice(value.content)) {
                   final match = RegExp(
                     r'^bili:([1-9]\d*):([1-9]\d*)$',
@@ -732,6 +929,18 @@ Future<SourceChapter> readerChapter({
                     kind: BiliProbeKind.chapter,
                     revision: sourceRevision.value,
                     contentRequired: true,
+                  );
+                }
+                if (usesDisk &&
+                    _isValidCachedChapter(aid, value) &&
+                    value.fontFamily == null &&
+                    value.document == null) {
+                  await store.writeChapter(
+                    source: source,
+                    scope: sourceDiskScope(source),
+                    bookId: aid,
+                    chapterId: cid,
+                    chapter: value,
                   );
                 }
                 return value;
@@ -751,20 +960,55 @@ Future<void> prefetchReaderChapter({
   required String cid,
   required bool Function() isCurrent,
 }) async {
-  if (supportsLocalEpub && isCurrent() && sourceOf(aid) == SourceId.localEpub) {
+  if (!isCurrent()) return;
+  final source = sourceOf(aid);
+  if (supportsLocalEpub && source == SourceId.localEpub) {
     await LocalEpubLibrary.instance.chapter(aid, cid);
     return;
   }
-  if (!isCurrent() ||
-      sourceOf(aid) != SourceId.wenku8 ||
-      activeSource.value != SourceId.wenku8) {
+  if (source == SourceId.wenku8) {
+    if (activeSource.value != SourceId.wenku8) return;
+    _wenkuId(aid);
+    _wenkuId(cid);
+    final adapter = sourceAdapter(SourceId.wenku8);
+    if (adapter is Wenku8Source) {
+      await adapter._reads.prefetch(aid, cid, isCurrent: isCurrent);
+    }
     return;
   }
-  _wenkuId(aid);
-  _wenkuId(cid);
-  final source = sourceAdapter(SourceId.wenku8);
-  if (source is Wenku8Source) {
-    await source._reads.prefetch(aid, cid, isCurrent: isCurrent);
+  if (!bookSources.containsKey(source)) return;
+  final request = ReadRequest();
+  cancelReaderPrefetch();
+  _activePrefetchRequest = request;
+  try {
+    final chapter = await ReadRequest.run(
+      request,
+      () => _readChapter(
+        aid: aid,
+        cid: cid,
+        isCurrent: isCurrent,
+        isPrefetch: true,
+      ),
+    );
+    if (!isCurrent() || request.isCancelled) return;
+    final imageUrls = SourceCacheStore.extractImageUrls(chapter.content);
+    for (final url in imageUrls.take(8)) {
+      if (!isCurrent() || request.isCancelled) break;
+      try {
+        await ReadRequest.run(
+          request,
+          () => ReaderImageRepository.instance.read(
+            ReaderImageRef(source: source, url: url),
+          ),
+        );
+      } catch (_) {
+        // Speculative image warmup never blocks or surfaces errors.
+      }
+    }
+  } finally {
+    if (identical(_activePrefetchRequest, request)) {
+      _activePrefetchRequest = null;
+    }
   }
 }
 
@@ -775,6 +1019,7 @@ Future<w8.PageStatsNovelCover> search({
 }) async {
   final source = activeSource.value;
   ReadRequest.current?.check();
+  cancelReaderPrefetch();
   if (page == 1) {
     unawaited(
       ReadDiagnostics.measure(
@@ -876,6 +1121,11 @@ Future<w8.ReadingHistory?> novelHistoryById({required String novelId}) async {
   return w8.novelHistoryById(novelId: novelId);
 }
 
+Future<void> deleteHistoryByNovelId({required String novelId}) async {
+  await w8.deleteHistoryByNovelId(novelId: novelId);
+  await _diskCache.forgetRecentBook(novelId);
+}
+
 Future<void> deleteAllHistory({SourceId? source}) async {
   final entries = await listReadingHistory(
     offset: 0,
@@ -884,7 +1134,7 @@ Future<void> deleteAllHistory({SourceId? source}) async {
   );
   // Only the selected source's records are affected.
   for (final entry in entries) {
-    await w8.deleteHistoryByNovelId(novelId: entry.novelId);
+    await deleteHistoryByNovelId(novelId: entry.novelId);
   }
 }
 
@@ -949,6 +1199,11 @@ Future<List<LocalShelfEntry>> loadLocalShelf(SourceId source) async {
       ),
       coverUrl: entry['cover'] as String? ?? '',
     ));
+  }
+  if (_diskCache.isInitialized) {
+    unawaited(
+      _diskCache.syncShelfBooks(source, books.map((entry) => entry.book.aid)),
+    );
   }
   return List.unmodifiable(books);
 }
@@ -1064,6 +1319,7 @@ Future<void> addBookshelf({required String aid}) async {
     });
     await db.saveProperty(key: shelfKey, value: jsonEncode(items));
   });
+  await _diskCache.pinShelfBook(aid);
 }
 
 Future<void> deleteBookcase({required String bid}) async {
@@ -1086,6 +1342,9 @@ Future<void> deleteLocalShelfBooks(SourceId source, Set<String> ids) {
     final items = await _jsonList(shelfKey);
     items.removeWhere((b) => ids.contains(b['id']));
     await db.saveProperty(key: shelfKey, value: jsonEncode(items));
+    for (final id in ids) {
+      await _diskCache.unpinShelfBook(id);
+    }
   });
 }
 

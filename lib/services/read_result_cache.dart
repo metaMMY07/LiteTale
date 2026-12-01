@@ -108,6 +108,16 @@ class ReadResultCache<K, V> {
     _inFlight.remove(key);
   }
 
+  void invalidateWhere(bool Function(K key) predicate) {
+    for (final key in _entries.keys.toList()) {
+      if (predicate(key)) {
+        final entry = _entries.remove(key);
+        if (entry != null) _retainedWeight -= entry.weight;
+      }
+    }
+    _inFlight.removeWhere((key, _) => predicate(key));
+  }
+
   _ReadResultEntry<V>? _find(K key) {
     final entry = _entries[key];
     if (entry == null) return null;

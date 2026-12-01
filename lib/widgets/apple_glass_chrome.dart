@@ -657,6 +657,7 @@ IconData resolveAppleGlassActionIcon(String symbol, IconData fallbackIcon) =>
       'arrow.up.arrow.down' => CupertinoIcons.arrow_up_arrow_down,
       'checkmark.circle' => CupertinoIcons.check_mark_circled,
       'trash' => CupertinoIcons.trash,
+      'arrow.clockwise' => CupertinoIcons.refresh,
       'ellipsis' => CupertinoIcons.ellipsis,
       _ => fallbackIcon,
     };

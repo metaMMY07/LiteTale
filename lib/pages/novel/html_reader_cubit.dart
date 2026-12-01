@@ -191,7 +191,24 @@ class HtmlReaderCubit extends Cubit<HtmlReaderState> {
        _prefetch =
            read != null && prefetch == null
                ? null
-               : ReaderChapterPrefetch(prefetch ?? w8.prefetchReaderChapter),
+               : ReaderChapterPrefetch(
+                 prefetch ?? w8.prefetchReaderChapter,
+                 windowAhead: read == null && prefetch == null ? 3 : 1,
+                 windowBehind: read == null && prefetch == null ? 2 : 0,
+                 stepDelay: const Duration(milliseconds: 800),
+                 isCached:
+                     read == null && prefetch == null
+                         ? w8.isReaderChapterCached
+                         : null,
+                 onWindowPlanned:
+                     read == null && prefetch == null
+                         ? w8.updateReaderWindow
+                         : null,
+                 onCancel:
+                     read == null && prefetch == null
+                         ? w8.cancelReaderPrefetch
+                         : null,
+               ),
        super(const HtmlReaderLoading());
 
   Volume _findVolume(String aid, String cid) {
@@ -473,7 +490,8 @@ class HtmlReaderCubit extends Cubit<HtmlReaderState> {
                 _session(targetAid) == session &&
                 (sourceOf(targetAid) == SourceId.localEpub ||
                     (sourceRevision.value == revision &&
-                        activeSource.value == sourceOf(targetAid))),
+                        (sourceOf(targetAid) != SourceId.bili ||
+                            activeSource.value == SourceId.bili))),
       );
     } catch (e) {
       if (!current()) return;
