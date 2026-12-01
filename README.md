@@ -54,10 +54,6 @@ APK 使用与既有版本相同的 Android Debug 签名，适合直接安装和�
 powershell -ExecutionPolicy Bypass -File tools/build_android.ps1
 ```
 
-## 贡献者
-
-- [KellenGO](https://github.com/KellenGO)：改进阅读器滑杆、精确数值输入、调色弹窗及 iOS 菜单对齐（[PR #6](https://github.com/metaMMY07/LiteTale/pull/6)）。
-
 ## 来源与许可
 
 - 本项目基于 [Wild](https://github.com/niuhuan/wild) 修改，Wild 及其衍生代码按 [GNU GPL v3](LICENSE) 发布。
