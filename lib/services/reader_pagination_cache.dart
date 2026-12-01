@@ -7,7 +7,7 @@ import 'package:wild/services/reader_paginator.dart';
 import 'package:wild/settings/settings_preferences.dart' show readerHanLocale;
 
 /// Increment when pagination behavior changes in a way that affects page cuts.
-const int readerPaginationAlgorithmVersion = 2;
+const int readerPaginationAlgorithmVersion = 3;
 
 /// Inputs needed to run the existing paginator. [hanLocale] is captured from
 /// the same preference read by reader typography immediately before compute.
@@ -24,6 +24,7 @@ class ReaderPaginationInput {
     required this.paragraphSpacing,
     required this.lineHeight,
     required this.fontFamily,
+    required this.fontWeight,
     required this.textScaler,
     required this.boldText,
     required this.hanLocale,
@@ -42,6 +43,7 @@ class ReaderPaginationInput {
   final double paragraphSpacing;
   final double lineHeight;
   final String? fontFamily;
+  final int fontWeight;
   final TextScaler textScaler;
   final bool boldText;
   final Locale? hanLocale;
@@ -104,6 +106,7 @@ class ReaderPaginationCache {
     required double paragraphSpacing,
     required double lineHeight,
     String? fontFamily,
+    int fontWeight = 400,
     TextScaler textScaler = TextScaler.noScaling,
     bool boldText = false,
     int algorithmVersion = readerPaginationAlgorithmVersion,
@@ -124,6 +127,7 @@ class ReaderPaginationCache {
       paragraphSpacing: paragraphSpacing,
       lineHeight: lineHeight,
       fontFamily: fontFamily,
+      fontWeight: fontWeight,
       textScaler: textScaler,
       boldText: boldText,
       hanLocale: hanLocale,
@@ -149,6 +153,7 @@ class ReaderPaginationCache {
       paragraphSpacing: paragraphSpacing,
       lineHeight: lineHeight,
       fontFamily: fontFamily,
+      fontWeight: fontWeight,
       textScaler: textScaler,
       boldText: boldText,
       hanLocale: hanLocale,
@@ -200,6 +205,7 @@ class ReaderPaginationCache {
         paragraphSpacing: input.paragraphSpacing,
         lineHeight: input.lineHeight,
         fontFamily: input.fontFamily,
+        fontWeight: input.fontWeight,
         textScaler: input.textScaler,
         boldText: input.boldText,
         document: input.document,
@@ -226,6 +232,7 @@ class _ReaderPaginationKey {
     required this.paragraphSpacing,
     required this.lineHeight,
     required this.fontFamily,
+    required this.fontWeight,
     required this.textScaler,
     required this.boldText,
     required this.hanLocale,
@@ -244,6 +251,7 @@ class _ReaderPaginationKey {
   final double paragraphSpacing;
   final double lineHeight;
   final String? fontFamily;
+  final int fontWeight;
   final TextScaler textScaler;
   final bool boldText;
   final Locale? hanLocale;
@@ -265,6 +273,7 @@ class _ReaderPaginationKey {
       paragraphSpacing == other.paragraphSpacing &&
       lineHeight == other.lineHeight &&
       fontFamily == other.fontFamily &&
+      fontWeight == other.fontWeight &&
       (identical(textScaler, other.textScaler) ||
           textScaler == other.textScaler) &&
       boldText == other.boldText &&
@@ -285,6 +294,7 @@ class _ReaderPaginationKey {
     paragraphSpacing,
     lineHeight,
     fontFamily,
+    fontWeight,
     textScaler,
     boldText,
     hanLocale,

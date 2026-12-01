@@ -1,12 +1,17 @@
+import 'package:wild/widgets/platform_controls.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:flutter/material.dart';
+import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/sources/book_source.dart';
-import 'package:wild/widgets/wenku8_recovery_button.dart';
 import 'package:wild/widgets/book_grid_delegate.dart';
 import 'package:wild/src/rust/api/database.dart';
 import 'package:wild/sources/source_api.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/widgets/novel_cover_card.dart';
-import 'package:wild/widgets/expressive_loading_indicator.dart';
+import 'package:wild/widgets/source_website.dart';
+import 'package:wild/theme/material_you.dart';
+import 'package:wild/theme/ios_dock_insets.dart';
+import 'package:wild/utils/wenku8_network_error.dart';
 
 class CategoryPage extends StatefulWidget {
   final String? initialTag;
@@ -44,6 +49,7 @@ class _CategoryPageState extends State<CategoryPage> {
   int _tagRequest = 0;
   int _pageRequest = 0;
   int _choiceRevision = 0;
+  bool _preferencesLoaded = false;
   Future<void> _preferenceWrites = Future.value();
   static const _keyTag = 'category_page_selected_tag';
   static const _keyViewMode = 'category_page_view_mode';
@@ -79,8 +85,10 @@ class _CategoryPageState extends State<CategoryPage> {
       /* Preferences must not prevent a supplied tag loading. */
     }
     if (!mounted || choice != _choiceRevision) return;
+    _preferencesLoaded = true;
     setState(() {
       _selectedTag ??= savedTag.isEmpty ? null : savedTag;
+      _selectedTag ??= _tagGroups?.expand((group) => group.tags).firstOrNull;
       if (const {'0', '1', '2', '3'}.contains(savedMode)) _viewMode = savedMode;
     });
     if (_selectedTag case final tag?) await _loadTagPage(tag, refresh: true);
@@ -111,7 +119,20 @@ class _CategoryPageState extends State<CategoryPage> {
       );
       if (!mounted || request != _tagRequest) return;
       if (groups.isEmpty) throw const FormatException('文库8分类列表为空，请重试。');
-      setState(() => _tagGroups = groups);
+      setState(() {
+        _tagGroups = groups;
+        if (_preferencesLoaded) {
+          _selectedTag ??= groups.expand((group) => group.tags).firstOrNull;
+        }
+      });
+      if (_preferencesLoaded &&
+          _currentPage == null &&
+          !_isLoading &&
+          _pageError == null) {
+        if (_selectedTag case final tag?) {
+          await _loadTagPage(tag, refresh: true);
+        }
+      }
     } catch (error) {
       if (mounted && request == _tagRequest) setState(() => _tagError = error);
     }
@@ -164,6 +185,7 @@ class _CategoryPageState extends State<CategoryPage> {
 
   void _changeSelection({String? tag, String? mode}) {
     _choiceRevision++;
+    _preferencesLoaded = true;
     setState(() {
       _selectedTag = tag ?? _selectedTag;
       _viewMode = mode ?? _viewMode;
@@ -176,6 +198,7 @@ class _CategoryPageState extends State<CategoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         // Top bar with view mode and category selector
@@ -185,111 +208,172 @@ class _CategoryPageState extends State<CategoryPage> {
             children: [
               // View mode selector
               Expanded(
-                child: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: "0", label: Text('更新')),
-                    ButtonSegment(value: "1", label: Text('热门')),
-                    ButtonSegment(value: "2", label: Text('完结')),
-                    ButtonSegment(value: "3", label: Text('动画')),
-                  ],
-                  selected: {_viewMode},
-                  onSelectionChanged:
-                      (selection) => _changeSelection(mode: selection.first),
-                ),
+                child:
+                    usesAppleGlass
+                        ? AppleGlassChoiceBar(
+                          labels: const ['更新', '热门', '完结', '动画'],
+                          index: int.parse(_viewMode),
+                          onSelect: (index) => _changeSelection(mode: '$index'),
+                        )
+                        : AppSegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(value: "0", label: Text('更新')),
+                            ButtonSegment(value: "1", label: Text('热门')),
+                            ButtonSegment(value: "2", label: Text('完结')),
+                            ButtonSegment(value: "3", label: Text('动画')),
+                          ],
+                          selected: {_viewMode},
+                          onSelectionChanged:
+                              (selection) =>
+                                  _changeSelection(mode: selection.first),
+                        ),
               ),
               // Category selector
               if (_tagGroups != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: PopupMenuButton<String>(
-                    tooltip: '分类',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).dividerColor,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _selectedTag ?? '分类',
-                            style: TextStyle(
-                              color:
-                                  _selectedTag != null
-                                      ? Theme.of(context).colorScheme.primary
+                  child:
+                      usesAppleGlass
+                          ? AppleGlassMenu(
+                            label: _selectedTag ?? '分类',
+                            selected: _selectedTag,
+                            items: [
+                              for (final group in _tagGroups!)
+                                for (final tag in group.tags)
+                                  {
+                                    'group': group.title,
+                                    'label': tag,
+                                    'value': tag,
+                                  },
+                            ],
+                            onSelect: (tag) => _changeSelection(tag: tag),
+                          )
+                          : AppPopupMenuButton<String>(
+                            tooltip: '分类',
+                            constraints:
+                                usesMaterialYou
+                                    ? BoxConstraints.tightFor(
+                                      width: (MediaQuery.sizeOf(context).width -
+                                              32)
+                                          .clamp(0.0, 320.0),
+                                    )
+                                    : null,
+                            child: Container(
+                              constraints:
+                                  usesMaterialYou
+                                      ? BoxConstraints(
+                                        minHeight: 56,
+                                        maxWidth:
+                                            MediaQuery.sizeOf(context).width <
+                                                    600
+                                                ? 120
+                                                : 200,
+                                      )
                                       : null,
-                              fontWeight:
-                                  _selectedTag != null
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.arrow_drop_down),
-                        ],
-                      ),
-                    ),
-                    itemBuilder: (context) {
-                      final items = <PopupMenuEntry<String>>[];
-                      for (final group in _tagGroups!) {
-                        items.add(
-                          PopupMenuItem<String>(
-                            enabled: false,
-                            child: Text(
-                              group.title,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
                               ),
-                            ),
-                          ),
-                        );
-                        for (final tag in group.tags) {
-                          items.add(
-                            PopupMenuItem<String>(
-                              value: tag,
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 16),
-                                child: Text(
-                                  tag,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color:
-                                        _selectedTag == tag
-                                            ? Theme.of(
-                                              context,
-                                            ).colorScheme.primary
-                                            : null,
-                                    fontWeight:
-                                        _selectedTag == tag
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                  ),
+                              decoration: BoxDecoration(
+                                color:
+                                    usesMaterialYou
+                                        ? colors.secondaryContainer
+                                        : null,
+                                border:
+                                    usesMaterialYou
+                                        ? null
+                                        : Border.all(
+                                          color: Theme.of(context).dividerColor,
+                                        ),
+                                borderRadius: BorderRadius.circular(
+                                  usesMaterialYou ? 28 : 8,
                                 ),
                               ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      _selectedTag ?? '分类',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color:
+                                            usesMaterialYou
+                                                ? colors.onSecondaryContainer
+                                                : _selectedTag != null
+                                                ? colors.primary
+                                                : null,
+                                        fontWeight:
+                                            _selectedTag != null
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.arrow_drop_down),
+                                ],
+                              ),
                             ),
-                          );
-                        }
-                        if (group != _tagGroups!.last) {
-                          items.add(const PopupMenuDivider());
-                        }
-                      }
-                      return items;
-                    },
-                    onSelected: (tag) => _changeSelection(tag: tag),
-                  ),
+                            itemBuilder: (context) {
+                              final items = <PopupMenuEntry<String>>[];
+                              for (final group in _tagGroups!) {
+                                items.add(
+                                  PopupMenuItem<String>(
+                                    enabled: false,
+                                    child: Text(
+                                      group.title,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                                for (final tag in group.tags) {
+                                  items.add(
+                                    PopupMenuItem<String>(
+                                      value: tag,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          left: 16,
+                                        ),
+                                        child: Text(
+                                          tag,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color:
+                                                _selectedTag == tag
+                                                    ? Theme.of(
+                                                      context,
+                                                    ).colorScheme.primary
+                                                    : null,
+                                            fontWeight:
+                                                _selectedTag == tag
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                                if (group != _tagGroups!.last) {
+                                  items.add(const PopupMenuDivider());
+                                }
+                              }
+                              return items;
+                            },
+                            onSelected: (tag) => _changeSelection(tag: tag),
+                          ),
                 )
               else if (_tagError != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
-                  child: TextButton.icon(
+                  child: AppButton.textIcon(
                     onPressed: _loadTags,
                     icon: const Icon(Icons.refresh),
                     label: const Text('重试加载分类'),
@@ -301,34 +385,47 @@ class _CategoryPageState extends State<CategoryPage> {
               else
                 const Padding(
                   padding: EdgeInsets.only(left: 8),
-                  child: SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+                  child: AppLoadingIndicator(size: 16),
                 ),
             ],
           ),
         ),
-        if (_tagError != null)
-          Wenku8RecoveryButton(
-            error: _tagError,
-            source: SourceId.wenku8,
-            onRecovered: _loadTags,
+        if (_tagError case final error?)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              wenku8ReadErrorMessage(error),
+              textAlign: TextAlign.center,
+            ),
           ),
         // Novel grid or error state
         Expanded(
           child:
               _selectedTag == null
-                  ? const Center(child: Text('请选择分类'))
+                  ? _tagError != null
+                      ? Center(
+                        child: SourceErrorActions(
+                          source: SourceId.wenku8,
+                          onReload: _loadTags,
+                        ),
+                      )
+                      : _tagGroups == null
+                      ? SourceLoadingIndicator(
+                        source: SourceId.wenku8,
+                        requestKey: ('tags', _tagRequest),
+                      )
+                      : const Center(child: Text('请选择分类'))
                   : _pageError != null && _currentPage == null
-                  ? RefreshIndicator(
+                  ? RefreshIndicator.adaptive(
                     onRefresh: () => _loadTagPage(_selectedTag!, refresh: true),
                     child: ListView(
-                      padding: const EdgeInsets.all(16),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: IosDockInsets.scrollPadding(
+                        context,
+                        const EdgeInsets.all(16),
+                      ),
                       children: [
                         SizedBox(
-                          height: MediaQuery.of(context).size.height - 100,
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.start,
                             children: [
@@ -344,26 +441,18 @@ class _CategoryPageState extends State<CategoryPage> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                _pageError.toString(),
+                                wenku8ReadErrorMessage(_pageError),
                                 style: Theme.of(context).textTheme.bodyMedium,
                                 textAlign: TextAlign.start,
                               ),
-                              Wenku8RecoveryButton(
-                                error: _pageError,
+                              const SizedBox(height: 16),
+                              SourceErrorActions(
                                 source: SourceId.wenku8,
-                                onRecovered:
+                                onReload:
                                     () => _loadTagPage(
                                       _selectedTag!,
                                       refresh: true,
                                     ),
-                              ),
-                              TextButton(
-                                onPressed:
-                                    () => _loadTagPage(
-                                      _selectedTag!,
-                                      refresh: true,
-                                    ),
-                                child: const Text('重新加载分类书目'),
                               ),
                             ],
                           ),
@@ -372,7 +461,13 @@ class _CategoryPageState extends State<CategoryPage> {
                     ),
                   )
                   : _currentPage == null
-                  ? const CenteredLoadingIndicator()
+                  ? SourceLoadingIndicator(
+                    source: SourceId.wenku8,
+                    requestKey: _pageRequest,
+                  )
+                  : _currentPage!.records.isEmpty &&
+                      _currentPage!.currentPage >= _currentPage!.maxPage
+                  ? const Center(child: Text('当前分类暂无书目'))
                   : NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification is ScrollEndNotification &&
@@ -386,7 +481,10 @@ class _CategoryPageState extends State<CategoryPage> {
                       return true;
                     },
                     child: GridView.builder(
-                      padding: const EdgeInsets.all(8),
+                      padding: IosDockInsets.scrollPadding(
+                        context,
+                        const EdgeInsets.all(8),
+                      ),
                       gridDelegate: const BookGridDelegate(
                         childAspectRatio: 207 / 307,
                         crossAxisSpacing: 8,
@@ -400,17 +498,33 @@ class _CategoryPageState extends State<CategoryPage> {
                       itemBuilder: (context, index) {
                         if (index >= _currentPage!.records.length) {
                           if (_pageError != null) {
-                            return Center(
-                              child: TextButton(
-                                onPressed: () => _loadTagPage(_selectedTag!),
-                                child: const Text('加载失败，点击重试'),
+                            return SingleChildScrollView(
+                              child: Column(
+                                children: [
+                                  AppButton.text(
+                                    onPressed:
+                                        () => _loadTagPage(_selectedTag!),
+                                    child: const Text('加载失败，点击重试'),
+                                  ),
+                                  const SourceWebsiteLink(
+                                    source: SourceId.wenku8,
+                                    showAddress: false,
+                                  ),
+                                ],
                               ),
+                            );
+                          }
+                          if (_isLoading) {
+                            return SourceLoadingIndicator(
+                              source: SourceId.wenku8,
+                              requestKey: _pageRequest,
+                              size: 24,
                             );
                           }
                           return const Center(
                             child: Padding(
                               padding: EdgeInsets.all(16.0),
-                              child: CircularProgressIndicator(),
+                              child: AppLoadingIndicator(size: 24),
                             ),
                           );
                         }

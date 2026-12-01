@@ -1,44 +1,52 @@
 <div align="center">
   <img src="assets/icon_previews/iris.png" width="144" alt="LiteTale 应用图标">
   <h1>LiteTale</h1>
-  <p>基于 Wild 的 Material You Android 轻小说阅读器</p>
+  <p>基于 Wild 的 Android 与 iOS 轻小说阅读器</p>
 
 [![license](https://img.shields.io/github/license/metaMMY07/LiteTale)](LICENSE)
 [![release](https://img.shields.io/github/v/release/metaMMY07/LiteTale)](https://github.com/metaMMY07/LiteTale/releases)
 [![downloads](https://img.shields.io/github/downloads/metaMMY07/LiteTale/total)](https://github.com/metaMMY07/LiteTale/releases)
 </div>
 
-## Android 正式版 v1.0.0
+> **开发公告（2026-10-25）**：因本人课业较为繁重，LiteTale 暂缓开发。欢迎使用者继续提出建议，帮助改进软件。
 
-LiteTale 1.0.0 已发布，提供 ARM64 手机／平板版和 x86_64 模拟器版。在线轻小说与本地 EPUB 书籍可以在同一书架管理；本地 EPUB 支持离线阅读、常见原书 CSS、自选字体、横屏双页和跨章节连续翻页。
+## 最新正式版（2026-10-24）
 
-[下载 ARM64 手机／平板版 APK](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0/LiteTale-1.0.0-arm64-v8a.apk) · [下载 x86_64 模拟器版 APK](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0/LiteTale-1.0.0-x86_64.apk) · [查看 v1.0.0 发布说明](https://github.com/metaMMY07/LiteTale/releases/tag/v1.0.0)
+[Android build75：ARM64](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0-build75/LiteTale-1.0.0-build75-arm64-v8a.apk) · [x86_64](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0-build75/LiteTale-1.0.0-build75-x86_64.apk) · [iOS build13 IPA（未签名）](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0-build75/LiteTale-1.0.0-ios-13-unsigned.ipa) · [发布说明](https://github.com/metaMMY07/LiteTale/releases/tag/v1.0.0-build75)
+
+iOS IPA 需自行签名安装；Android build75 包含哔哩轻小说修复。
+
+## LiteTale 1.0.0
+
+LiteTale 1.0.0 提供 Android ARM64 手机／平板版、x86_64 模拟器版和 iOS 版。Android 书架还可管理本地 EPUB 书籍。
+
+[下载 ARM64 手机／平板版 APK](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0-build75/LiteTale-1.0.0-build75-arm64-v8a.apk) · [下载 x86_64 模拟器版 APK](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0-build75/LiteTale-1.0.0-build75-x86_64.apk) · [下载 iOS IPA（未签名）](https://github.com/metaMMY07/LiteTale/releases/download/v1.0.0-build75/LiteTale-1.0.0-ios-13-unsigned.ipa) · [查看正式发布说明](https://github.com/metaMMY07/LiteTale/releases/tag/v1.0.0-build75)
 
 完整功能和安装包校验值见 [1.0.0 发布记录](docs/releases/1.0.0.md)。
 
 ### 界面预览
 
-以下截图均为 v1.0.0 的竖屏界面，包含首页、书架、设置与真实 EPUB 原书样式。
+展示 iOS 与 Android 端的主要界面。
 
 <table>
   <tr>
-    <td align="center"><img src="assets/screenshots/v1.0.0/01-discover.png" width="230" alt="发现首页"><br>发现首页</td>
-    <td align="center"><img src="assets/screenshots/v1.0.0/02-bookshelf.png" width="230" alt="在线书架"><br>在线书架</td>
-    <td align="center"><img src="assets/screenshots/v1.0.0/03-my.png" width="230" alt="我的页面"><br>我的页面</td>
+    <td align="center"><img src="assets/screenshots/ios-1.0.0/01-discover-ios.png" width="230" alt="iOS 文库8发现页"><br>发现</td>
+    <td align="center"><img src="assets/screenshots/ios-1.0.0/02-history-ios.png" width="230" alt="iOS 阅读历史页"><br>阅读历史</td>
+    <td align="center"><img src="assets/screenshots/ios-1.0.0/03-my-ios.png" width="230" alt="iOS 我的页面"><br>我的</td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/screenshots/v1.0.0/04-display.png" width="230" alt="显示设置"><br>显示设置</td>
-    <td align="center"><img src="assets/screenshots/v1.0.0/05-font-settings.png" width="230" alt="全局与阅读字体设置"><br>字体设置</td>
-    <td align="center"><img src="assets/screenshots/v1.0.0/06-real-epub-css.png" width="230" alt="真实 EPUB 原书标题页与 CSS 样式"><br>真实 EPUB 原书样式</td>
+    <td align="center"><img src="assets/screenshots/v1.0.0/01-discover.png" width="230" alt="Android 发现首页"><br>发现 · Android</td>
+    <td align="center"><img src="assets/screenshots/v1.0.0/02-bookshelf.png" width="230" alt="Android 在线书架"><br>书架 · Android</td>
+    <td align="center"><img src="assets/screenshots/v1.0.0/03-my.png" width="230" alt="Android 我的页面"><br>我的 · Android</td>
   </tr>
 </table>
 
 ### 功能
 
 - 在哔哩轻小说、文库8、轻书架与轻小说百科之间切换，也可以导入自定义规则书源；各书源的账号、书架和阅读记录分别保存。
-- 支持 EPUB 2/3 图文书导入：从“书架 → 本地书籍”选择文件，离线阅读，支持常见原书 CSS、阅读字体、横屏双页、连续翻页与音量键翻页。
+- Android 支持导入和离线阅读 EPUB 2/3 图文书，并保留常见原书 CSS。
 - 支持搜索、书籍详情、目录与阅读；增加哔哩轻小说原站读取和验证恢复入口，并持续改进文库8与轻书架的读取稳定性。
-- 提供 Material You 配色、多种应用图标配色、平板横屏双页阅读和仿真翻页。
+- iOS 使用系统配色和液态玻璃控件；Android 保留原有 Material You 界面。Android 支持平板横屏双页和仿真翻页，iOS 使用普通翻页。
 - 分别导入全局界面字体和阅读字体，支持 TTF／OTF；加密章节继续使用书源所需字体，避免乱码。
 - 书源导入支持 LiteTale JSON 和 Legado JSON 的部分 CSS／JSON 规则；不执行外部脚本。
 

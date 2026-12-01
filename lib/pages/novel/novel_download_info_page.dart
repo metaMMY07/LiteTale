@@ -1,15 +1,17 @@
+import 'package:wild/widgets/platform_controls.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:flutter/material.dart';
-import 'package:wild/widgets/expressive_loading_indicator.dart';
+import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart';
-import 'package:wild/widgets/cached_image.dart';
+import 'package:wild/widgets/book_cover_image.dart';
 import 'package:wild/pages/novel/novel_download_info_cubit.dart';
-import 'package:wild/pages/novel/reader_page.dart';
+import 'package:wild/pages/novel/reader_route.dart';
+import 'package:wild/services/reading_progress.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:wild/theme/app_fonts.dart';
-import 'package:wild/theme/horizontal_page_transitions.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
 
 class NovelDownloadInfoPage extends StatelessWidget {
@@ -30,21 +32,21 @@ class NovelDownloadInfoPage extends StatelessWidget {
                 if (state is! NovelDownloadInfoLoaded) {
                   return const SizedBox.shrink();
                 }
-                return IconButton(
+                return AppIconButton(
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
-                    final confirmed = await showDialog<bool>(
+                    final confirmed = await showAdaptiveDialog<bool>(
                       context: context,
                       builder:
-                          (context) => AlertDialog(
+                          (context) => AlertDialog.adaptive(
                             title: const Text('确认删除'),
                             content: const Text('确定要删除这本小说的下载内容吗？'),
                             actions: [
-                              TextButton(
+                              AppButton.text(
                                 onPressed: () => Navigator.pop(context, false),
                                 child: const Text('取消'),
                               ),
-                              TextButton(
+                              AppButton.text(
                                 onPressed: () => Navigator.pop(context, true),
                                 child: const Text('删除'),
                               ),
@@ -77,7 +79,7 @@ class NovelDownloadInfoPage extends StatelessWidget {
                   children: [
                     Text(state.message),
                     const SizedBox(height: 16),
-                    ElevatedButton(
+                    AppButton.elevated(
                       onPressed: () {
                         context.read<NovelDownloadInfoCubit>().load();
                       },
@@ -129,33 +131,41 @@ class _NovelDownloadInfoContent extends StatelessWidget {
       initialPage = currentState.readingHistory!.progressPage;
     }
 
-    await Navigator.push(
+    final cubit = context.read<NovelDownloadInfoCubit>();
+    var listened = false;
+    await pushNovelReader(
       context,
-      HorizontalCoverPageRoute(
-        builder:
-            (context) => ReaderPage(
-              aid: novelId,
-              cid: chapterId,
-              initialTitle: title,
-              volumes: volumes,
-              novelInfo: NovelInfo(
-                title: download.novelName,
-                author: download.author,
-                status: download.status,
-                imgUrl: download.coverUrl,
-                introduce: download.introduce,
-                finUpdate: download.finUpdate,
-                isAnimated: download.isAnimated,
-                tags: download.tags.split(','),
-                trending: download.trending,
-                heat: '',
-              ),
-              initialPage: initialPage,
-            ),
+      RouteSettings(
+        name: novelReaderRouteName,
+        arguments: {
+          'novelId': novelId,
+          'chapterId': chapterId,
+          'title': title,
+          'volumes': volumes,
+          'forcePaged': true,
+          'novelInfo': NovelInfo(
+            title: download.novelName,
+            author: download.author,
+            status: download.status,
+            imgUrl: download.coverUrl,
+            introduce: download.introduce,
+            finUpdate: download.finUpdate,
+            isAnimated: download.isAnimated,
+            tags: download.tags.split(','),
+            trending: download.trending,
+            heat: '',
+          ),
+          'initialPage': initialPage,
+          if (initialPage == scrollReaderProgressPage)
+            'initialTextOffset': currentState.readingHistory!.progress,
+        },
       ),
+      onListeningPosition: (progress) {
+        listened = true;
+        cubit.acceptListeningPosition(progress);
+      },
     );
-    // 返回后更新历史记录
-    context.read<NovelDownloadInfoCubit>().loadHistory();
+    if (context.mounted && !listened) await cubit.loadHistory();
   }
 
   @override
@@ -203,7 +213,7 @@ class _NovelDownloadInfoContent extends StatelessWidget {
                 left: 16,
                 right: 16,
               ),
-              child: ElevatedButton.icon(
+              child: AppButton.elevatedIcon(
                 onPressed:
                     () => _navigateToReader(
                       context,
@@ -256,7 +266,7 @@ class _NovelHeader extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: CachedImage(
+            child: BookCoverImage(
               url: download.coverUrl,
               source: sourceOf(download.novelId),
               width: 120,
@@ -425,7 +435,7 @@ class _NovelTags extends StatelessWidget {
         runSpacing: 8,
         children:
             tags.map((tag) {
-              return Chip(
+              return AppChip(
                 label: Text(tag),
                 backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                 labelStyle: TextStyle(
@@ -446,7 +456,7 @@ class _VolumeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return IosSolidCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

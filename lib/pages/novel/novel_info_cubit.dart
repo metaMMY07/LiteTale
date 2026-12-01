@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wild/services/read_request.dart';
+import 'package:wild/services/read_diagnostics.dart';
+import 'package:wild/services/reading_progress.dart';
 import 'package:wild/utils/wenku8_network_error.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart' as w8;
@@ -37,8 +40,10 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
   final String novelId;
   List<Volume> _volumes = [];
   int _loadGeneration = 0;
-  final Future<NovelInfo> Function({required String aid}) _loadInfo;
-  final Future<List<Volume>> Function({required String aid}) _loadVolumes;
+  int _historyGeneration = 0;
+  w8.ReadingHistory? _listeningHistory;
+  ReadRequest? _readRequest;
+  final Future<SourceBookDetail> Function({required String aid}) _loadDetail;
   final Future<w8.ReadingHistory?> Function({required String novelId})
   _loadHistory;
   final Duration loadTimeout;
@@ -47,10 +52,27 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
     this.novelId, {
     Future<NovelInfo> Function({required String aid})? loadInfo,
     Future<List<Volume>> Function({required String aid})? loadVolumes,
+    Future<SourceBookDetail> Function({required String aid})? loadDetail,
     Future<w8.ReadingHistory?> Function({required String novelId})? loadHistory,
     this.loadTimeout = const Duration(seconds: 45),
-  }) : _loadInfo = loadInfo ?? w8.novelInfo,
-       _loadVolumes = loadVolumes ?? w8.novelReader,
+  }) : _loadDetail =
+           loadDetail ??
+           (loadInfo == null && loadVolumes == null
+               ? w8.loadBookDetail
+               : (({required String aid}) async {
+                 final revision = sourceRevision.value;
+                 final info = await (loadInfo ?? w8.novelInfo)(aid: aid);
+                 ReadRequest.current?.check();
+                 if (sourceOf(aid) == SourceId.bili &&
+                     (activeSource.value != SourceId.bili ||
+                         sourceRevision.value != revision)) {
+                   throw const ReadCancelled();
+                 }
+                 return SourceBookDetail(
+                   info,
+                   await (loadVolumes ?? w8.novelReader)(aid: aid),
+                 );
+               })),
        _loadHistory = loadHistory ?? w8.novelHistoryById,
        super(NovelInfoInitial());
 
@@ -59,6 +81,9 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
   Future<void> load() async {
     if (isClosed) return;
     final generation = ++_loadGeneration;
+    _readRequest?.cancel();
+    final readRequest = _readRequest = ReadRequest();
+    final clock = ReadDiagnostics.enabled ? (Stopwatch()..start()) : null;
     final revision = sourceRevision.value;
     bool current() =>
         !isClosed &&
@@ -67,15 +92,18 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
             (activeSource.value == SourceId.bili &&
                 sourceRevision.value == revision));
     emit(NovelInfoLoading());
-    var accepting = true;
     try {
       // Local progress is optional. A busy database must not keep a complete
       // network book behind the loading screen, nor fail its detail page.
       Future<w8.ReadingHistory?> optionalHistory() async {
         try {
-          return await _loadHistory(
-            novelId: novelId,
-          ).timeout(const Duration(seconds: 2));
+          return await ReadDiagnostics.measure(
+            sourceOf(novelId).name,
+            'progress_read',
+            () => _loadHistory(
+              novelId: novelId,
+            ).timeout(const Duration(seconds: 2)),
+          );
         } catch (_) {
           return null;
         }
@@ -83,24 +111,37 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
 
       final history =
           sourceOf(novelId) == SourceId.wenku8 ? optionalHistory() : null;
-      final (novelInfo, volumes) = await (() async {
-        final info = await _loadInfo(aid: novelId);
-        if (!accepting || !current()) throw StateError('书源已变化或请求已过期');
-        return (info, await _loadVolumes(aid: novelId));
-      })().timeout(loadTimeout);
+      final detail = await ReadRequest.run(
+        readRequest,
+        () => readRequest
+            .wait(_loadDetail(aid: novelId))
+            .timeout(
+              loadTimeout,
+              onTimeout: () {
+                final error = TimeoutException('作品详情与目录请求超时', loadTimeout);
+                readRequest.cancel(error);
+                throw error;
+              },
+            ),
+      );
+      final novelInfo = detail.info, volumes = detail.volumes;
       if (!current()) return;
       final readingHistory = await (history ?? optionalHistory());
       if (!current()) return;
       _volumes = volumes;
+      ReadDiagnostics.record(
+        sourceOf(novelId).name,
+        'detail_state_ready',
+        clock?.elapsed ?? Duration.zero,
+      );
       emit(
         NovelInfoLoaded(
           novelInfo: novelInfo,
           volumes: _volumes,
-          readingHistory: readingHistory,
+          readingHistory: _listeningHistory ?? readingHistory,
         ),
       );
     } catch (e) {
-      accepting = false;
       if (!current()) return;
       emit(
         NovelInfoError(
@@ -111,23 +152,65 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
           cause: e,
         ),
       );
-    } finally {
-      accepting = false;
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _loadGeneration++;
+    _readRequest?.cancel();
+    return super.close();
+  }
+
+  void acceptListeningPosition(ReadingProgress progress) {
+    if (isClosed || progress.bookId != novelId) return;
+    _historyGeneration++;
+    final history = _listeningHistory = progress.toHistory();
+    final current = state;
+    if (current is NovelInfoLoaded) {
+      emit(
+        NovelInfoLoaded(
+          novelInfo: current.novelInfo,
+          volumes: current.volumes,
+          readingHistory: history,
+        ),
+      );
     }
   }
 
   Future<void> loadHistory() async {
+    if (isClosed || state is! NovelInfoLoaded) return;
     final generation = _loadGeneration;
+    final historyGeneration = ++_historyGeneration;
+    final source = activeSource.value;
     final revision = sourceRevision.value;
-    final readingHistory = await _loadHistory(novelId: novelId);
-    if (isClosed || generation != _loadGeneration) return;
-    if (sourceOf(novelId) == SourceId.bili &&
-        (activeSource.value != SourceId.bili ||
-            sourceRevision.value != revision)) {
+    final session = w8.readerSessionGeneration(novelId);
+    final w8.ReadingHistory? readingHistory;
+    try {
+      readingHistory = await _loadHistory(
+        novelId: novelId,
+      ).timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Optional progress refresh must leave a usable detail page intact.
       return;
     }
-    if (state is NovelInfoLoaded) {
-      final currentState = state as NovelInfoLoaded;
+    if (isClosed ||
+        generation != _loadGeneration ||
+        historyGeneration != _historyGeneration ||
+        source != activeSource.value ||
+        revision != sourceRevision.value ||
+        session != w8.readerSessionGeneration(novelId)) {
+      return;
+    }
+    final currentState = state;
+    if (currentState is NovelInfoLoaded) {
+      _listeningHistory = null;
+      final previous = currentState.readingHistory;
+      if (previous?.chapterId == readingHistory?.chapterId &&
+          previous?.progressPage == readingHistory?.progressPage &&
+          previous?.progress == readingHistory?.progress) {
+        return;
+      }
       emit(
         NovelInfoLoaded(
           novelInfo: currentState.novelInfo,
