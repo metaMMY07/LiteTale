@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:wild/cubits/app_accent_cubit.dart';
 import 'package:wild/cubits/font_settings_cubit.dart';
 import 'package:wild/cubits/reader_background_cubit.dart';
@@ -19,6 +18,8 @@ import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/settings/settings_platform.dart';
 import 'package:wild/widgets/ios_top_bar_backdrop.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
+
+export 'package:wild/settings/settings_widgets.dart' show pickSettingsColor;
 
 class ThemePaperPage extends StatefulWidget {
   const ThemePaperPage({super.key});
@@ -497,39 +498,6 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
   }
 }
 
-Future<Color?> pickSettingsColor(
-  BuildContext context,
-  String title,
-  Color initial,
-) {
-  var value = initial;
-  return showAdaptiveDialog<Color>(
-    context: context,
-    builder:
-        (context) => AlertDialog.adaptive(
-          title: Text(title),
-          content: SingleChildScrollView(
-            child: ColorPicker(
-              pickerColor: initial,
-              onColorChanged: (v) => value = v.withValues(alpha: 1),
-              enableAlpha: false,
-              hexInputBar: true,
-            ),
-          ),
-          actions: [
-            AppButton.text(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
-            ),
-            AppButton.filled(
-              onPressed: () => Navigator.pop(context, value),
-              child: const Text('保存'),
-            ),
-          ],
-        ),
-  );
-}
-
 class _ColorDot extends StatelessWidget {
   const _ColorDot(this.color);
   final Color color;
@@ -733,7 +701,45 @@ class _SettingsValueSliderState extends State<SettingsValueSlider> {
           Row(
             children: [
               Expanded(child: Text(widget.title)),
-              Text('${value.toStringAsFixed(widget.decimals)}${widget.suffix}'),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(7),
+                  onTap: () async {
+                    final result = await promptNumericSettingValue(
+                      context,
+                      title: widget.title,
+                      value: value,
+                      min: widget.min,
+                      max: widget.max,
+                      decimals: widget.decimals,
+                      unit: widget.suffix,
+                    );
+                    if (result == null || !context.mounted) return;
+                    await settingsAction(context, () => widget.onSaved(result));
+                    if (mounted) setState(() => draft = null);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: .07),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      '${value.toStringAsFixed(widget.decimals)}${widget.suffix}',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
           AppSlider(

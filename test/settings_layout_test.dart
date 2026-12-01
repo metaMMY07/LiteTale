@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -289,6 +292,77 @@ void main() {
     await tester.dragFrom(const Offset(990, 560), const Offset(0, -220));
     await tester.pumpAndSettle();
     expect(scrollable.position.pixels, greaterThan(before));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('iOS 调色卡片采用均匀实色弹窗和协调宽高比，且图片强度支持精确输入', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final harness = _SettingsHarness();
+    addTearDown(harness.close);
+    _useViewport(tester, const Size(402, 874));
+
+    await tester.pumpWidget(harness.app(const ThemePaperPage()));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('文本颜色'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('文本颜色'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CupertinoAlertDialog), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsNothing,
+    );
+    final dialogRect = tester.getRect(find.byType(Dialog));
+    expect(dialogRect.width, greaterThan(300));
+    expect(dialogRect.width, lessThanOrEqualTo(360));
+    expect(dialogRect.height / dialogRect.width, lessThan(1.6));
+    final picker = tester.widget<ColorPicker>(find.byType(ColorPicker));
+    expect(picker.pickerAreaHeightPercent, lessThan(0.7));
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    double? savedOpacity;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SettingsValueSlider(
+            title: '图片强度',
+            value: 10,
+            min: 0,
+            max: 100,
+            suffix: '%',
+            onSaved: (v) async => savedOpacity = v / 100,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10%'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('numeric-setting-input')),
+        matching: find.byType(EditableText),
+      ),
+      '35',
+    );
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(savedOpacity, closeTo(0.35, 0.001));
     expect(tester.takeException(), isNull);
   });
 }

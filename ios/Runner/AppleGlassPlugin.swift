@@ -232,6 +232,7 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
   private var tabs: UITabBarController?
   private var segments: UISegmentedControl?
   private var slider: UISlider?
+  private var sliderInitialized = false
   private var sliderEditing = false
   private var sliderDiscardTouch = false
   private var sliderRevision = 0
@@ -607,7 +608,8 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       guard low.isFinite, high.isFinite, value.isFinite, high > low else { return }
       let revision = config["revision"] as? Int ?? 0
       let enabled = config["enabled"] as? Bool ?? true
-      if sliderEditing && (revision != sliderRevision || !enabled) {
+      let revisionChanged = revision != sliderRevision
+      if sliderEditing && (revisionChanged || !enabled) {
         sliderDiscardTouch = true
         sliderCancel()
       }
@@ -621,8 +623,14 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       // Flutter echoes drag values to update the label. Feeding these back
       // into a tracking UIKit control interrupts its own presentation physics.
       if !sliderEditing && !slider.isTracking {
-        slider.setValue(sliderRestingValue, animated: false)
+        let shouldAnimate =
+          sliderInitialized &&
+          !revisionChanged &&
+          slider.window != nil &&
+          abs(slider.value - sliderRestingValue) > 0.0001
+        slider.setValue(sliderRestingValue, animated: shouldAnimate)
       }
+      sliderInitialized = true
       return
     }
     if let surface {
@@ -1006,7 +1014,10 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
     guard sliderEditing else { return }
     sliderEditing = false
     sliderAction("cancel")
-    if slider?.isTracking == false { slider?.setValue(sliderRestingValue, animated: false) }
+    if slider?.isTracking == false {
+      let shouldAnimate = !sliderDiscardTouch && slider?.window != nil
+      slider?.setValue(sliderRestingValue, animated: shouldAnimate)
+    }
   }
 
   deinit {

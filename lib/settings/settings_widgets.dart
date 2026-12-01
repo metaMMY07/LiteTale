@@ -4,7 +4,10 @@ import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:wild/widgets/reader_controls.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/theme/ios_glass_theme.dart';
+import 'package:wild/theme/ios_system_colors.dart';
 import 'package:wild/settings/app_logs.dart';
 import 'package:wild/theme/material_you.dart';
 
@@ -795,3 +798,301 @@ Future<T?> chooseSetting<T>(
         ],
       ),
 );
+
+Future<double?> promptNumericSettingValue(
+  BuildContext context, {
+  required String title,
+  required double value,
+  required double min,
+  required double max,
+  int decimals = 0,
+  double? step,
+  String unit = '',
+}) => showAdaptiveDialog<double>(
+  context: context,
+  builder:
+      (_) => _NumericSettingDialog(
+        title: title,
+        value: value,
+        min: min,
+        max: max,
+        decimals: decimals,
+        step: step,
+        unit: unit,
+      ),
+);
+
+class _NumericSettingDialog extends StatefulWidget {
+  const _NumericSettingDialog({
+    required this.title,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.decimals,
+    required this.step,
+    required this.unit,
+  });
+
+  final String title, unit;
+  final double value, min, max;
+  final int decimals;
+  final double? step;
+
+  @override
+  State<_NumericSettingDialog> createState() => _NumericSettingDialogState();
+}
+
+class _NumericSettingDialogState extends State<_NumericSettingDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.value.toStringAsFixed(widget.decimals);
+    _controller = TextEditingController(text: initial)
+      ..selection = TextSelection(baseOffset: 0, extentOffset: initial.length);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _controller.text
+        .trim()
+        .replaceAll('，', '.')
+        .replaceAll(',', '.');
+    final parsed = double.tryParse(raw);
+    if (parsed == null || !parsed.isFinite) {
+      setState(() => _error = '请输入有效数字');
+      return;
+    }
+    var clamped = parsed.clamp(widget.min, widget.max).toDouble();
+    final step = widget.step;
+    if (step != null && step > 0) {
+      clamped =
+          (widget.min + ((clamped - widget.min) / step).round() * step)
+              .clamp(widget.min, widget.max)
+              .toDouble();
+    }
+    final rounded = double.parse(clamped.toStringAsFixed(widget.decimals));
+    Navigator.pop(context, rounded);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = widget.unit.trim();
+    final suffix = unit.isEmpty ? '' : ' $unit';
+    final range =
+        '${widget.min.toStringAsFixed(widget.decimals)}$suffix – '
+        '${widget.max.toStringAsFixed(widget.decimals)}$suffix';
+    final stepHint =
+        widget.step != null && widget.step! >= 100
+            ? '（按 ${widget.step!.round()} 步进）'
+            : '';
+    return AlertDialog.adaptive(
+      title: Text('设置${widget.title}'),
+      content: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '允许范围：$range$stepHint',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            AppTextField(
+              key: const ValueKey('numeric-setting-input'),
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.numberWithOptions(
+                decimal: widget.decimals > 0,
+              ),
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                hintText: widget.value.toStringAsFixed(widget.decimals),
+                suffixIcon:
+                    unit.isEmpty
+                        ? null
+                        : Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 12),
+                          child: Center(
+                            widthFactor: 1,
+                            child: Text(
+                              unit,
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.copyWith(
+                                color:
+                                    Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                errorText: _error,
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        AppButton.text(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        AppButton.filled(onPressed: _submit, child: const Text('确定')),
+      ],
+    );
+  }
+}
+
+Future<Color?> pickSettingsColor(
+  BuildContext context,
+  String title,
+  Color initial, {
+  bool hexInputBar = true,
+  List<ColorLabelType> labelTypes = const [
+    ColorLabelType.rgb,
+    ColorLabelType.hsv,
+    ColorLabelType.hsl,
+  ],
+  String confirmLabel = '保存',
+}) {
+  var value = initial;
+  return showDialog<Color>(
+    context: context,
+    builder: (dialogContext) {
+      final theme = Theme.of(dialogContext);
+      final apple = usesAppleGlass;
+      final surfaceColor =
+          apple
+              ? IosSystemColors.color('surface', theme.brightness)
+              : theme.colorScheme.surfaceContainerHigh;
+      return Dialog(
+        backgroundColor: surfaceColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: apple ? 8 : 6,
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape:
+            apple
+                ? iosGroupedCardShape
+                : RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 360,
+            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.85,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                child: Text(
+                  title,
+                  textAlign: apple ? TextAlign.center : TextAlign.start,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final pickerWidth = constraints.maxWidth.clamp(
+                        220.0,
+                        320.0,
+                      );
+                      return Theme(
+                        data: theme.copyWith(canvasColor: surfaceColor),
+                        child: ColorPicker(
+                          pickerColor: initial,
+                          onColorChanged:
+                              (v) => value = v.withValues(alpha: 1),
+                          colorPickerWidth: pickerWidth,
+                          pickerAreaHeightPercent: 0.56,
+                          pickerAreaBorderRadius: const BorderRadius.all(
+                            Radius.circular(12),
+                          ),
+                          enableAlpha: false,
+                          hexInputBar: hexInputBar,
+                          labelTypes: labelTypes,
+                          displayThumbColor: true,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (apple) ...[
+                iosGroupedDivider(dialogContext),
+                IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: CupertinoButton(
+                          borderRadius: BorderRadius.zero,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('取消'),
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: iosGroupedDividerThickness,
+                        color: iosGroupedDividerColor(dialogContext),
+                      ),
+                      Expanded(
+                        child: CupertinoButton(
+                          borderRadius: BorderRadius.zero,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          onPressed: () => Navigator.pop(dialogContext, value),
+                          child: Text(
+                            confirmLabel,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('取消'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(dialogContext, value),
+                        child: Text(confirmLabel),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

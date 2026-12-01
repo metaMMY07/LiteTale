@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
@@ -495,12 +497,31 @@ class ReaderPageScrubber extends StatefulWidget {
   State<ReaderPageScrubber> createState() => _ReaderPageScrubberState();
 }
 
-class _ReaderPageScrubberState extends State<ReaderPageScrubber> {
+class _ReaderPageScrubberState extends State<ReaderPageScrubber>
+    with SingleTickerProviderStateMixin {
+  static const _snapDuration = Duration(milliseconds: 220);
+
   double? _draft;
+  int? _settlingTarget;
   int _interactionRevision = 0;
   bool _dragging = false;
+  late final AnimationController _snapController = AnimationController(
+    vsync: this,
+    duration: _snapDuration,
+  );
+  Animation<double>? _snapAnimation;
+  Timer? _settleTimer;
+
+  void _stopSnapAnimation() {
+    _snapController.stop();
+    _snapAnimation = null;
+  }
 
   void _resetDrag() {
+    _stopSnapAnimation();
+    _settleTimer?.cancel();
+    _settleTimer = null;
+    _settlingTarget = null;
     _draft = null;
     _dragging = false;
   }
@@ -512,6 +533,49 @@ class _ReaderPageScrubberState extends State<ReaderPageScrubber> {
     setState(_resetDrag);
   }
 
+  void _scheduleSettleFallback() {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(const Duration(milliseconds: 450), () {
+      _settleTimer = null;
+      if (!mounted || _dragging || _snapController.isAnimating) return;
+      setState(() {
+        _settlingTarget = null;
+        _draft = null;
+      });
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _snapController.addListener(() {
+      final animation = _snapAnimation;
+      if (!mounted || animation == null) return;
+      setState(() => _draft = animation.value);
+    });
+    _snapController.addStatusListener((status) {
+      if (status != AnimationStatus.completed || !mounted) return;
+      _snapAnimation = null;
+      if (_settlingTarget == null || widget.index == _settlingTarget) {
+        _settleTimer?.cancel();
+        _settleTimer = null;
+        setState(() {
+          _settlingTarget = null;
+          _draft = null;
+        });
+      } else {
+        _scheduleSettleFallback();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _settleTimer?.cancel();
+    _snapController.dispose();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(ReaderPageScrubber oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -520,6 +584,22 @@ class _ReaderPageScrubberState extends State<ReaderPageScrubber> {
         widget.active != oldWidget.active) {
       _interactionRevision++;
       _resetDrag();
+      return;
+    }
+    if (!_dragging &&
+        widget.index != oldWidget.index &&
+        widget.index != _settlingTarget) {
+      _resetDrag();
+      return;
+    }
+    if (_settlingTarget != null &&
+        !_dragging &&
+        !_snapController.isAnimating &&
+        widget.index == _settlingTarget) {
+      _settleTimer?.cancel();
+      _settleTimer = null;
+      _settlingTarget = null;
+      _draft = null;
     }
   }
 
@@ -539,12 +619,57 @@ class _ReaderPageScrubberState extends State<ReaderPageScrubber> {
       value: value,
       activeColor: widget.activeColor,
       onChangeCancel: _cancelDrag,
-      onChangeStart: (_) => _dragging = canScrub,
+      onChangeStart: (v) {
+        if (!canScrub) return;
+        _stopSnapAnimation();
+        _settleTimer?.cancel();
+        _settleTimer = null;
+        _settlingTarget = null;
+        _dragging = true;
+        _draft = v;
+      },
       onChanged: canScrub ? (v) => setState(() => _draft = v) : null,
       onChangeEnd: (v) {
         final valid = widget.active && _dragging;
-        setState(_resetDrag);
-        if (valid) widget.onSeek(v.round().clamp(0, last));
+        if (!valid) {
+          setState(_resetDrag);
+          return;
+        }
+        final target = v.round().clamp(0, last);
+        final targetDouble = target.toDouble();
+        _dragging = false;
+        final nativeIosSlider = usesAppleGlass && appleGlassPlatformViews;
+        final needsAnimation =
+            !nativeIosSlider &&
+            (v - targetDouble).abs() > 0.001 &&
+            !MediaQuery.disableAnimationsOf(context);
+        if (needsAnimation) {
+          _stopSnapAnimation();
+          _settlingTarget = target;
+          _draft = v;
+          _snapAnimation = Tween<double>(begin: v, end: targetDouble).animate(
+            CurvedAnimation(
+              parent: _snapController,
+              curve: Curves.easeOutCubic,
+            ),
+          );
+          _snapController.forward(from: 0);
+        } else if (nativeIosSlider) {
+          _stopSnapAnimation();
+          _settlingTarget = target;
+          _draft = targetDouble;
+          if (widget.index != target) _scheduleSettleFallback();
+          setState(() {});
+        } else {
+          setState(_resetDrag);
+        }
+        widget.onSeek(target);
+        if (nativeIosSlider && widget.index == target) {
+          _settleTimer?.cancel();
+          _settleTimer = null;
+          _settlingTarget = null;
+          _draft = null;
+        }
       },
     );
     if (widget.wavy) {

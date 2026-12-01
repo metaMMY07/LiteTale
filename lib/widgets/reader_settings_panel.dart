@@ -3,7 +3,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:wild/cubits/reader_background_cubit.dart';
 import 'package:wild/cubits/reader_curl_cubit.dart';
 import 'package:wild/cubits/volume_control_cubit.dart';
@@ -20,7 +19,13 @@ import 'package:wild/pages/novel/theme_cubit.dart';
 import 'package:wild/pages/novel/top_bar_height_cubit.dart';
 import 'package:wild/settings/settings_preferences.dart';
 import 'package:wild/settings/settings_widgets.dart'
-    show IosSettingsRow, IosSettingsSection, settingsAction, chooseSetting;
+    show
+        IosSettingsRow,
+        IosSettingsSection,
+        settingsAction,
+        chooseSetting,
+        pickSettingsColor,
+        promptNumericSettingValue;
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/ios_solid_surface.dart';
@@ -167,32 +172,13 @@ class ReaderSettingsPanel extends StatelessWidget {
     Color initial,
     Future<void> Function(Color) save,
   ) async {
-    var chosen = initial;
-    final result = await showAdaptiveDialog<Color>(
-      context: context,
-      builder:
-          (dialog) => AlertDialog.adaptive(
-            title: const Text('选择颜色'),
-            content: SingleChildScrollView(
-              child: ColorPicker(
-                pickerColor: initial,
-                onColorChanged: (v) => chosen = v,
-                enableAlpha: false,
-                labelTypes: const [],
-                pickerAreaHeightPercent: .7,
-              ),
-            ),
-            actions: [
-              AppButton.text(
-                onPressed: () => Navigator.pop(dialog),
-                child: const Text('取消'),
-              ),
-              AppButton.text(
-                onPressed: () => Navigator.pop(dialog, chosen),
-                child: const Text('确定'),
-              ),
-            ],
-          ),
+    final result = await pickSettingsColor(
+      context,
+      '选择颜色',
+      initial,
+      hexInputBar: false,
+      labelTypes: const [],
+      confirmLabel: '确定',
     );
     if (result != null && context.mounted) {
       await _save(context, () => save(result));
@@ -818,11 +804,13 @@ class ReaderSettingRow extends StatelessWidget {
     required this.title,
     this.description = '',
     this.valueLabel,
+    this.onValueTap,
     required this.trailing,
   });
   final IconData icon;
   final String title, description;
   final String? valueLabel;
+  final VoidCallback? onValueTap;
   final Widget trailing;
 
   @override
@@ -830,6 +818,23 @@ class ReaderSettingRow extends StatelessWidget {
     if (usesAppleGlass) {
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
+      final valueText =
+          valueLabel == null || valueLabel!.isEmpty
+              ? null
+              : ExcludeSemantics(
+                child: Text(
+                  valueLabel!,
+                  maxLines: 1,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 15,
+                    color:
+                        onValueTap != null
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              );
       Widget row = ConstrainedBox(
         constraints: const BoxConstraints(
           minHeight: IosSettingsRow.minRowHeight,
@@ -856,19 +861,30 @@ class ReaderSettingRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (valueLabel != null && valueLabel!.isNotEmpty) ...[
+                  if (valueText != null) ...[
                     const SizedBox(width: 6),
-                    ExcludeSemantics(
-                      child: Text(
-                        valueLabel!,
-                        maxLines: 1,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 15,
-                          color: colors.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    if (onValueTap != null)
+                      Semantics(
+                        button: true,
+                        label: '$title数值，轻点精确输入',
+                        child: GestureDetector(
+                          onTap: onValueTap,
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.onSurface.withValues(alpha: .07),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: valueText,
+                          ),
                         ),
-                      ),
-                    ),
+                      )
+                    else
+                      valueText,
                   ],
                 ],
               );
@@ -930,22 +946,52 @@ class ReaderSettingRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final text = Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                if (description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+          final textColumn = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    text: description,
+                    children: [
+                      if (onValueTap != null)
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: Icon(
+                              Icons.edit_outlined,
+                              size: 13,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
-            ),
+            ],
+          );
+          final text = Expanded(
+            child:
+                onValueTap == null
+                    ? textColumn
+                    : Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: onValueTap,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: textColumn,
+                        ),
+                      ),
+                    ),
           );
           final narrow =
               constraints.maxWidth < 300 ||
@@ -1013,6 +1059,37 @@ class ReaderSettingSlider extends StatefulWidget {
 class _ReaderSettingSliderState extends State<ReaderSettingSlider> {
   double? _draft;
   bool _saving = false;
+
+  Future<void> _commitValue(double value) async {
+    setState(() => _saving = true);
+    try {
+      await widget.onSaved(value);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _draft = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _promptExactValue(double current) async {
+    final result = await promptNumericSettingValue(
+      context,
+      title: widget.title,
+      value: current,
+      min: widget.min,
+      max: widget.max,
+      decimals: widget.decimals,
+      step: widget.step,
+      unit: widget.unit,
+    );
+    if (result != null && mounted) {
+      await _commitValue(result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = (_draft ?? widget.value).clamp(widget.min, widget.max);
@@ -1027,6 +1104,7 @@ class _ReaderSettingSliderState extends State<ReaderSettingSlider> {
               : '${widget.title} · ${_draft!.toStringAsFixed(widget.decimals)}',
       description: widget.description,
       valueLabel: usesAppleGlass ? compactValue : null,
+      onValueTap: _saving ? null : () => _promptExactValue(current),
       trailing: SizedBox(
         width: 240,
         child: Semantics(
@@ -1059,19 +1137,7 @@ class _ReaderSettingSliderState extends State<ReaderSettingSlider> {
                                   .clamp(widget.min, widget.max);
                     }),
             onChangeCancel: () => setState(() => _draft = null),
-            onChangeEnd: (v) async {
-              setState(() => _saving = true);
-              try {
-                await widget.onSaved(v);
-              } finally {
-                if (mounted) {
-                  setState(() {
-                    _saving = false;
-                    _draft = null;
-                  });
-                }
-              }
-            },
+            onChangeEnd: _commitValue,
           ),
         ),
       ),

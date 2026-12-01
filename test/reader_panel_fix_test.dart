@@ -120,13 +120,17 @@ void main() {
     expect(size.values, [40]);
     expect(reply['configuration'], isA<Map>());
     expect(layouts, 1);
+    final lineReply = await binding.change({'id': 'line', 'value': 1.54});
+    expect(lineReply['configuration'], isA<Map>());
+    expect(binding.line.state, 1.5);
+    expect(layouts, 2);
     size.wait = Completer<void>();
     final pending = binding.change({'id': 'size', 'value': 23.2});
     expect(await binding.change({'id': 'size', 'value': 30}), isEmpty);
     size.wait!.complete();
     await pending;
     expect(size.values, [40, 23]);
-    expect(layouts, 2);
+    expect(layouts, 3);
   });
 
   testWidgets(

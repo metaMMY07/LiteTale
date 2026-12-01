@@ -1191,6 +1191,8 @@ class _AppleChromeState extends State<_AppleChrome> {
   bool _acceptActions = false;
   bool _sliderActive = false;
   bool _sliderCancelQueued = false;
+  bool _pendingSliderSync = false;
+  bool _sliderSyncScheduled = false;
   IosPageChromeWarmup? _chromeWarmup;
   bool _warmupPending = false;
   VoidCallback? _finishStartupAttachment;
@@ -1260,6 +1262,8 @@ class _AppleChromeState extends State<_AppleChrome> {
         } else if (action == 'end') {
           if (!allowed || !_sliderActive) return;
           _sliderActive = false;
+          _pendingSliderSync = true;
+          _scheduleSliderSync();
         } else if (action == 'cancel') {
           // Cancellation must still reach the widget after a modal or route
           // has blocked interaction, otherwise its draft would survive.
@@ -1297,9 +1301,22 @@ class _AppleChromeState extends State<_AppleChrome> {
   void didUpdateWidget(covariant _AppleChrome oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_channel != null &&
-        !_sameParameter(widget.parameters, oldWidget.parameters)) {
+        (_pendingSliderSync ||
+            !_sameParameter(widget.parameters, oldWidget.parameters))) {
+      _pendingSliderSync = false;
       _update();
     }
+  }
+
+  void _scheduleSliderSync() {
+    if (_sliderSyncScheduled) return;
+    _sliderSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _sliderSyncScheduled = false;
+      if (!mounted || !_pendingSliderSync) return;
+      _pendingSliderSync = false;
+      if (_channel != null) _update();
+    });
   }
 
   // Choice labels and menu items are lists rebuilt by their parents. Comparing
