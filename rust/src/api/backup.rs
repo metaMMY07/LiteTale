@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 const SETTINGS_KEYS: &[&str] = &[
     "font_size",
+    "font_weight",
     "line_height",
     "paragraph_spacing",
     "top_bar_height",
@@ -450,6 +451,9 @@ fn validate_setting(key: &str, raw: &str) -> Result<()> {
             number.is_finite() && number >= min && number <= max,
             "阅读参数超出范围"
         );
+    } else if key == "font_weight" {
+        let weight: u16 = raw.parse()?;
+        ensure!((100..=900).contains(&weight) && weight % 100 == 0, "字重超出范围");
     } else if key.ends_with("_color") {
         raw.parse::<u32>()?;
     } else if key == "reader_type" {
@@ -856,6 +860,19 @@ mod tests {
         assert!(validate(&data).is_err());
         data["format"] = json!("lnr");
         assert!(validate(&data).is_err());
+    }
+    #[test]
+    fn font_weight_snapshot_validates_supported_steps() {
+        for weight in ["100", "400", "700", "900"] {
+            let mut data = sample();
+            data["settings"]["properties"]["font_weight"] = json!(weight);
+            validate(&data).unwrap();
+        }
+        for weight in ["0", "450", "1000", "NaN", "400.0", "-100"] {
+            let mut data = sample();
+            data["settings"]["properties"]["font_weight"] = json!(weight);
+            assert!(validate(&data).is_err(), "accepted invalid weight {weight}");
+        }
     }
     #[tokio::test]
     async fn rolls_back_both_databases_and_preserves_unselected_data() {
