@@ -321,11 +321,21 @@ private struct ReaderFormRow: Identifiable {
   var minimum: Double { (data["min"] as? NSNumber)?.doubleValue ?? 0 }
   var maximum: Double { (data["max"] as? NSNumber)?.doubleValue ?? 1 }
   var step: Double { (data["step"] as? NSNumber)?.doubleValue ?? 1 }
+  var unit: String { (data["unit"] as? String ?? "").trimmingCharacters(in: .whitespaces) }
+  var decimals: Int { step < 0.1 ? 2 : step < 1 ? 1 : 0 }
+  func formatted(_ value: Double) -> String {
+    String(format: "%.*f", decimals, value)
+  }
   func caption(_ value: Double) -> String {
-    let decimals = step < 0.1 ? 2 : step < 1 ? 1 : 0
-    let formatted = String(format: "%.*f", decimals, value)
-    let unit = (data["unit"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-    return unit.isEmpty ? formatted : "\(formatted) \(unit)"
+    let text = formatted(value)
+    return unit.isEmpty ? text : "\(text) \(unit)"
+  }
+  func normalizedValue(_ raw: Double) -> Double {
+    let clamped = min(maximum, max(minimum, raw))
+    let snapped = step > 0 ? minimum + ((clamped - minimum) / step).rounded() * step : clamped
+    let bounded = min(maximum, max(minimum, snapped))
+    let factor = pow(10.0, Double(decimals))
+    return (bounded * factor).rounded() / factor
   }
 }
 
@@ -350,9 +360,13 @@ private final class ReaderFormModel: ObservableObject {
   var rowBackground: UIColor {
     UIColor.secondarySystemGroupedBackground.resolvedColor(with: UITraitCollection(userInterfaceStyle: interfaceStyle))
   }
+  var pillBackground: UIColor {
+    UIColor.tertiarySystemFill.resolvedColor(with: UITraitCollection(userInterfaceStyle: interfaceStyle))
+  }
   var sendChange: (([String: Any], @escaping FlutterResult) -> Void)?
   var chooseColor: ((ReaderFormRow) -> Void)?
   var choosePhoto: ((ReaderFormRow) -> Void)?
+  var editSlider: ((ReaderFormRow, Double, @escaping (Double) -> Void) -> Void)?
   var selectRow: ((String) -> Void)?
   var showError: ((String) -> Void)?
 
@@ -428,6 +442,14 @@ private struct ReaderFormScrollBackground: ViewModifier {
 }
 
 @available(iOS 15.0, *)
+private struct ReaderMenuOrderFixed: ViewModifier {
+  @ViewBuilder func body(content: Content) -> some View {
+    if #available(iOS 16.0, *) { content.menuOrder(.fixed) }
+    else { content }
+  }
+}
+
+@available(iOS 15.0, *)
 private struct ReaderNativeRow: View {
   @ObservedObject var model: ReaderFormModel
   let row: ReaderFormRow
@@ -449,12 +471,28 @@ private struct ReaderNativeRow: View {
         .layoutPriority(1)
       Spacer(minLength: 4)
       if row.kind == "slider" {
-        Text(row.caption(draft))
-          .font(.subheadline.monospacedDigit())
-          .foregroundColor(.secondary)
-          .lineLimit(1)
-          .fixedSize(horizontal: true, vertical: false)
-          .accessibilityHidden(true)
+        Button {
+          model.editSlider?(row, draft) { updated in
+            draft = updated
+            model.commit(row, updated)
+          }
+        } label: {
+          Text(row.caption(draft))
+            .font(.subheadline.monospacedDigit())
+            .foregroundColor(row.enabled ? Color(model.accent) : .secondary)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(
+              Color(model.pillBackground),
+              in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+            )
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(row.title)
+        .accessibilityValue(row.caption(draft))
+        .accessibilityHint("轻点输入精确数值")
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -475,20 +513,30 @@ private struct ReaderNativeRow: View {
           model.commit(row, draft)
         }
         // Preserve the system's iOS 26 glass thumb and stretch/release physics.
-        .frame(width: stacked ? nil : min(156, width * 0.38))
+        .frame(width: stacked ? nil : min(150, width * 0.35))
     case "toggle":
       Toggle(row.title, isOn: Binding(get: { row.boolean }, set: { model.commit(row, $0) }))
         .labelsHidden().tint(Color(UIColor.systemGreen))
     case "choice":
       Menu {
-        ForEach(row.choices, id: \.self) { choice in
-          Button { model.commit(row, choice) } label: {
-            if choice == row.text { Label(choice, systemImage: "checkmark") } else { Text(choice) }
+        Picker("", selection: Binding(
+          get: { row.text },
+          set: { choice in
+            if choice != row.text { model.commit(row, choice) }
+          }
+        )) {
+          ForEach(row.choices, id: \.self) { choice in
+            Text(choice).tag(choice)
           }
         }
-      } label: { Text(row.text).lineLimit(1) }
-        .accessibilityLabel(row.title)
-        .accessibilityValue(row.text)
+        .pickerStyle(.inline)
+        .labelsHidden()
+      } label: {
+        Text(row.text).lineLimit(1)
+      }
+      .modifier(ReaderMenuOrderFixed())
+      .accessibilityLabel(row.title)
+      .accessibilityValue(row.text)
     case "color":
       Button { model.chooseColor?(row) } label: {
         Circle().fill(Color(readerColor(row.data["value"])))
@@ -560,6 +608,9 @@ private final class AppleReaderFormController: UIViewController, UIAdaptivePrese
     model.appearanceChanged = { [weak self] in self?.updateAppearance() }
     model.chooseColor = { [weak self] row in self?.pickColor(row) }
     model.choosePhoto = { [weak self] row in self?.pickPhoto(row) }
+    model.editSlider = { [weak self] row, current, apply in
+      self?.presentSliderInput(row, current: current, apply: apply)
+    }
     model.selectRow = { [weak self] id in self?.onClose?(["id": id]) }
     model.showError = { [weak self] message in
       let alert = UIAlertController(title: "无法保存", message: message, preferredStyle: .alert)
@@ -610,6 +661,38 @@ private final class AppleReaderFormController: UIViewController, UIAdaptivePrese
   }
   #endif
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { onInteractiveDismiss?() }
+  private func presentSliderInput(_ row: ReaderFormRow, current: Double, apply: @escaping (Double) -> Void) {
+    let rangeText = "\(row.caption(row.minimum)) – \(row.caption(row.maximum))"
+    let stepHint = row.step >= 100 ? "（按 \(Int(row.step)) 步进）" : ""
+    let alert = UIAlertController(
+      title: "设置\(row.title)",
+      message: "允许范围：\(rangeText)\(stepHint)",
+      preferredStyle: .alert
+    )
+    alert.overrideUserInterfaceStyle = model.interfaceStyle
+    alert.view.tintColor = model.accent
+    alert.addTextField { textField in
+      textField.text = row.formatted(current)
+      textField.keyboardType = row.step < 1 ? .decimalPad : .numberPad
+      textField.clearButtonMode = .whileEditing
+      textField.textAlignment = .center
+    }
+    alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+    alert.addAction(UIAlertAction(title: "确定", style: .default) { [weak self, weak alert] _ in
+      let rawText = (alert?.textFields?.first?.text ?? "")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+        .replacingOccurrences(of: "，", with: ".")
+        .replacingOccurrences(of: ",", with: ".")
+      guard let parsed = Double(rawText), parsed.isFinite else {
+        self?.model.showError?("请输入有效的数字")
+        return
+      }
+      apply(row.normalizedValue(parsed))
+    })
+    present(alert, animated: true) {
+      alert.textFields?.first?.selectAll(nil)
+    }
+  }
   private func pickColor(_ row: ReaderFormRow) {
     colorRow = row
     let picker = UIColorPickerViewController()

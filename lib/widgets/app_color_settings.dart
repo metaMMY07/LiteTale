@@ -1,8 +1,8 @@
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:wild/cubits/app_accent_cubit.dart';
+import 'package:wild/settings/settings_widgets.dart' show pickSettingsColor;
 import 'package:flutter/cupertino.dart';
 import 'package:wild/theme/ios_system_colors.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
@@ -65,32 +65,15 @@ class AppColorSettings extends StatelessWidget {
         }
 
         Future<void> chooseCustom() async {
-          var picked =
+          final picked =
               appAccentSeed(selected) ?? Theme.of(context).colorScheme.primary;
-          final result = await showAdaptiveDialog<Color>(
-            context: context,
-            builder:
-                (dialogContext) => AlertDialog.adaptive(
-                  title: const Text('自定义主题颜色'),
-                  content: SingleChildScrollView(
-                    child: ColorPicker(
-                      pickerColor: picked,
-                      enableAlpha: false,
-                      labelTypes: const [],
-                      onColorChanged: (color) => picked = color,
-                    ),
-                  ),
-                  actions: [
-                    AppButton.text(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('取消'),
-                    ),
-                    AppButton.filled(
-                      onPressed: () => Navigator.pop(dialogContext, picked),
-                      child: const Text('应用'),
-                    ),
-                  ],
-                ),
+          final result = await pickSettingsColor(
+            context,
+            '自定义主题颜色',
+            picked,
+            hexInputBar: false,
+            labelTypes: const [],
+            confirmLabel: '应用',
           );
           if (result != null && context.mounted) {
             await choose(customAccentValue(result));

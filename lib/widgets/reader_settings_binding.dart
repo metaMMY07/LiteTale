@@ -384,9 +384,11 @@ class ReaderSettingsBinding {
       if (value is! num || !value.toDouble().isFinite) return {};
       final min = row['min'] as double, max = row['max'] as double;
       final step = row['step'] as double;
-      value = (min +
+      final decimals = step < 0.1 ? 2 : step < 1 ? 1 : 0;
+      final snapped = (min +
               ((value.toDouble().clamp(min, max) - min) / step).round() * step)
           .clamp(min, max);
+      value = double.parse(snapped.toStringAsFixed(decimals));
     } else if (kind == 'toggle' && value is! bool ||
         kind == 'color' && (value is! int || value < 0 || value > 0xffffffff) ||
         kind == 'choice' && !(row['choices'] as List).contains(value) ||

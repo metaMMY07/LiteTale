@@ -66,6 +66,207 @@ void main() {
     await tester.pump();
     expect(seeks, [55]);
   });
+  testWidgets(
+    'non-iOS scrubber smoothly animates snap-back on fractional release',
+    (tester) async {
+      var pageIndex = 5;
+      final seeks = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder:
+                  (context, setState) => ReaderPageScrubber(
+                    index: pageIndex,
+                    count: 9,
+                    revision: 'chapter-snap',
+                    onSeek: (target) {
+                      seeks.add(target);
+                      setState(() => pageIndex = target);
+                    },
+                  ),
+            ),
+          ),
+        ),
+      );
+      final slider = tester.widget<AppSlider>(
+        find.byKey(const ValueKey('reader-page-scrubber')),
+      );
+      slider.onChangeStart!(5.0);
+      slider.onChanged!(5.4);
+      await tester.pump();
+      expect(find.text('本章 6/9'), findsOneWidget);
+
+      slider.onChangeEnd!(5.4);
+      await tester.pump();
+      expect(seeks, [5]);
+      expect(find.text('本章 6/9'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 110));
+      final midValue =
+          tester
+              .widget<AppSlider>(
+                find.byKey(const ValueKey('reader-page-scrubber')),
+              )
+              .value;
+      expect(midValue, greaterThan(5.0));
+      expect(midValue, lessThan(5.4));
+
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AppSlider>(
+              find.byKey(const ValueKey('reader-page-scrubber')),
+            )
+            .value,
+        closeTo(5.0, 0.001),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'iOS scrubber still syncs native slider when releasing onto same page',
+    (tester) async {
+      final previousGlass = appleGlassPlatformViews;
+      appleGlassPlatformViews = true;
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final createdIds = <int>[];
+      final createdParams = <int, Map<Object?, Object?>>{};
+      final sliderUpdates = <Map<Object?, Object?>>[];
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+        call,
+      ) async {
+        if (call.method == 'create') {
+          final args = Map<Object?, Object?>.from(call.arguments as Map);
+          final id = args['id'] as int;
+          createdIds.add(id);
+          final encoded = args['params'];
+          final data = switch (encoded) {
+            final ByteData value => value,
+            final Uint8List value => ByteData.sublistView(value),
+            _ => null,
+          };
+          final params =
+              data == null
+                  ? const <Object?, Object?>{}
+                  : Map<Object?, Object?>.from(
+                    const StandardMessageCodec().decodeMessage(data) as Map,
+                  );
+          createdParams[id] = params;
+          messenger.setMockMethodCallHandler(
+            MethodChannel('litetale/apple_glass/$id'),
+            (methodCall) async {
+              if (methodCall.method == 'update' && params['kind'] == 'slider') {
+                sliderUpdates.add(
+                  Map<Object?, Object?>.from(methodCall.arguments as Map),
+                );
+              }
+              return null;
+            },
+          );
+        }
+        return null;
+      });
+      addTearDown(() {
+        appleGlassPlatformViews = previousGlass;
+        debugDefaultTargetPlatformOverride = null;
+        messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+        for (final id in createdIds) {
+          messenger.setMockMethodCallHandler(
+            MethodChannel('litetale/apple_glass/$id'),
+            null,
+          );
+        }
+      });
+
+      final seeks = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReaderPageScrubber(
+              index: 5,
+              count: 9,
+              revision: 'ios-snap',
+              onSeek: seeks.add,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final sliderId =
+          createdParams.entries
+              .firstWhere((entry) => entry.value['kind'] == 'slider')
+              .key;
+      final sliderWidget = tester.widget<AppleGlassSlider>(
+        find.byType(AppleGlassSlider),
+      );
+      final rev = Object.hash(
+        sliderWidget.min,
+        sliderWidget.max,
+        sliderWidget.interactionRevision,
+      );
+      Future<void> send(String action, double value) => messenger
+          .handlePlatformMessage(
+            'litetale/apple_glass/$sliderId',
+            const StandardMethodCodec().encodeMethodCall(
+              MethodCall('action', {
+                'action': action,
+                'value': value,
+                'revision': rev,
+              }),
+            ),
+            (_) {},
+          );
+      sliderUpdates.clear();
+      await send('start', 5.0);
+      await send('change', 5.38);
+      await send('end', 5.38);
+      await tester.pump();
+      expect(seeks, [5]);
+      expect(sliderUpdates, isNotEmpty);
+      expect(sliderUpdates.last['value'], 5.0);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('ReaderSettingSlider allows exact numeric input by tapping value', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final saved = <double>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: iosGlassTheme(Brightness.light),
+        home: Scaffold(
+          body: ReaderSettingSlider(
+            icon: Icons.text_fields,
+            title: '字号',
+            description: '小说正文的文字大小',
+            value: 24,
+            min: 10,
+            max: 40,
+            onSaved: (v) async => saved.add(v),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('24 点'));
+    await tester.pumpAndSettle();
+    expect(find.text('设置字号'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('numeric-setting-input')),
+        matching: find.byType(EditableText),
+      ),
+      '31',
+    );
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    expect(saved, [31.0]);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('a stale scrub cannot seek a different chapter', (tester) async {
     final seeks = <int>[];
     Widget app(String chapter) => MaterialApp(
