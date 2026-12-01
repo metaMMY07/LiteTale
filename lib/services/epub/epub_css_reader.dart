@@ -46,6 +46,18 @@ class EpubCssReader {
     ttl: const Duration(minutes: 10),
     weightOf: (bytes) => bytes.length,
   );
+  static final _regions = ReadResultCache<String, List<ReaderCssImageRegion>>(
+    maxEntries: 24,
+    maxWeight: 1024 * 1024,
+    ttl: const Duration(minutes: 10),
+    weightOf: (regions) => regions.length * 256,
+  );
+  static final _glyphs = ReadResultCache<String, List<ReaderCssMarkGlyph>>(
+    maxEntries: 8,
+    maxWeight: 2 * 1024 * 1024,
+    ttl: const Duration(minutes: 4),
+    weightOf: (glyphs) => glyphs.length * 128,
+  );
   bool _closed = false;
 
   static Future<T> _exclusive<T>(Future<T> Function() action) {
@@ -145,6 +157,7 @@ class EpubCssReader {
     final info = await _exclusive(() => _ensure(recipe));
     final ranges = info['ranges'] as List;
     final text = info['text'] as String;
+    final imageCount = info['imageCount'];
     final total = (info['textLength'] as int? ?? 0).clamp(1, 32 * 1024 * 1024);
     return List.generate(ranges.length, (index) {
       final range = ranges[index] as Map;
@@ -181,9 +194,168 @@ class EpubCssReader {
                   )
                   .trim(),
           read: () => _image(recipe, index),
+          readImages:
+              imageCount is int && imageCount > 0
+                  ? () => _imageRegions(recipe, index)
+                  : null,
+          markText: text,
+          readMarkGlyphs:
+              () => _markGlyphs(recipe, index, domStart, domEnd, text.length),
         ),
       );
     });
+  }
+
+  Future<List<ReaderCssMarkGlyph>> _markGlyphs(
+    _Chapter recipe,
+    int index,
+    int start,
+    int end,
+    int textLength,
+  ) async {
+    _check();
+    _checkSource(recipe);
+    final result = await _glyphs.getOrLoad('${recipe.id}:$index', () async {
+      final raw = await _exclusive(() async {
+        await _ensure(recipe, sharedLoad: true);
+        Future<List<dynamic>> read() async =>
+            await _channel
+                .invokeListMethod<dynamic>('markGlyphs', {
+                  'id': recipe.id,
+                  'page': index,
+                })
+                .timeout(const Duration(seconds: 20)) ??
+            const [];
+        try {
+          return await read();
+        } on PlatformException catch (error) {
+          if (error.code != 'missing_session') rethrow;
+          _layouts.invalidate(recipe.id);
+          await _ensure(recipe, sharedLoad: true);
+          return read();
+        }
+      });
+      _checkSource(recipe);
+      if (raw.length > 8192) throw StateError('本页文字区域过多');
+      final glyphs = <ReaderCssMarkGlyph>[];
+      for (final item in raw) {
+        if (item is! List ||
+            item.length != 8 ||
+            item.take(4).any((n) => n is! int) ||
+            item
+                .skip(4)
+                .any((n) => n is! num || !n.isFinite || n < 0 || n > 1)) {
+          throw StateError('文字位置无效');
+        }
+        final lo = item[0] as int, hi = item[1] as int;
+        final wordLo = item[2] as int, wordHi = item[3] as int;
+        if (lo < start ||
+            hi > end ||
+            lo >= hi ||
+            wordLo < start ||
+            wordLo > lo ||
+            wordHi < hi ||
+            wordHi > end ||
+            wordHi > textLength) {
+          throw StateError('文字范围无效');
+        }
+        final rect = Rect.fromLTRB(
+          (item[4] as num).toDouble(),
+          (item[5] as num).toDouble(),
+          (item[6] as num).toDouble(),
+          (item[7] as num).toDouble(),
+        );
+        if (!rect.isEmpty) {
+          glyphs.add(ReaderCssMarkGlyph(lo, hi, wordLo, wordHi, rect));
+        }
+      }
+      return List<ReaderCssMarkGlyph>.unmodifiable(glyphs);
+    });
+    _check();
+    _checkSource(recipe);
+    return result;
+  }
+
+  Future<List<ReaderCssImageRegion>> _imageRegions(
+    _Chapter recipe,
+    int index,
+  ) async {
+    _check();
+    _checkSource(recipe);
+    final result = await _regions.getOrLoad('${recipe.id}:$index', () async {
+      final raw = await _exclusive(() async {
+        final info = await _ensure(recipe, sharedLoad: true);
+        if (info['imageCount'] is! int || info['imageCount'] == 0) {
+          return const <dynamic>[];
+        }
+        Future<List<dynamic>> images() async =>
+            await _channel
+                .invokeListMethod<dynamic>('images', {
+                  'id': recipe.id,
+                  'page': index,
+                })
+                .timeout(const Duration(seconds: 20)) ??
+            const <dynamic>[];
+        try {
+          return await images();
+        } on PlatformException catch (error) {
+          if (error.code != 'missing_session') rethrow;
+          _layouts.invalidate(recipe.id);
+          await _ensure(recipe, sharedLoad: true);
+          return images();
+        }
+      });
+      _check();
+      _checkSource(recipe);
+      if (raw.length > 256) throw StateError('本页插图区域过多');
+      return raw
+          .map((item) {
+            if (item is! Map ||
+                item['resource'] is! String ||
+                item['rect'] is! List) {
+              throw StateError('插图区域无效');
+            }
+            final resource = item['resource'] as String;
+            if (!RegExp(
+              r'^[a-f0-9]{64}\.(?:png|jpg|jpeg|gif|webp|bmp|avif)$',
+            ).hasMatch(resource)) {
+              throw StateError('插图资源无效');
+            }
+            final rect = item['rect'] as List;
+            if (rect.length != 4 ||
+                rect.any(
+                  (n) => n is! num || !n.toDouble().isFinite || n < 0 || n > 1,
+                ) ||
+                rect[2] <= rect[0] ||
+                rect[3] <= rect[1]) {
+              throw StateError('插图位置无效');
+            }
+            return ReaderCssImageRegion(
+              key: '${recipe.id}:$resource',
+              rect: Rect.fromLTRB(
+                (rect[0] as num).toDouble(),
+                (rect[1] as num).toDouble(),
+                (rect[2] as num).toDouble(),
+                (rect[3] as num).toDouble(),
+              ),
+              read: () async {
+                _checkSource(recipe);
+                final doc = await library.publication(
+                  recipe.book,
+                  recipe.chapter,
+                );
+                _checkSource(recipe);
+                final bytes = doc.resources[resource];
+                if (bytes == null) throw StateError('插图资源已失效');
+                return bytes;
+              },
+            );
+          })
+          .toList(growable: false);
+    });
+    _check();
+    _checkSource(recipe);
+    return result;
   }
 
   Future<Uint8List> _image(_Chapter recipe, int index) async {
@@ -205,7 +377,7 @@ class EpubCssReader {
           bytes = await capture();
         } on PlatformException catch (error) {
           if (error.code != 'missing_session') rethrow;
-          _layouts.clear();
+          _layouts.invalidate(recipe.id);
           await _ensure(recipe, sharedLoad: true);
           bytes = await capture();
         }
@@ -226,13 +398,35 @@ class EpubCssReader {
     int index, {
     int count = 4,
     bool strict = false,
+    bool decode = false,
   }) async {
     for (var i = index; i < pages.length && i < index + count; i++) {
       try {
         final page = pages[i].cssPage;
         if (page == null) continue;
+        final provider = EpubCssImageProvider(page);
+        if (decode) {
+          final stream = provider.resolve(ImageConfiguration.empty);
+          final ready = Completer<void>();
+          final listener = ImageStreamListener(
+            (image, _) {
+              image.dispose();
+              if (!ready.isCompleted) ready.complete();
+            },
+            onError: (error, stack) {
+              if (!ready.isCompleted) ready.completeError(error, stack);
+            },
+          );
+          stream.addListener(listener);
+          try {
+            await ready.future;
+          } finally {
+            stream.removeListener(listener);
+          }
+          continue;
+        }
         final status = PaintingBinding.instance.imageCache.statusForKey(
-          EpubCssImageProvider(page),
+          provider,
         );
         // A decoded paper is already usable by the image provider. Recreating
         // its encoded image here can needlessly rebuild an evicted chapter.
@@ -263,6 +457,8 @@ class EpubCssReader {
     _idleTimer?.cancel();
     _idleTimer = null;
     _images.clear();
+    _regions.clear();
+    _glyphs.clear();
     _layouts.clear();
     await _exclusive(() async {
       if (_activeReaders != 0) return;

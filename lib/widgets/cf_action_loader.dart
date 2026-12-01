@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/wenku_webview.dart';
 import 'package:wild/services/wenku8_browser.dart';
 import 'package:wild/sources/source_api.dart' show getSessionCookieString;
@@ -198,7 +199,7 @@ class _CfActionLoaderState extends State<CfActionLoader> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(),
+              AppLoadingIndicator(),
               SizedBox(height: 16),
               Text(
                 '正在处理，请稍候...',

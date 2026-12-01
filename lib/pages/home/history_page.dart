@@ -1,75 +1,130 @@
+import 'package:wild/widgets/book_cover_image.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/platform_controls.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
+import 'package:wild/theme/ios_glass_theme.dart' show iosHomeTitleStyle;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/sources/source_api.dart' as w8;
-import 'package:wild/widgets/cached_image.dart';
 import 'package:wild/sources/book_source.dart';
+import 'package:wild/services/read_request.dart';
 import 'package:intl/intl.dart';
-import 'package:wild/widgets/expressive_loading_indicator.dart';
+import 'package:wild/widgets/app_loading_indicator.dart';
+import 'package:wild/theme/ios_dock_insets.dart';
+import 'package:wild/theme/material_you.dart';
+import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/pages/novel/novel_info_page.dart';
+import 'package:wild/pages/novel/reader_route.dart';
+import 'package:wild/services/reading_progress.dart';
+import 'package:wild/models/book_detail_hint.dart';
 
 import 'history_cubit.dart';
 
+String historyChapterCapsuleLabel(w8.ReadingHistory history) {
+  final title = history.chapterTitle.trim();
+  if (title.isNotEmpty) return title;
+  if (history.progressPage > 0 &&
+      history.progressPage != scrollReaderProgressPage) {
+    return '第 ${history.progressPage} 页';
+  }
+  final cid = history.chapterId.trim();
+  if (cid.isNotEmpty) return '章节 $cid';
+  return '最近阅读';
+}
+
 class HistoryPage extends StatelessWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.sourceScope});
+
+  final String? sourceScope;
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<HistoryCubit>();
-    return Scaffold(
+    final apple = usesAppleGlass;
+    final cubit = context.read<HistoryCubit>();
+    final localOnly = context.select((HistoryCubit value) => value.localOnly);
+    Future<void> clearHistory() async {
+      final source = cubit.historySource;
+      final confirm = await showAdaptiveDialog<bool>(
+        context: context,
+        builder:
+            (context) => AlertDialog.adaptive(
+              title: const Text('清空历史'),
+              content: Text('确定要清空${source.label}的阅读历史吗？此操作不可恢复。'),
+              actions: [
+                AppButton.text(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('取消'),
+                ),
+                AppButton.text(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('确定'),
+                ),
+              ],
+            ),
+      );
+      if (confirm == true) {
+        await w8.deleteAllHistory(source: source);
+        if (context.mounted) context.read<HistoryCubit>().load();
+      }
+    }
+
+    return IosTopBarScaffold(
       appBar: AppBar(
-        title: const Text('阅读历史'),
+        title: Text('阅读历史', style: apple ? iosHomeTitleStyle : null),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: () async {
-              final source = cubit.historySource;
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder:
-                    (context) => AlertDialog(
-                      title: const Text('清空历史'),
-                      content: Text('确定要清空${source.label}的阅读历史吗？此操作不可恢复。'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: const Text('取消'),
+          if (apple)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 12),
+              child: Center(
+                child: AppleGlassActions(
+                  actions: [
+                    AppleGlassAction(
+                      id: 'clear-history',
+                      label: '清空历史',
+                      symbol: 'trash',
+                      fallbackIcon: CupertinoIcons.trash,
+                      onPressed: clearHistory,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            AppIconButton(
+              tooltip: '清空历史',
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: clearHistory,
+            ),
+        ],
+        bottom:
+            supportsLocalEpub
+                ? PreferredSize(
+                  preferredSize: Size.fromHeight(usesMaterialYou ? 64 : 56),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: AppSegmentedButton<bool>(
+                      segments: [
+                        ButtonSegment(
+                          value: false,
+                          label: Text(activeSource.value.label),
                         ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: const Text('确定'),
+                        const ButtonSegment(
+                          value: true,
+                          label: Text('本地 EPUB'),
                         ),
                       ],
+                      selected: {localOnly},
+                      onSelectionChanged:
+                          (selection) => cubit.showLocal(selection.single),
                     ),
-              );
-              if (confirm == true) {
-                await w8.deleteAllHistory(source: source);
-                // 重新加载历史
-                if (context.mounted) {
-                  context.read<HistoryCubit>().load();
-                }
-              }
-            },
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  label: Text(activeSource.value.label),
-                ),
-                const ButtonSegment(value: true, label: Text('本地 EPUB')),
-              ],
-              selected: {cubit.localOnly},
-              onSelectionChanged:
-                  (selection) => cubit.showLocal(selection.single),
-            ),
-          ),
-        ),
+                  ),
+                )
+                : null,
       ),
       body: BlocBuilder<HistoryCubit, HistoryState>(
+        key: ValueKey(sourceScope),
         builder: (context, state) {
           if (state is HistoryLoading) {
             return const CenteredLoadingIndicator();
@@ -81,13 +136,31 @@ class HistoryPage extends StatelessWidget {
             if (state.histories.isEmpty) {
               return const Center(child: Text('暂无阅读历史'));
             }
-            return RefreshIndicator(
+            final indexes = {
+              for (var i = 0; i < state.histories.length; i++)
+                state.histories[i].novelId: i,
+            };
+            return RefreshIndicator.adaptive(
               onRefresh: () => context.read<HistoryCubit>().load(),
               child: ListView.builder(
+                cacheExtent: apple ? 160 : null,
+                padding:
+                    apple
+                        ? IosDockInsets.scrollPadding(
+                          context,
+                          const EdgeInsets.only(top: 4, bottom: 12),
+                        )
+                        : null,
                 itemCount: state.histories.length,
+                findChildIndexCallback:
+                    (key) =>
+                        key is ValueKey<String> ? indexes[key.value] : null,
                 itemBuilder: (context, index) {
                   final history = state.histories[index];
-                  return _HistoryItem(history: history);
+                  return _HistoryItem(
+                    key: ValueKey(history.novelId),
+                    history: history,
+                  );
                 },
               ),
             );
@@ -102,7 +175,7 @@ class HistoryPage extends StatelessWidget {
 class _HistoryItem extends StatelessWidget {
   final w8.ReadingHistory history;
 
-  const _HistoryItem({required this.history});
+  const _HistoryItem({super.key, required this.history});
 
   @override
   Widget build(BuildContext context) {
@@ -120,33 +193,55 @@ class _HistoryItem extends StatelessWidget {
     );
     final colorScheme = Theme.of(context).colorScheme;
     final historyCubit = context.read<HistoryCubit>();
+    Future<void> open(Future<void> Function() navigate) async {
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      final scope = bookNavigationScope(history.novelId);
+      final source = historyCubit.historySource;
+      await navigate();
+      if (context.mounted &&
+          ModalRoute.of(context)?.isCurrent != false &&
+          source == historyCubit.historySource &&
+          scope == bookNavigationScope(history.novelId)) {
+        await historyCubit.load(keepContent: true);
+      }
+    }
 
-    return Card(
+    return IosSolidCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      clipBehavior: usesMaterialYou ? Clip.antiAlias : Clip.none,
+      pressFeedback: true,
       child: InkWell(
         onTap: () async {
-          await Navigator.pushNamed(
-            context,
-            '/novel/info',
-            arguments: history.novelId,
+          BookDetailHint.remember(
+            history.novelId,
+            history.novelName,
+            history.cover,
           );
-          if (context.mounted) {
-            historyCubit.load();
-          }
+          await open(
+            () => pushAndWaitForPageExit(
+              context,
+              novelInfoRoute(
+                RouteSettings(
+                  name: novelInfoRouteName,
+                  arguments: history.novelId,
+                ),
+              ),
+            ),
+          );
         },
         onLongPress: () {
-          showDialog(
+          showAdaptiveDialog(
             context: context,
             builder:
-                (dialogContext) => AlertDialog(
+                (dialogContext) => AlertDialog.adaptive(
                   title: const Text('删除历史记录'),
                   content: Text('确定要删除《${history.novelName}》的阅读历史吗？'),
                   actions: [
-                    TextButton(
+                    AppButton.text(
                       onPressed: () => Navigator.pop(dialogContext),
                       child: const Text('取消'),
                     ),
-                    TextButton(
+                    AppButton.text(
                       onPressed: () async {
                         Navigator.pop(dialogContext);
                         try {
@@ -196,7 +291,7 @@ class _HistoryItem extends StatelessWidget {
                   ),
                 )
               else
-                CachedImage(
+                BookCoverImage(
                   url: history.cover,
                   source: sourceOf(history.novelId),
                   width: 80,
@@ -228,85 +323,117 @@ class _HistoryItem extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    InkWell(
-                      onTap: () async {
-                        try {
-                          // 获取小说信息和章节信息
-                          final novelInfo = await w8.novelInfo(
-                            aid: history.novelId,
-                          );
-                          final volumes = await w8.novelReader(
-                            aid: history.novelId,
-                          );
+                    Builder(
+                      builder: (context) {
+                        Future<void> resumeChapter() async {
+                          try {
+                            final detail = await historyCubit.loadDetail(
+                              history.novelId,
+                            );
+                            final novelInfo = detail.info,
+                                volumes = detail.volumes;
 
-                          if (!context.mounted) return;
+                            if (!context.mounted) return;
 
-                          await Navigator.pushNamed(
-                            context,
-                            '/novel/reader',
-                            arguments: {
-                              'novelId': history.novelId,
-                              'chapterId': history.chapterId,
-                              'title': history.chapterTitle,
-                              'volumes': volumes,
-                              'novelInfo': novelInfo,
-                              'initialPage': history.progressPage,
-                              if (history.novelId.startsWith('epub:'))
-                                'initialTextOffset': history.progress,
-                            },
-                          );
-                          // 返回后更新历史记录
-                          if (context.mounted) {
-                            historyCubit.load();
+                            await open(
+                              () => pushNovelReader(
+                                context,
+                                RouteSettings(
+                                  name: novelReaderRouteName,
+                                  arguments: {
+                                    'novelId': history.novelId,
+                                    'chapterId': history.chapterId,
+                                    'title': history.chapterTitle,
+                                    'volumes': volumes,
+                                    'novelInfo': novelInfo,
+                                    'initialPage': history.progressPage,
+                                    if (history.novelId.startsWith('epub:') ||
+                                        history.progressPage ==
+                                            scrollReaderProgressPage)
+                                      'initialTextOffset': history.progress,
+                                  },
+                                ),
+                                fromDetail: false,
+                              ),
+                            );
+                          } catch (e) {
+                            if (e is ReadCancelled) return;
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('加载失败: $e'),
+                                duration: const Duration(seconds: 2),
+                                behavior: SnackBarBehavior.floating,
+                                margin: const EdgeInsets.only(bottom: 16),
+                              ),
+                            );
                           }
-                        } catch (e) {
-                          if (!context.mounted) return;
-                          // 显示错误提示
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('加载失败: $e'),
-                              duration: const Duration(seconds: 2),
-                              behavior: SnackBarBehavior.floating,
-                              margin: const EdgeInsets.only(bottom: 16),
+                        }
+
+                        if (usesAppleGlass) {
+                          final chapterLabel = historyChapterCapsuleLabel(
+                            history,
+                          );
+                          return Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: IosAccentPillButton(
+                              key: ValueKey(
+                                'history-chapter-capsule-${history.novelId}',
+                              ),
+                              label: chapterLabel,
+                              minHeight: 36,
+                              fontSize: 14,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              semanticsLabel: '继续阅读：$chapterLabel',
+                              onPressed: resumeChapter,
                             ),
                           );
                         }
+
+                        return InkWell(
+                          onTap: resumeChapter,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer.withValues(
+                                alpha: 0.3,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: RichText(
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              text: TextSpan(
+                                children: [
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: Icon(
+                                      Icons.book,
+                                      size: 16,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' '),
+                                  TextSpan(
+                                    text: '继续阅读 - ${history.chapterTitle}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(color: colorScheme.primary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
                       },
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(
-                            alpha: 0.3,
-                          ),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: RichText(
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          text: TextSpan(
-                            children: [
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.middle,
-                                child: Icon(
-                                  Icons.book,
-                                  size: 16,
-                                  color: colorScheme.primary,
-                                ),
-                              ),
-                              const TextSpan(text: ' '),
-                              TextSpan(
-                                text: '继续阅读 - ${history.chapterTitle}',
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: colorScheme.primary),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ),
