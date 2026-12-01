@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// A bounded cache for successful read results, with one load per key in flight.
 ///
 /// TTL starts when a load succeeds. Cache hits update LRU order; [peek] does not.
@@ -10,9 +12,11 @@ class ReadResultCache<K, V> {
     required this.ttl,
     required int Function(V value) weightOf,
     bool Function(V value)? cacheable,
+    bool Function(K key, V value)? validEntry,
     DateTime Function()? now,
   }) : _weightOf = weightOf,
        _cacheable = cacheable,
+       _validEntry = validEntry,
        _now = now ?? DateTime.now {
     if (maxEntries < 0) {
       throw ArgumentError.value(
@@ -34,6 +38,7 @@ class ReadResultCache<K, V> {
   final Duration ttl;
   final int Function(V value) _weightOf;
   final bool Function(V value)? _cacheable;
+  final bool Function(K key, V value)? _validEntry;
   final DateTime Function() _now;
 
   final _entries = <K, _ReadResultEntry<V>>{};
@@ -71,7 +76,9 @@ class ReadResultCache<K, V> {
     // loader or one that clears the cache and immediately starts another load.
     pending = Future<V>.microtask(load)
         .then((value) {
-          if (generation == _generation) _retain(key, value, generation);
+          if (generation == _generation && identical(_inFlight[key], pending)) {
+            _retain(key, value, generation);
+          }
           return value;
         })
         .whenComplete(() {
@@ -93,9 +100,19 @@ class ReadResultCache<K, V> {
     _retainedWeight = 0;
   }
 
+  /// Detaches one abandoned load without disturbing unrelated cached reads.
+  /// A late completion cannot retain its value or remove a replacement load.
+  void invalidate(K key) {
+    final entry = _entries.remove(key);
+    if (entry != null) _retainedWeight -= entry.weight;
+    _inFlight.remove(key);
+  }
+
   _ReadResultEntry<V>? _find(K key) {
     final entry = _entries[key];
-    if (entry != null && !entry.expiresAt.isAfter(_now())) {
+    if (entry == null) return null;
+    if (!entry.expiresAt.isAfter(_now()) ||
+        (_validEntry != null && !_validEntry(key, entry.value))) {
       _entries.remove(key);
       _retainedWeight -= entry.weight;
       return null;
@@ -103,9 +120,27 @@ class ReadResultCache<K, V> {
     return entry;
   }
 
+  /// Inserts a raw entry without running admission predicates so tests can
+  /// verify eviction of pre-existing corrupt cache entries on read.
+  @visibleForTesting
+  void debugSeed(K key, V value) {
+    final weight = _weightOf(value);
+    if (maxEntries == 0 || maxWeight == 0 || ttl == Duration.zero) return;
+    if (weight < 0 || weight > maxWeight) return;
+    final previous = _entries.remove(key);
+    if (previous != null) _retainedWeight -= previous.weight;
+    _entries[key] = _ReadResultEntry(
+      value: value,
+      weight: weight,
+      expiresAt: _now().add(ttl),
+    );
+    _retainedWeight += weight;
+  }
+
   void _retain(K key, V value, int generation) {
     if (maxEntries == 0 || maxWeight == 0 || ttl == Duration.zero) return;
     if (_cacheable != null && !_cacheable(value)) return;
+    if (_validEntry != null && !_validEntry(key, value)) return;
     final weight = _weightOf(value);
     if (weight < 0) {
       throw ArgumentError.value(

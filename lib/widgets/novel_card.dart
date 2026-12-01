@@ -1,7 +1,13 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'book_card_ink.dart';
+import 'apple_book_cover.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/sources/book_source.dart';
-import 'package:wild/widgets/cached_image.dart';
+import 'package:wild/widgets/book_cover_image.dart';
+import 'package:wild/widgets/book_cover_motion.dart';
+import 'package:wild/models/book_detail_hint.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 
 class NovelCard extends StatelessWidget {
@@ -17,6 +23,10 @@ class NovelCard extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final bool showAuthor;
   final SourceId source;
+  final Widget? coverBadge;
+  final Object? transitionTag;
+  final ValueChanged<ui.Image?>? onImage;
+  final void Function(Size size, BorderRadius borderRadius)? onCoverLayout;
 
   const NovelCard({
     super.key,
@@ -31,6 +41,10 @@ class NovelCard extends StatelessWidget {
     this.elevation = 0.5,
     this.padding,
     this.showAuthor = true,
+    this.coverBadge,
+    this.transitionTag,
+    this.onImage,
+    this.onCoverLayout,
     required this.source,
   });
 
@@ -50,7 +64,13 @@ class NovelCard extends StatelessWidget {
       title: novel.title,
       coverUrl: novel.coverUrl,
       author: novel.author,
-      onTap: onTap,
+      onTap:
+          onTap == null
+              ? null
+              : () {
+                BookDetailHint.remember(novel.id, novel.title, novel.coverUrl);
+                onTap();
+              },
       width: width,
       height: height,
       fit: fit,
@@ -77,7 +97,13 @@ class NovelCard extends StatelessWidget {
     return NovelCard(
       title: novel.title,
       coverUrl: novel.img,
-      onTap: onTap,
+      onTap:
+          onTap == null
+              ? null
+              : () {
+                BookDetailHint.remember(novel.aid, novel.title, novel.img);
+                onTap();
+              },
       width: width,
       height: height,
       fit: fit,
@@ -91,31 +117,77 @@ class NovelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return AppleBookCover(
+        title: title,
+        url: coverUrl,
+        source: source,
+        author: showAuthor ? author : null,
+        showAuthor: showAuthor,
+        onTap: onTap,
+        coverBadge: coverBadge,
+        transitionTag: transitionTag,
+        onImage: onImage,
+        onCoverLayout:
+            onCoverLayout == null
+                ? null
+                : (size) => onCoverLayout!(
+                  size,
+                  const BorderRadius.all(
+                    Radius.circular(AppleBookCover.coverRadius),
+                  ),
+                ),
+      );
+    }
     final cardRadius =
-        borderRadius ?? BorderRadius.circular(usesMaterialYou ? 16 : 4);
+        borderRadius ?? BorderRadius.circular(usesMaterialYou ? 24 : 4);
     final logicalCoverWidth =
         width != null && width!.isFinite && width! > 0 ? width! : 220.0;
+    Widget cover = LayoutBuilder(
+      builder: (context, box) {
+        onCoverLayout?.call(box.biggest, cardRadius);
+        Widget image = BookCoverImage(
+          url: coverUrl,
+          source: source,
+          fit: fit,
+          width: width ?? double.infinity,
+          height: height,
+          borderRadius: cardRadius,
+          cacheWidth:
+              (logicalCoverWidth * MediaQuery.devicePixelRatioOf(context))
+                  .ceil(),
+          onImage: onImage,
+        );
+        final badge = coverBadge;
+        if (badge != null) {
+          image = Stack(
+            fit: StackFit.expand,
+            children: [image, Positioned(top: 0, left: 0, child: badge)],
+          );
+        }
+        return image;
+      },
+    );
+    final tag = transitionTag;
+    if (tag != null) {
+      cover = Hero(
+        tag: tag,
+        transitionOnUserGestures: true,
+        createRectTween: BookCoverFlight.rectTween,
+        child: cover,
+      );
+    }
     return Card(
       clipBehavior: Clip.antiAlias,
       elevation: elevation,
       shape: RoundedRectangleBorder(borderRadius: cardRadius),
-      child: InkWell(
+      child: BookCardInk(
+        borderRadius: cardRadius,
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: CachedImage(
-                url: coverUrl,
-                source: source,
-                fit: fit,
-                width: width ?? double.infinity,
-                height: height,
-                cacheWidth:
-                    (logicalCoverWidth * MediaQuery.devicePixelRatioOf(context))
-                        .ceil(),
-              ),
-            ),
+            Expanded(child: cover),
             Padding(
               padding: padding ?? EdgeInsets.all(usesMaterialYou ? 10 : 4),
               child: Column(

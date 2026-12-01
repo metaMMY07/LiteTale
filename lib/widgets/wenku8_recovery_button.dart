@@ -1,5 +1,9 @@
+import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wild/pages/auth_cubit.dart';
 import 'package:wild/services/wenku8_browser.dart';
+import 'package:wild/services/wenku8_rate_limit.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
 import 'package:wild/utils/wenku8_network_error.dart';
@@ -14,11 +18,38 @@ class Wenku8RecoveryButton extends StatefulWidget {
     required this.source,
     required this.onRecovered,
     this.verify,
+    this.siteVerificationOnly = false,
+    this.allowManualVerification = false,
+    this.label = '打开文库8验证 / 登录',
+    this.filled = false,
   });
   final Object? error;
   final SourceId source;
   final Future<void> Function() onRecovered;
   final Future<bool> Function(BuildContext)? verify;
+  final bool siteVerificationOnly;
+
+  /// A user may explicitly inspect the original site after an incomplete read;
+  /// this does not classify the error as a challenge or bypass a denied read.
+  final bool allowManualVerification;
+  final String label;
+  final bool filled;
+
+  static bool canRecover({
+    required SourceId source,
+    required Object? error,
+    bool siteVerificationOnly = false,
+    bool allowManualVerification = false,
+  }) =>
+      source == SourceId.wenku8 &&
+      (siteVerificationOnly
+          ? error is Wenku8SiteVerificationRequired ||
+              error is Wenku8SiteLoginRequired
+          : shouldOfferWenku8SiteVerification(error) ||
+              (allowManualVerification &&
+                  error != null &&
+                  error is! Wenku8SiteAccessDenied &&
+                  !isWenku8RateLimited(error)));
 
   @override
   State<Wenku8RecoveryButton> createState() => _Wenku8RecoveryButtonState();
@@ -26,29 +57,60 @@ class Wenku8RecoveryButton extends StatefulWidget {
 
 class _Wenku8RecoveryButtonState extends State<Wenku8RecoveryButton> {
   bool _opening = false;
+  bool get _canRecover => Wenku8RecoveryButton.canRecover(
+    source: widget.source,
+    error: widget.error,
+    siteVerificationOnly: widget.siteVerificationOnly,
+    allowManualVerification: widget.allowManualVerification,
+  );
 
-  Future<bool> _verify(BuildContext context) async {
+  Future<bool> _verify(BuildContext context, Object? error) async {
+    final revision = sourceRevision.value;
     final host = await Wenku8BrowserSession.instance.apiHost();
-    if (!context.mounted) return false;
-    final result = await Navigator.of(context).push<bool>(
-      HorizontalCoverPageRoute(
-        builder:
-            (_) => Wenku8VerificationPage(apiHost: host, sessionOnly: true),
-      ),
+    if (!context.mounted ||
+        sourceRevision.value != revision ||
+        activeSource.value != SourceId.wenku8 ||
+        !identical(widget.error, error)) {
+      return false;
+    }
+    final target = switch (error) {
+      Wenku8SiteVerificationRequired(:final target) => target,
+      Wenku8SiteLoginRequired(:final target) => target,
+      _ => null,
+    };
+    final page = HorizontalCoverPageRoute<bool>(
+      fullscreenDialog: true,
+      builder:
+          (_) => Wenku8VerificationPage(
+            apiHost: host,
+            sessionOnly: true,
+            target: target,
+          ),
     );
+    final result = await Navigator.of(context).push(page);
+    await page.completed;
+    if (result == true &&
+        context.mounted &&
+        activeSource.value == SourceId.wenku8 &&
+        sourceRevision.value == revision) {
+      await context.read<AuthCubit?>()?.init();
+    }
     return result != null;
   }
 
   Future<void> _recover() async {
-    if (_opening) return;
+    if (_opening || !_canRecover) return;
     final source = activeSource.value, revision = sourceRevision.value;
+    final error = widget.error;
     setState(() => _opening = true);
     try {
-      final verified = await (widget.verify ?? _verify)(context);
+      final verified =
+          await (widget.verify?.call(context) ?? _verify(context, error));
       if (!mounted ||
           !verified ||
           activeSource.value != source ||
-          sourceRevision.value != revision) {
+          sourceRevision.value != revision ||
+          !identical(widget.error, error)) {
         return;
       }
       await widget.onRecovered();
@@ -65,14 +127,26 @@ class _Wenku8RecoveryButtonState extends State<Wenku8RecoveryButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.source != SourceId.wenku8 ||
-        !shouldOfferWenku8SiteVerification(widget.error)) {
+    if (!_canRecover) {
       return const SizedBox.shrink();
     }
-    return OutlinedButton.icon(
+    if (widget.filled) {
+      return AppButton.filledIcon(
+        onPressed: _opening ? null : _recover,
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(0, 48)),
+          padding: WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+        ),
+        icon: const Icon(Icons.verified_user_outlined),
+        label: Text(widget.label),
+      );
+    }
+    return AppButton.outlinedIcon(
       onPressed: _opening ? null : _recover,
       icon: const Icon(Icons.open_in_browser_rounded),
-      label: const Text('打开文库8验证 / 登录'),
+      label: Text(widget.label),
     );
   }
 }
