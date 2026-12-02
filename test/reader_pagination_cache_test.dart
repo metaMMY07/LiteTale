@@ -48,6 +48,23 @@ void main() {
     );
   });
 
+  test('font weight is part of the exact pagination key', () {
+    var computes = 0;
+    final weights = <int>[];
+    final cache = ReaderPaginationCache(
+      compute: (input) {
+        computes++;
+        weights.add(input.fontWeight);
+        return [ReaderPage(content: input.content, isImage: false)];
+      },
+    );
+    _paginate(cache, fontWeight: 400);
+    _paginate(cache, fontWeight: 400);
+    _paginate(cache, fontWeight: 700);
+    expect(computes, 2);
+    expect(weights, [400, 700]);
+  });
+
   test(
     'source, chapter, content, typography, viewport and locale invalidate',
     () {
@@ -191,6 +208,7 @@ List<ReaderPage> _paginate(
   double paragraphSpacing = 8,
   double lineHeight = 1.6,
   String? fontFamily,
+  int fontWeight = 400,
   TextScaler textScaler = TextScaler.noScaling,
   bool boldText = false,
   int algorithmVersion = readerPaginationAlgorithmVersion,
@@ -206,6 +224,7 @@ List<ReaderPage> _paginate(
   paragraphSpacing: paragraphSpacing,
   lineHeight: lineHeight,
   fontFamily: fontFamily,
+  fontWeight: fontWeight,
   textScaler: textScaler,
   boldText: boldText,
   algorithmVersion: algorithmVersion,

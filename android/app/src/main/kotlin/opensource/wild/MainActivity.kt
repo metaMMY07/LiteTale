@@ -3,6 +3,8 @@ package opensource.wild
 import android.os.*
 import android.view.*
 import androidx.annotation.NonNull
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -28,6 +30,8 @@ class MainActivity : FlutterFragmentActivity() {
     private val uiThreadHandler = Handler(Looper.getMainLooper())
     private var epubArtwork: EpubArtworkChannel? = null
     private var epubPages: EpubPageChannel? = null
+    private var readerImages: ReaderImageChannel? = null
+    private var readerSpeech: ReaderSpeechChannel? = null
     
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -46,6 +50,19 @@ class MainActivity : FlutterFragmentActivity() {
         SettingsDocumentChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         epubArtwork = EpubArtworkChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         epubPages = EpubPageChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        readerImages = ReaderImageChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        readerSpeech = ReaderSpeechChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "litetale/window_insets")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "stableTopInset") {
+                    val insets = ViewCompat.getRootWindowInsets(window.decorView)
+                    val types = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+                    result.success(insets?.getInsetsIgnoringVisibility(types)?.top)
+                } else {
+                    result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "litetale/web_session")
             .setMethodCallHandler { call, result ->
@@ -87,11 +104,25 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        readerSpeech?.dispose()
+        readerSpeech = null
+        readerImages?.dispose()
+        readerImages = null
         epubArtwork?.dispose()
         epubArtwork = null
         epubPages?.dispose()
         epubPages = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        readerSpeech?.setForeground(true)
+    }
+
+    override fun onPause() {
+        readerSpeech?.setForeground(false)
+        super.onPause()
     }
 
     private fun MethodChannel.Result.withCoroutine(exec: () -> Any?) {
@@ -166,7 +197,7 @@ class MainActivity : FlutterFragmentActivity() {
                 KeyEvent.ACTION_DOWN -> {
                     if (event.repeatCount == 0) {
                         capturedVolumeKeys.remove(keyCode)
-                        volumeEvents?.let { sink ->
+                        volumeEvents?.takeUnless { readerSpeech?.isSpeaking == true }?.let { sink ->
                             capturedVolumeKeys.add(keyCode)
                             sink.success(if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) "DOWN" else "UP")
                             return true

@@ -89,9 +89,11 @@ class Wenku8ReadRepository {
     String book,
     String chapter, {
     bool Function()? isCurrent,
+    bool refresh = false,
   }) async {
     final scope = await _scope();
     final key = (scope.$1, scope.$2, book, chapter);
+    if (refresh) _chapters.invalidate(key);
     Future<SourceChapter> load() async {
       if (isCurrent?.call() == false) throw const Wenku8PrefetchDeferred();
       final value = await _chapter(book, chapter).timeout(requestTimeout);

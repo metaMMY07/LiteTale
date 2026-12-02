@@ -28,6 +28,9 @@ class EpubFlowPage {
       chapterTitle: owner.chapter.title,
       artworkText: p.artworkText,
       cssPage: p.cssPage,
+      sourceStart: p.sourceStart,
+      sourceEnd: p.sourceEnd,
+      paragraphOffsets: p.paragraphOffsets,
     );
   }
   final EpubFlowChapter owner;
@@ -62,6 +65,7 @@ class EpubBookFlow {
     this.maxPages = 64,
     this.maxNeighbourChapters = 2,
     this.deferAhead = false,
+    this.chapterByChapter = false,
     this.pageStride = 1,
   }) : chapters = List.unmodifiable(chapters),
        _read = read,
@@ -82,6 +86,7 @@ class EpubBookFlow {
   final int maxPages;
   final int maxNeighbourChapters;
   final bool deferAhead;
+  final bool chapterByChapter;
   final int pageStride;
   final Map<int, EpubFlowChapter> _cache = {};
   final _loading = <int, Future<EpubFlowChapter>>{};
@@ -188,7 +193,8 @@ class EpubBookFlow {
     start -= start % 2;
     final prefix = <EpubFlowPage>[];
     var prior = ordinal - 1;
-    while (start == 0 &&
+    while (!chapterByChapter &&
+        start == 0 &&
         prefix.length + selected < 8 &&
         prior >= 0 &&
         prior >= ordinal - maxNeighbourChapters) {
@@ -213,6 +219,7 @@ class EpubBookFlow {
     await _fill(
       refs,
       visibleEnd: deferAhead ? (index ~/ pageStride + 1) * pageStride : null,
+      maxOrdinal: chapterByChapter ? ordinal : null,
     );
     return EpubFlowWindow(
       List.unmodifiable(refs),
@@ -222,9 +229,15 @@ class EpubBookFlow {
     );
   }
 
-  Future<EpubFlowWindow?> warm(EpubFlowWindow window, int index) async {
+  Future<EpubFlowWindow?> warm(
+    EpubFlowWindow window,
+    int index, {
+    int prefetchDistance = 16,
+  }) async {
     _check();
-    if (window.refs.length - index > 16 || !window.hasAfter) return null;
+    if (window.refs.length - index > prefetchDistance || !window.hasAfter) {
+      return null;
+    }
     var start =
         window.refs.length >= maxPages ? (index - 8).clamp(0, index) : 0;
     start -= start % 2;
@@ -236,7 +249,9 @@ class EpubBookFlow {
     await _fill(
       refs,
       maxOrdinal:
-          deferAhead
+          chapterByChapter
+              ? window.refs[index].owner.ordinal
+              : deferAhead
               ? window.refs[visibleEnd].owner.ordinal +
                   maxNeighbourChapters * pageStride
               : null,

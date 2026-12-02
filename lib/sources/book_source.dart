@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:wild/models/reader_document.dart';
 import 'package:wild/src/rust/api/wenku8.dart' show PageStatsNovelCover;
 import 'package:wild/src/rust/wenku8/models.dart';
+
+bool get supportsLocalEpub =>
+    !Platform.isIOS && defaultTargetPlatform != TargetPlatform.iOS;
 
 class SourceId {
   const SourceId._(this.name, this._label);
@@ -9,6 +14,8 @@ class SourceId {
   static const lightNovelShelf = SourceId._('lightNovelShelf', '轻书架');
   static const lnovel = SourceId._('lnovel', '轻小说百科');
   static const bili = SourceId._('bili', '哔哩轻小说');
+  static const huanmeng = SourceId._('huanmeng', '幻梦轻小说');
+  static const esj = SourceId._('esj', 'ESJ Zone');
   static const localEpub = SourceId._('localEpub', '本地 EPUB');
   static final _rules = <String, SourceId>{};
   final String name;
@@ -21,7 +28,9 @@ class SourceId {
     lightNovelShelf,
     lnovel,
     bili,
-    localEpub,
+    huanmeng,
+    esj,
+    if (supportsLocalEpub) localEpub,
     ..._rules.values,
   ];
   static SourceId rule(String id, {String? label}) =>
@@ -52,6 +61,8 @@ SourceId sourceOf(String id) {
   if (id.startsWith('lns:')) return SourceId.lightNovelShelf;
   if (id.startsWith('lnv:')) return SourceId.lnovel;
   if (id.startsWith('bili:')) return SourceId.bili;
+  if (id.startsWith('hm:')) return SourceId.huanmeng;
+  if (id.startsWith('esj:')) return SourceId.esj;
   if (id.startsWith('src:')) {
     final parts = id.split(':');
     if (parts.length != 3 ||
