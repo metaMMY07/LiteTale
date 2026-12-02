@@ -1,0 +1,593 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+import 'package:wild/comics/comics.dart';
+import 'package:wild/cubits/comics/comic_reader_cubit.dart';
+import 'package:wild/cubits/comics/comic_repository_scope.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/source_access_recovery.dart';
+
+/// Multi-mode comic viewport supporting vertical webtoon strip, horizontal LTR,
+/// and horizontal RTL single-page modes, pinch/double-tap zoom, and inline
+/// per-page recovery when image fetches fail or hit challenges.
+class ComicReaderView extends StatefulWidget {
+  const ComicReaderView({
+    super.key,
+    required this.content,
+    required this.pageStates,
+    required this.currentPage,
+    required this.mode,
+    required this.broker,
+    required this.onPageChanged,
+    required this.onRetryPage,
+    required this.onToggleMenu,
+    required this.onPreviousChapter,
+    required this.onNextChapter,
+    this.hasPreviousChapter = false,
+    this.hasNextChapter = false,
+  });
+
+  final ComicChapterContent content;
+  final Map<int, ComicPageImageState> pageStates;
+  final int currentPage;
+  final ComicReaderMode mode;
+  final SourceVerificationBroker broker;
+  final ValueChanged<int> onPageChanged;
+  final Future<void> Function(int index) onRetryPage;
+  final VoidCallback onToggleMenu;
+  final VoidCallback onPreviousChapter;
+  final VoidCallback onNextChapter;
+  final bool hasPreviousChapter;
+  final bool hasNextChapter;
+
+  @override
+  State<ComicReaderView> createState() => ComicReaderViewState();
+}
+
+class ComicReaderViewState extends State<ComicReaderView> {
+  final ItemScrollController _stripScrollController = ItemScrollController();
+  final ItemPositionsListener _stripPositionsListener =
+      ItemPositionsListener.create();
+  final TransformationController _stripZoomController =
+      TransformationController();
+
+  PageController? _pageController;
+  bool _pageZoomed = false;
+  bool _stripZoomed = false;
+  Offset? _doubleTapPosition;
+  bool _syncingPageProgrammatically = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initPageController();
+    _stripPositionsListener.itemPositions.addListener(_onStripPositionsChanged);
+    _stripZoomController.addListener(_onStripZoomChanged);
+  }
+
+  void _initPageController() {
+    _pageController?.dispose();
+    _pageController = PageController(initialPage: widget.currentPage);
+  }
+
+  @override
+  void didUpdateWidget(covariant ComicReaderView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.content.chapter.id != widget.content.chapter.id ||
+        oldWidget.mode != widget.mode) {
+      _pageZoomed = false;
+      _stripZoomed = false;
+      _stripZoomController.value = Matrix4.identity();
+      _initPageController();
+      if (widget.mode == ComicReaderMode.verticalStrip &&
+          _stripScrollController.isAttached &&
+          widget.content.pages.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _stripScrollController.isAttached) {
+            _stripScrollController.jumpTo(
+              index: widget.currentPage.clamp(0, widget.content.pages.length - 1),
+            );
+          }
+        });
+      }
+      return;
+    }
+
+    if (oldWidget.currentPage != widget.currentPage) {
+      jumpToPage(widget.currentPage, animated: false);
+    }
+  }
+
+  void jumpToPage(int index, {bool animated = false}) {
+    final count = widget.content.pages.length;
+    if (count == 0) return;
+    final target = index.clamp(0, count - 1);
+    if (widget.mode == ComicReaderMode.verticalStrip) {
+      if (_stripScrollController.isAttached) {
+        if (animated && !MediaQuery.disableAnimationsOf(context)) {
+          unawaited(
+            _stripScrollController.scrollTo(
+              index: target,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+            ),
+          );
+        } else {
+          _stripScrollController.jumpTo(index: target);
+        }
+      }
+      return;
+    }
+    final controller = _pageController;
+    if (controller != null && controller.hasClients) {
+      final current = controller.page?.round();
+      if (current != target) {
+        _syncingPageProgrammatically = true;
+        if (animated && !MediaQuery.disableAnimationsOf(context)) {
+          unawaited(
+            controller
+                .animateToPage(
+                  target,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                )
+                .whenComplete(() => _syncingPageProgrammatically = false),
+          );
+        } else {
+          controller.jumpToPage(target);
+          _syncingPageProgrammatically = false;
+        }
+      }
+    }
+  }
+
+  void _onStripPositionsChanged() {
+    if (widget.mode != ComicReaderMode.verticalStrip) return;
+    final positions = _stripPositionsListener.itemPositions.value;
+    if (positions.isEmpty) return;
+    final visible = positions
+        .where((p) => p.itemTrailingEdge > 0 && p.index < widget.content.pages.length)
+        .toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    if (visible.isEmpty) return;
+    // Choose the page occupying the upper-third focal band of the viewport.
+    final chosen = visible.firstWhere(
+      (p) => p.itemTrailingEdge > 0.3,
+      orElse: () => visible.first,
+    );
+    if (chosen.index != widget.currentPage) {
+      widget.onPageChanged(chosen.index);
+    }
+  }
+
+  void _onStripZoomChanged() {
+    final scale = _stripZoomController.value.getMaxScaleOnAxis();
+    final zoomed = scale > 1.03;
+    if (zoomed != _stripZoomed && mounted) {
+      setState(() => _stripZoomed = zoomed);
+    }
+  }
+
+  void _toggleStripDoubleTapZoom() {
+    final zoomed = _stripZoomController.value.getMaxScaleOnAxis() > 1.03;
+    if (zoomed) {
+      _stripZoomController.value = Matrix4.identity();
+      return;
+    }
+    final tap = _doubleTapPosition ?? Offset.zero;
+    const scale = 2.0;
+    _stripZoomController.value = Matrix4.identity()
+      ..translate(-tap.dx * (scale - 1), -tap.dy * (scale - 1))
+      ..scale(scale);
+  }
+
+  void _handlePagedTap(Offset localPosition, double width) {
+    if (_pageZoomed) {
+      widget.onToggleMenu();
+      return;
+    }
+    final fraction = width <= 0 ? 0.5 : localPosition.dx / width;
+    if (fraction < 0.32) {
+      if (widget.mode == ComicReaderMode.singlePageRtl) {
+        _stepNext();
+      } else {
+        _stepPrevious();
+      }
+      return;
+    }
+    if (fraction > 0.68) {
+      if (widget.mode == ComicReaderMode.singlePageRtl) {
+        _stepPrevious();
+      } else {
+        _stepNext();
+      }
+      return;
+    }
+    widget.onToggleMenu();
+  }
+
+  void _stepPrevious() {
+    if (widget.currentPage > 0) {
+      final prev = widget.currentPage - 1;
+      jumpToPage(prev, animated: true);
+      widget.onPageChanged(prev);
+    } else if (widget.hasPreviousChapter) {
+      widget.onPreviousChapter();
+    }
+  }
+
+  void _stepNext() {
+    final last = widget.content.pages.length - 1;
+    if (widget.currentPage < last) {
+      final next = widget.currentPage + 1;
+      jumpToPage(next, animated: true);
+      widget.onPageChanged(next);
+    } else if (widget.hasNextChapter) {
+      widget.onNextChapter();
+    }
+  }
+
+  @override
+  void dispose() {
+    _stripPositionsListener.itemPositions.removeListener(
+      _onStripPositionsChanged,
+    );
+    _stripZoomController.removeListener(_onStripZoomChanged);
+    _stripZoomController.dispose();
+    _pageController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = widget.content.pages;
+    if (pages.isEmpty) {
+      return Center(
+        child: Text(
+          '本章暂无可显示图页',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    if (widget.mode == ComicReaderMode.verticalStrip) {
+      final count = pages.length + 1; // +1 chapter footer bar
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: widget.onToggleMenu,
+        onDoubleTapDown: (details) => _doubleTapPosition = details.localPosition,
+        onDoubleTap: _toggleStripDoubleTapZoom,
+        child: InteractiveViewer(
+          transformationController: _stripZoomController,
+          minScale: 1.0,
+          maxScale: 3.0,
+          panEnabled: _stripZoomed,
+          child: ScrollablePositionedList.builder(
+            itemScrollController: _stripScrollController,
+            itemPositionsListener: _stripPositionsListener,
+            initialScrollIndex: widget.currentPage.clamp(0, pages.length - 1),
+            physics:
+                _stripZoomed
+                    ? const NeverScrollableScrollPhysics()
+                    : const AlwaysScrollableScrollPhysics(),
+            itemCount: count,
+            itemBuilder: (context, index) {
+              if (index == pages.length) {
+                return _ChapterBoundaryFooter(
+                  hasPrevious: widget.hasPreviousChapter,
+                  hasNext: widget.hasNextChapter,
+                  onPrevious: widget.onPreviousChapter,
+                  onNext: widget.onNextChapter,
+                );
+              }
+              return _ComicPageTile(
+                key: ValueKey('strip-${widget.content.chapter.id}-$index'),
+                index: index,
+                total: pages.length,
+                state: widget.pageStates[index],
+                broker: widget.broker,
+                verticalStrip: true,
+                onRetry: () => widget.onRetryPage(index),
+                onZoomChanged: (_) {},
+              );
+            },
+          ),
+        ),
+      );
+    }
+
+    final reverse = widget.mode == ComicReaderMode.singlePageRtl;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return PageView.builder(
+          controller: _pageController,
+          reverse: reverse,
+          physics:
+              _pageZoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const PageScrollPhysics(),
+          itemCount: pages.length,
+          onPageChanged: (index) {
+            if (_syncingPageProgrammatically) return;
+            if (_pageZoomed) setState(() => _pageZoomed = false);
+            widget.onPageChanged(index);
+          },
+          itemBuilder: (context, index) {
+            return _ZoomableSinglePage(
+              key: ValueKey('paged-${widget.content.chapter.id}-$index'),
+              index: index,
+              total: pages.length,
+              state: widget.pageStates[index],
+              broker: widget.broker,
+              onRetry: () => widget.onRetryPage(index),
+              onSingleTap:
+                  (localPos) => _handlePagedTap(localPos, constraints.maxWidth),
+              onZoomChanged: (zoomed) {
+                if (zoomed != _pageZoomed && mounted) {
+                  setState(() => _pageZoomed = zoomed);
+                }
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ZoomableSinglePage extends StatefulWidget {
+  const _ZoomableSinglePage({
+    super.key,
+    required this.index,
+    required this.total,
+    required this.state,
+    required this.broker,
+    required this.onRetry,
+    required this.onSingleTap,
+    required this.onZoomChanged,
+  });
+
+  final int index;
+  final int total;
+  final ComicPageImageState? state;
+  final SourceVerificationBroker broker;
+  final Future<void> Function() onRetry;
+  final ValueChanged<Offset> onSingleTap;
+  final ValueChanged<bool> onZoomChanged;
+
+  @override
+  State<_ZoomableSinglePage> createState() => _ZoomableSinglePageState();
+}
+
+class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
+  final TransformationController _controller = TransformationController();
+  Offset? _doubleTapPos;
+  Timer? _singleTapTimer;
+  bool _zoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_handleTransform);
+  }
+
+  void _handleTransform() {
+    final zoomed = _controller.value.getMaxScaleOnAxis() > 1.03;
+    if (zoomed != _zoomed) {
+      _zoomed = zoomed;
+      widget.onZoomChanged(zoomed);
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _toggleZoom() {
+    if (_controller.value.getMaxScaleOnAxis() > 1.03) {
+      _controller.value = Matrix4.identity();
+      return;
+    }
+    final tap = _doubleTapPos ?? Offset.zero;
+    const scale = 2.2;
+    _controller.value = Matrix4.identity()
+      ..translate(-tap.dx * (scale - 1), -tap.dy * (scale - 1))
+      ..scale(scale);
+  }
+
+  @override
+  void dispose() {
+    _singleTapTimer?.cancel();
+    _controller.removeListener(_handleTransform);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = widget.state?.data != null;
+    final tile = Center(
+      child: _ComicPageTile(
+        index: widget.index,
+        total: widget.total,
+        state: widget.state,
+        broker: widget.broker,
+        verticalStrip: false,
+        onRetry: widget.onRetry,
+        onZoomChanged: widget.onZoomChanged,
+      ),
+    );
+    if (!hasImage) {
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTapUp: (details) => widget.onSingleTap(details.localPosition),
+        child: tile,
+      );
+    }
+    return InteractiveViewer(
+      transformationController: _controller,
+      minScale: 1.0,
+      maxScale: 3.5,
+      panEnabled: _zoomed,
+      child: SizedBox.expand(
+        child: RawGestureDetector(
+          behavior: HitTestBehavior.opaque,
+          gestures: <Type, GestureRecognizerFactory>{
+            SerialTapGestureRecognizer: GestureRecognizerFactoryWithHandlers<
+              SerialTapGestureRecognizer
+            >(
+              () => SerialTapGestureRecognizer(debugOwner: this),
+              (recognizer) {
+                recognizer.onSerialTapDown = (details) {
+                  _doubleTapPos = details.localPosition;
+                  if (details.count >= 2) {
+                    _singleTapTimer?.cancel();
+                  }
+                };
+                recognizer.onSerialTapCancel = (_) {
+                  _singleTapTimer?.cancel();
+                };
+                recognizer.onSerialTapUp = (details) {
+                  if (details.count == 2) {
+                    _singleTapTimer?.cancel();
+                    _toggleZoom();
+                    return;
+                  }
+                  if (details.count == 1) {
+                    final tapPos = _doubleTapPos ?? Offset.zero;
+                    _singleTapTimer?.cancel();
+                    _singleTapTimer = Timer(const Duration(milliseconds: 220), () {
+                      if (mounted) widget.onSingleTap(tapPos);
+                    });
+                  }
+                };
+              },
+            ),
+          },
+          child: tile,
+        ),
+      ),
+    );
+  }
+}
+
+class _ComicPageTile extends StatelessWidget {
+  const _ComicPageTile({
+    super.key,
+    required this.index,
+    required this.total,
+    required this.state,
+    required this.broker,
+    required this.verticalStrip,
+    required this.onRetry,
+    required this.onZoomChanged,
+  });
+
+  final int index;
+  final int total;
+  final ComicPageImageState? state;
+  final SourceVerificationBroker broker;
+  final bool verticalStrip;
+  final Future<void> Function() onRetry;
+  final ValueChanged<bool> onZoomChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = state;
+    final bytes = s?.data?.bytes;
+    if (bytes != null) {
+      return Image.memory(
+        bytes,
+        fit: verticalStrip ? BoxFit.fitWidth : BoxFit.contain,
+        width: verticalStrip ? double.infinity : null,
+        gaplessPlayback: true,
+        errorBuilder:
+            (_, error, _) => SourceAccessRecoveryCard(
+              compact: true,
+              error: error,
+              broker: broker,
+              onRetry: onRetry,
+            ),
+      );
+    }
+
+    final slotHeight = verticalStrip ? math.max(320.0, 420.0) : 340.0;
+    if (s?.error case final error?) {
+      return SizedBox(
+        height: slotHeight,
+        width: double.infinity,
+        child: Center(
+          child: SourceAccessRecoveryCard(
+            compact: true,
+            error: error,
+            broker: broker,
+            onRetry: onRetry,
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: slotHeight,
+      width: double.infinity,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            usesAppleGlass
+                ? const CupertinoActivityIndicator()
+                : const CircularProgressIndicator(),
+            const SizedBox(height: 10),
+            Text(
+              '第 ${index + 1} / $total 页加载中...',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChapterBoundaryFooter extends StatelessWidget {
+  const _ChapterBoundaryFooter({
+    required this.hasPrevious,
+    required this.hasNext,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final bool hasPrevious;
+  final bool hasNext;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: hasPrevious ? onPrevious : null,
+              icon: const Icon(Icons.chevron_left),
+              label: const Text('上一话'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: hasNext ? onNext : null,
+              icon: const Icon(Icons.chevron_right),
+              label: const Text('下一话'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

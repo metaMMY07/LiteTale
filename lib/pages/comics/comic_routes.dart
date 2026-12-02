@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+import 'package:wild/comics/comics.dart';
+import 'package:wild/cubits/comics/comic_repository_scope.dart';
+import 'package:wild/theme/horizontal_page_transitions.dart';
+
+import 'comic_account_page.dart';
+import 'comic_detail_page.dart';
+import 'comic_home_page.dart';
+import 'comic_reader_page.dart';
+import 'comic_search_page.dart';
+
+const comicReaderRouteName = '/comics/reader';
+
+Future<void> openComicDetail(
+  BuildContext context, {
+  required ComicRepository repository,
+  required ComicSummary comic,
+  Object? heroTag,
+}) {
+  return Navigator.of(context).push(
+    HorizontalCoverPageRoute<void>(
+      builder:
+          (_) => ComicDetailPage(
+            repository: repository,
+            comicId: comic.pathWord,
+            initialComic: comic,
+            heroTag: heroTag,
+          ),
+    ),
+  );
+}
+
+Future<void> openComicReader(
+  BuildContext context, {
+  required ComicRepository repository,
+  required ComicDetail detail,
+  required String chapterId,
+  int initialPageIndex = 0,
+  List<ComicChapter> chapters = const [],
+}) {
+  return Navigator.of(context).push(
+    HorizontalCoverPageRoute<void>(
+      settings: const RouteSettings(name: comicReaderRouteName),
+      builder:
+          (_) => ComicReaderPage(
+            repository: repository,
+            detail: detail,
+            initialChapterId: chapterId,
+            initialPageIndex: initialPageIndex,
+            chapters: chapters,
+          ),
+    ),
+  );
+}
+
+Future<void> openComicSearch(
+  BuildContext context, {
+  required ComicRepository repository,
+}) {
+  return Navigator.of(context).push(
+    HorizontalCoverPageRoute<void>(
+      builder: (_) => ComicSearchPage(repository: repository),
+    ),
+  );
+}
+
+Future<void> openComicCategory(
+  BuildContext context, {
+  required ComicRepository repository,
+  String title = '分类浏览',
+  String initialOrdering = 'popular',
+  String? initialTheme,
+  String? initialTop,
+}) {
+  return Navigator.of(context).push(
+    HorizontalCoverPageRoute<void>(
+      builder:
+          (_) => ComicCategoryPage(
+            repository: repository,
+            title: title,
+            initialOrdering: initialOrdering,
+            initialTheme: initialTheme,
+            initialTop: initialTop,
+          ),
+    ),
+  );
+}
+
+Future<void> openComicTopicDetail(
+  BuildContext context, {
+  required ComicRepository repository,
+  required ComicTopic topic,
+}) {
+  return Navigator.of(context).push(
+    HorizontalCoverPageRoute<void>(
+      builder:
+          (_) => ComicTopicDetailPage(
+            repository: repository,
+            topic: topic,
+          ),
+    ),
+  );
+}
+
+Future<void> openComicAccountPage(
+  BuildContext context, {
+  ComicRepository? repository,
+}) async {
+  final repo =
+      repository ?? await ComicWorkspaceController.instance.ensureRepository();
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    HorizontalCoverPageRoute<void>(
+      builder: (_) => ComicAccountPage(repository: repo),
+    ),
+  );
+}

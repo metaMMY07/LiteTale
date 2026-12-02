@@ -1,10 +1,13 @@
+import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
-import 'package:wild/widgets/expressive_loading_indicator.dart';
+import 'package:wild/widgets/source_website.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/widgets/book_grid_delegate.dart';
 import 'package:wild/sources/source_api.dart';
+import 'package:wild/services/read_request.dart';
+import 'package:wild/services/bili_browser.dart';
+import 'package:wild/utils/wenku8_network_error.dart';
 import '../widgets/novel_cover_card.dart';
-import '../widgets/wenku8_recovery_button.dart';
 import '../widgets/bili_recovery_button.dart';
 
 typedef NovelSearch =
@@ -40,6 +43,7 @@ class _SearchPageState extends State<SearchPage> {
   bool _loading = false;
   Object? _error;
   int _request = 0;
+  ReadRequest? _readRequest;
   String _submittedKey = '';
   String _submittedType = '';
 
@@ -63,6 +67,8 @@ class _SearchPageState extends State<SearchPage> {
     activeSource.removeListener(_sourceChanged);
     sourceRevision.removeListener(_sourceChanged);
     _request++;
+    _readRequest?.cancel();
+    _releaseSearchChallenge();
     _searchController.dispose();
     super.dispose();
   }
@@ -90,6 +96,8 @@ class _SearchPageState extends State<SearchPage> {
 
   void _resetQuery() {
     _request++;
+    _readRequest?.cancel();
+    _releaseSearchChallenge();
     setState(() {
       _loading = false;
       _results = null;
@@ -97,7 +105,17 @@ class _SearchPageState extends State<SearchPage> {
     });
   }
 
-  Future<void> _search({bool more = false}) async {
+  void _releaseSearchChallenge() {
+    final error = _error;
+    if (error is BiliSiteVerificationRequired && error.isSearchVerification) {
+      BiliBrowserSession.instance.releaseHeldSearch(error, unclaimedOnly: true);
+    }
+  }
+
+  Future<void> _search({
+    bool more = false,
+    bool openSearchVerification = true,
+  }) async {
     final key = _searchController.text.trim();
     if (key.isEmpty) {
       _resetQuery();
@@ -117,6 +135,13 @@ class _SearchPageState extends State<SearchPage> {
     }
     final page = more ? _results!.currentPage + 1 : 1;
     final request = ++_request;
+    _readRequest?.cancel();
+    _releaseSearchChallenge();
+    final readRequest =
+        _readRequest =
+            page == 1 && activeSource.value == SourceId.bili
+                ? BiliSearchRequest()
+                : ReadRequest();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _loading = true;
@@ -126,15 +151,25 @@ class _SearchPageState extends State<SearchPage> {
       _submittedType = type;
     });
     try {
-      final result = await (widget.searcher ?? search)(
-            searchType: type,
-            searchKey: key,
-            page: page,
-          )
-          .timeout(
-            const Duration(seconds: 135),
-            onTimeout: () => throw Exception('搜索超时，请检查网络后重试'),
-          );
+      final result = await ReadRequest.run(
+        readRequest,
+        () => readRequest
+            .wait(
+              (widget.searcher ?? search)(
+                searchType: type,
+                searchKey: key,
+                page: page,
+              ),
+            )
+            .timeout(
+              const Duration(seconds: 135),
+              onTimeout: () {
+                final error = Exception('搜索超时，请检查网络后重试');
+                readRequest.cancel(error);
+                throw error;
+              },
+            ),
+      );
       if (!mounted || request != _request) return;
       setState(() {
         final records =
@@ -149,30 +184,84 @@ class _SearchPageState extends State<SearchPage> {
       });
       _loadHistories();
     } catch (e) {
-      if (!mounted || request != _request) return;
+      if (!mounted || request != _request) {
+        if (e is BiliSiteVerificationRequired && e.isSearchVerification) {
+          BiliBrowserSession.instance.releaseHeldSearch(e, unclaimedOnly: true);
+        }
+        return;
+      }
       setState(() {
         _loading = false;
         _error = e;
       });
+      if (openSearchVerification &&
+          e is BiliSiteVerificationRequired &&
+          e.isSearchVerification &&
+          (!e.manualSearch ||
+              (readRequest is BiliSearchRequest &&
+                  readRequest.openOriginalPage)) &&
+          e.searchKeyword == key &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        final verified = await openBiliVerification(
+          context,
+          e,
+        ).catchError((Object _) => false);
+        if (verified &&
+            mounted &&
+            request == _request &&
+            _searchController.text.trim() == key &&
+            _searchType == type) {
+          await _search(more: more, openSearchVerification: false);
+        }
+      }
     }
   }
 
   Widget _body() {
     if (_loading && _results == null) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExpressiveLoadingIndicator(),
-            SizedBox(height: 20),
-            Text('正在搜索，请稍候…'),
-            SizedBox(height: 8),
-            Text('首次搜索可能需要较长时间'),
-          ],
-        ),
+      final request = _readRequest;
+      return SourceLoadingIndicator(
+        source: activeSource.value,
+        requestKey: _request,
+        message:
+            request is BiliSearchRequest && request.openOriginalPage
+                ? '正在打开原站…'
+                : '正在搜索，请稍候…',
+        action:
+            request is BiliSearchRequest
+                ? AppButton.outlinedIcon(
+                  onPressed:
+                      request.openOriginalPage
+                          ? null
+                          : () =>
+                              setState(() => request.openOriginalPage = true),
+                  icon: const Icon(Icons.open_in_browser_rounded),
+                  label: const Text('在应用内继续搜索'),
+                )
+                : null,
       );
     }
     if (_error != null && _results == null) {
+      if (_error case final BiliSiteVerificationRequired request
+          when request.manualSearch) {
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('可在原站页面继续本次搜索'),
+                const SizedBox(height: 12),
+                BiliRecoveryButton(
+                  error: request,
+                  source: activeSource.value,
+                  onRecovered: () => _search(openSearchVerification: false),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -183,23 +272,27 @@ class _SearchPageState extends State<SearchPage> {
               const SizedBox(height: 16),
               const Text('搜索未完成'),
               const SizedBox(height: 8),
-              Text(_error.toString(), textAlign: TextAlign.center),
+              Text(
+                activeSource.value == SourceId.wenku8
+                    ? wenku8ReadErrorMessage(_error)
+                    : _error.toString(),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _search,
-                icon: const Icon(Icons.refresh),
-                label: const Text('重试'),
-              ),
-              Wenku8RecoveryButton(
-                error: _error,
+              SourceErrorActions(
                 source: activeSource.value,
-                onRecovered: () => _search(),
+                readError: _error,
+                onReload: _search,
               ),
-              BiliRecoveryButton(
-                error: _error,
-                source: activeSource.value,
-                onRecovered: () => _search(),
-              ),
+              if (activeSource.value == SourceId.bili ||
+                  activeSource.value == SourceId.huanmeng) ...[
+                const SizedBox(height: 12),
+                BiliRecoveryButton(
+                  error: _error,
+                  source: activeSource.value,
+                  onRecovered: () => _search(openSearchVerification: false),
+                ),
+              ],
             ],
           ),
         ),
@@ -246,20 +339,21 @@ class _SearchPageState extends State<SearchPage> {
               ),
             ),
           ),
-          if (_loading) const LinearProgressIndicator(),
-          if (_error != null)
-            Wenku8RecoveryButton(
-              error: _error,
+          if (_loading)
+            SourceLoadingIndicator(
               source: activeSource.value,
-              onRecovered: () => _search(more: true),
+              requestKey: _request,
+              size: 24,
+              centered: false,
             ),
           BiliRecoveryButton(
             error: _error,
             source: activeSource.value,
-            onRecovered: () => _search(more: true),
+            onRecovered:
+                () => _search(more: true, openSearchVerification: false),
           ),
           if (!_loading && _results!.currentPage < _results!.maxPage)
-            TextButton(
+            AppButton.text(
               onPressed: () => _search(more: true),
               child: Text(
                 _error == null
@@ -312,17 +406,17 @@ class _SearchPageState extends State<SearchPage> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: TextField(
+            child: AppTextField(
               controller: _searchController,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: _searchType == 'author' ? '输入作者名' : '输入书名',
-                prefixIcon: IconButton(
+                prefixIcon: AppIconButton(
                   tooltip: '搜索',
                   icon: const Icon(Icons.search),
                   onPressed: _search,
                 ),
-                suffixIcon: IconButton(
+                suffixIcon: AppIconButton(
                   tooltip: '执行搜索',
                   icon: const Icon(Icons.arrow_forward_rounded),
                   onPressed: _search,
@@ -337,7 +431,7 @@ class _SearchPageState extends State<SearchPage> {
               280)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SegmentedButton<String>(
+              child: AppSegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: [
                   const ButtonSegment(value: 'articlename', label: Text('书名')),

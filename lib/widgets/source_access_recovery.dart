@@ -1,0 +1,680 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:wild/comics/data/comic_image_repository.dart';
+import 'package:wild/services/source_access.dart';
+import 'package:wild/sources/book_source.dart';
+import 'package:wild/sources/rules/rule_source_models.dart';
+import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/theme/ios_system_colors.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/platform_controls.dart';
+import 'package:wild/widgets/source_website.dart';
+import 'package:wild/widgets/wenku_webview.dart';
+
+/// Extracts a typed [SourceAccessIssue] from comic or rule-source errors.
+SourceAccessIssue? sourceAccessIssueOf(Object? error) {
+  if (error is SourceAccessException) return error.issue;
+  if (error is ComicImageException) return error.issue;
+  if (error is RuleSourceAccessException) return error.issue;
+  return null;
+}
+
+/// Hosts visible in-app verification for any [SourceVerificationBroker].
+class NavigatorSourceVerificationPresenter
+    implements SourceVerificationPresenter {
+  NavigatorSourceVerificationPresenter({
+    required this.navigatorKey,
+    this.isStillValid,
+    this.webViewFactory,
+    this.sessionAuthority,
+    this.onConfirmSession,
+  });
+
+  final GlobalKey<NavigatorState> navigatorKey;
+  final bool Function(SourceAccessIssue issue)? isStillValid;
+  final WenkuWebView Function()? webViewFactory;
+  final SourceSessionAuthority? sessionAuthority;
+  final Future<bool> Function(SourceAccessIssue issue, WenkuWebView web)?
+  onConfirmSession;
+
+  @override
+  Future<bool> present(SourceVerificationRequest request) async {
+    final issue = request.issue;
+    final navigator = navigatorKey.currentState;
+    if (navigator == null || !navigator.mounted) return false;
+    if (isStillValid?.call(issue) == false) return false;
+
+    final route = HorizontalCoverPageRoute<bool>(
+      fullscreenDialog: true,
+      builder:
+          (_) => SourceAccessVerificationPage(
+            issue: issue,
+            isStillValid: isStillValid,
+            webViewFactory: webViewFactory,
+            sessionAuthority: sessionAuthority,
+            onConfirmSession: onConfirmSession,
+          ),
+    );
+    final result = await navigator.push<bool>(route);
+    await route.completed;
+    if (result != true) return false;
+    return isStillValid?.call(issue) ?? true;
+  }
+}
+
+/// Visible, user-cancellable in-app WebView page used for Cloudflare
+/// challenges and source login recovery across comics and imported novel rules.
+class SourceAccessVerificationPage extends StatefulWidget {
+  const SourceAccessVerificationPage({
+    super.key,
+    required this.issue,
+    this.isStillValid,
+    this.webViewFactory,
+    this.sessionAuthority,
+    this.onConfirmSession,
+    this.sourceWebsiteUrl,
+  });
+
+  final SourceAccessIssue issue;
+  final bool Function(SourceAccessIssue issue)? isStillValid;
+  final WenkuWebView Function()? webViewFactory;
+  final SourceSessionAuthority? sessionAuthority;
+  final Future<bool> Function(SourceAccessIssue issue, WenkuWebView web)?
+  onConfirmSession;
+  final String? sourceWebsiteUrl;
+
+  @override
+  State<SourceAccessVerificationPage> createState() =>
+      _SourceAccessVerificationPageState();
+}
+
+class _SourceAccessVerificationPageState
+    extends State<SourceAccessVerificationPage> {
+  static const _accessProbeScript = '''
+(function () {
+  var body = (document.body && document.body.innerText) ? document.body.innerText : '';
+  var html = (document.documentElement && document.documentElement.innerHTML) ? document.documentElement.innerHTML : '';
+  var title = document.title || '';
+  var text = (title + ' ' + body).toLowerCase();
+  var lowerHtml = html.toLowerCase();
+  var challenge =
+    lowerHtml.indexOf('cf_chl_opt') >= 0 ||
+    lowerHtml.indexOf('cf-chl-') >= 0 ||
+    lowerHtml.indexOf('challenge-platform') >= 0 ||
+    text.indexOf('just a moment') >= 0 ||
+    text.indexOf('checking your browser') >= 0 ||
+    text.indexOf('attention required') >= 0;
+  return JSON.stringify({
+    challenge: challenge,
+    href: location.href,
+    title: title
+  });
+})()
+''';
+
+  late final WenkuWebView _web = (widget.webViewFactory ?? WenkuWebView.new)();
+  bool _initialized = false;
+  bool _loading = true;
+  bool _confirming = false;
+  bool _closed = false;
+  bool _challengeVisible = false;
+  bool _probeFailed = false;
+  String? _error;
+
+  bool get _stillValid =>
+      mounted && !_closed && (widget.isStillValid?.call(widget.issue) ?? true);
+
+  @override
+  void initState() {
+    super.initState();
+    activeSource.addListener(_handleScopeChange);
+    sourceRevision.addListener(_handleScopeChange);
+    unawaited(_initialize());
+  }
+
+  void _handleScopeChange() {
+    if (!mounted || _closed) return;
+    if (widget.isStillValid?.call(widget.issue) == false) {
+      setState(() => _error = '当前来源已切换，请返回后重新打开验证。');
+      scheduleMicrotask(() {
+        if (mounted && !_closed && ModalRoute.isCurrentOf(context) == true) {
+          Navigator.of(context).pop<bool>(false);
+        }
+      });
+    }
+  }
+
+  bool _allowNavigation(String url) {
+    if (url == 'about:blank') return true;
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    final allowedOrigins = {
+      for (final origin in widget.issue.trustedOrigins) origin.origin,
+    };
+    return allowedOrigins.contains(uri.origin);
+  }
+
+  Future<void> _initialize() async {
+    try {
+      await _web
+          .initialize(
+            normalBrowserUserAgent: true,
+            enableVerificationCookies: true,
+            allowMainFrameNavigation: _allowNavigation,
+            onLoaded: () => unawaited(_onPageLoaded()),
+            onError: (msg) {
+              if (!_stillValid) return;
+              setState(() {
+                _loading = false;
+                _error = msg;
+              });
+            },
+            onNavigationBlocked: () {
+              if (!_stillValid) return;
+              setState(() => _error = '已拦截跳转到无关外站，请留在当前站点完成验证。');
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      if (!_stillValid) return;
+      setState(() => _initialized = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!_stillValid) return;
+      await _reload();
+    } catch (_) {
+      if (mounted && !_closed) {
+        setState(() {
+          _loading = false;
+          _error = '站点验证网页组件未能启动，请检查系统 WebView 后重试。';
+        });
+      }
+    }
+  }
+
+  Future<void> _reload() async {
+    if (!_initialized || !_stillValid) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await _web
+          .loadUrl(widget.issue.verificationUri.toString())
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      if (mounted && !_closed) {
+        setState(() {
+          _loading = false;
+          _error = '原站页面加载失败，请检查网络或切换线路后重试。';
+        });
+      }
+    }
+  }
+
+  Future<void> _onPageLoaded() async {
+    if (!_initialized || !_stillValid) return;
+    try {
+      final raw = await _web
+          .executeScript(_accessProbeScript)
+          .timeout(const Duration(seconds: 4));
+      if (!_stillValid) return;
+      bool? challenge;
+      if (raw is String && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded.containsKey('challenge')) {
+          challenge = decoded['challenge'] == true;
+        }
+      } else if (raw is Map && raw.containsKey('challenge')) {
+        challenge = raw['challenge'] == true;
+      }
+      if (challenge == null) {
+        setState(() {
+          _loading = false;
+          _probeFailed = true;
+          _challengeVisible = false;
+          _error = '未能识别当前网页验证状态，请刷新网页重试。';
+        });
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _probeFailed = false;
+        _challengeVisible = challenge!;
+        if (!challenge) _error = null;
+      });
+    } catch (_) {
+      if (mounted && !_closed) {
+        setState(() {
+          _loading = false;
+          _probeFailed = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _confirmAndContinue() async {
+    if (_confirming || !_initialized || !_stillValid) return;
+    setState(() {
+      _confirming = true;
+      _error = null;
+    });
+    try {
+      await _web.persistSession();
+      final customConfirm = widget.onConfirmSession;
+      if (customConfirm != null) {
+        final ok = await customConfirm(widget.issue, _web);
+        if (!_stillValid) return;
+        if (!ok) {
+          setState(() {
+            _confirming = false;
+            _error = '尚未检测到有效访问状态，请先在网页内完成验证或登录后再试。';
+          });
+          return;
+        }
+      } else {
+        await _onPageLoaded();
+        if (!_stillValid) return;
+        if (_probeFailed) {
+          setState(() {
+            _confirming = false;
+            _error = '页面验证状态探测失败，请确认网页已正常加载后再试。';
+          });
+          return;
+        }
+        if (_challengeVisible) {
+          setState(() {
+            _confirming = false;
+            _error = '页面仍停留在验证挑战中，请等待或手动完成验证后再继续。';
+          });
+          return;
+        }
+        final authority =
+            widget.sessionAuthority ?? SourceSessionAuthority.instance;
+        final session = await _web.captureScopedSession(widget.issue);
+        if (!_stillValid) return;
+        if (session == null) {
+          setState(() {
+            _confirming = false;
+            _error = '未能捕获原站验证会话，请确认网页已完成加载后重试。';
+          });
+          return;
+        }
+        final accepted = await authority.confirmSession(widget.issue, session);
+        if (!_stillValid) {
+          authority.invalidateScope(widget.issue.sessionScope);
+          return;
+        }
+        if (!accepted) {
+          setState(() {
+            _confirming = false;
+            _error = '原站复核仍未通过（可能仍需验证、登录或受限），请继续完成后重试。';
+          });
+          return;
+        }
+      }
+      if (!mounted || _closed) return;
+      Navigator.of(context).pop<bool>(true);
+    } catch (e) {
+      if (mounted && !_closed) {
+        setState(() {
+          _confirming = false;
+          _error = '确认状态失败：$e';
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    activeSource.removeListener(_handleScopeChange);
+    sourceRevision.removeListener(_handleScopeChange);
+    unawaited(_web.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final apple = usesAppleGlass;
+    final theme = Theme.of(context);
+    final issue = widget.issue;
+    final isLogin = issue.kind == SourceAccessKind.loginRequired;
+    final title = isLogin ? '原站登录验证' : '原站安全验证';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        leading:
+            apple
+                ? Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: Center(
+                    child: AppleGlassButton(
+                      symbol: 'xmark',
+                      glyph: CupertinoIcons.xmark,
+                      label: '取消',
+                      onPressed: () => Navigator.of(context).pop<bool>(false),
+                      fallback: IconButton(
+                        tooltip: '取消',
+                        onPressed: () => Navigator.of(context).pop<bool>(false),
+                        icon: const Icon(CupertinoIcons.xmark),
+                      ),
+                    ),
+                  ),
+                )
+                : IconButton(
+                  tooltip: '取消',
+                  onPressed: () => Navigator.of(context).pop<bool>(false),
+                  icon: const Icon(Icons.close),
+                ),
+        actions: [
+          IconButton(
+            tooltip: '刷新网页',
+            onPressed: _initialized && !_confirming ? _reload : null,
+            icon: Icon(apple ? CupertinoIcons.refresh : Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            color:
+                _error != null
+                    ? theme.colorScheme.errorContainer
+                    : theme.colorScheme.surfaceContainerHighest,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _error ??
+                      (isLogin
+                          ? '请在下方原站页面完成登录或线路验证，然后点击「我已完成，继续请求」复核原内容。仅关闭页面不会生效。'
+                          : _challengeVisible
+                          ? '当前页正在进行人机/安全检查，请按页面提示完成验证后点击「我已完成，继续请求」。'
+                          : '请在下方原站确认页面可正常浏览后，点击「我已完成，继续请求」重新验证原请求。'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color:
+                        _error != null
+                            ? theme.colorScheme.onErrorContainer
+                            : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton.filled(
+                        onPressed:
+                            _initialized && !_confirming && !_challengeVisible
+                                ? _confirmAndContinue
+                                : (_initialized && !_confirming
+                                    ? _confirmAndContinue
+                                    : null),
+                        child: Text(_confirming ? '正在复核...' : '我已完成，继续请求'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AppButton.outlined(
+                      onPressed:
+                          () => Navigator.of(context).pop<bool>(false),
+                      child: const Text('取消'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child:
+                _initialized
+                    ? _web.buildTransferable()
+                    : const Center(child: CircularProgressIndicator.adaptive()),
+          ),
+          if (_loading)
+            const LinearProgressIndicator(minHeight: 2),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shared inline failure & recovery panel for both comics and imported novel
+/// rule sources when hitting CF challenges, login walls, rate limits, or bad
+/// HTTP/HTML responses.
+class SourceAccessRecoveryCard extends StatefulWidget {
+  const SourceAccessRecoveryCard({
+    super.key,
+    required this.error,
+    required this.onRetry,
+    this.broker,
+    this.sessionAuthority,
+    this.verifyOverride,
+    this.fallbackWebsiteUrl,
+    this.compact = false,
+  });
+
+  final Object? error;
+  final Future<void> Function() onRetry;
+  final SourceVerificationBroker? broker;
+  final SourceSessionAuthority? sessionAuthority;
+  final Future<bool> Function(BuildContext context, SourceAccessIssue issue)?
+  verifyOverride;
+  final String? fallbackWebsiteUrl;
+  final bool compact;
+
+  @override
+  State<SourceAccessRecoveryCard> createState() =>
+      _SourceAccessRecoveryCardState();
+}
+
+class _SourceAccessRecoveryCardState extends State<SourceAccessRecoveryCard> {
+  bool _verifying = false;
+
+  Future<void> _startVerify(SourceAccessIssue issue) async {
+    if (_verifying) return;
+    setState(() => _verifying = true);
+    try {
+      final bool verified;
+      if (widget.verifyOverride != null) {
+        verified = await widget.verifyOverride!(context, issue);
+      } else if (widget.broker != null) {
+        verified = await widget.broker!.verify(issue);
+      } else {
+        final result = await Navigator.of(context).push<bool>(
+          HorizontalCoverPageRoute<bool>(
+            fullscreenDialog: true,
+            builder:
+                (_) => SourceAccessVerificationPage(
+                  issue: issue,
+                  sessionAuthority:
+                      widget.sessionAuthority ??
+                      SourceSessionAuthority.instance,
+                ),
+          ),
+        );
+        verified = result == true;
+      }
+      if (!mounted || !verified) return;
+      await widget.onRetry();
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  String _describeIssue(SourceAccessIssue issue) {
+    return switch (issue.kind) {
+      SourceAccessKind.verificationRequired =>
+        issue.message.isNotEmpty ? issue.message : '原站要求在应用内完成浏览器验证。',
+      SourceAccessKind.loginRequired =>
+        issue.message.isNotEmpty ? issue.message : '原站需要登录后才能查看该内容。',
+      SourceAccessKind.rateLimited =>
+        issue.retryAfter != null
+            ? '请求过于频繁（429），建议等待 ${issue.retryAfter!.inSeconds} 秒后手动重试。'
+            : (issue.message.isNotEmpty ? issue.message : '请求过于频繁（429），请稍后再试。'),
+      SourceAccessKind.hardDenied =>
+        issue.message.isNotEmpty ? issue.message : '原站拒绝了当前请求（403），可能不支持直接访问或需登录。',
+      SourceAccessKind.unexpectedContent =>
+        issue.message.isNotEmpty ? issue.message : '原站返回了非预期网页内容，可尝试原站检查或重试。',
+      SourceAccessKind.network =>
+        issue.message.isNotEmpty ? issue.message : '网络请求失败，请检查网络或线路后重试。',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final issue = sourceAccessIssueOf(widget.error);
+    final theme = Theme.of(context);
+    final message =
+        issue != null ? _describeIssue(issue) : '${widget.error ?? '加载失败'}';
+    final canVerifyInApp = issue != null && issue.isRecoverable;
+
+    if (widget.compact) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              canVerifyInApp
+                  ? (issue.kind == SourceAccessKind.loginRequired
+                      ? Icons.lock_outline_rounded
+                      : Icons.verified_user_outlined)
+                  : Icons.broken_image_outlined,
+              size: 32,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (canVerifyInApp) ...[
+                  AppButton.tonal(
+                    onPressed: _verifying ? null : () => _startVerify(issue),
+                    child: Text(
+                      _verifying
+                          ? '验证中...'
+                          : (issue.kind == SourceAccessKind.loginRequired
+                              ? '去登录'
+                              : '站点验证'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Tooltip(
+                  message: '重新加载图片',
+                  child: Material(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _verifying ? null : () => unawaited(widget.onRetry()),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          usesAppleGlass
+                              ? CupertinoIcons.refresh
+                              : Icons.refresh_rounded,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    final content = Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            canVerifyInApp
+                ? Icons.verified_user_outlined
+                : Icons.error_outline_rounded,
+            size: 36,
+            color:
+                canVerifyInApp
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.error,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              if (canVerifyInApp)
+                AppButton.filled(
+                  onPressed: _verifying ? null : () => _startVerify(issue),
+                  child: Text(
+                    _verifying
+                        ? '正在打开验证...'
+                        : (issue.kind == SourceAccessKind.loginRequired
+                            ? '应用内登录/验证'
+                            : '在应用内完成验证'),
+                  ),
+                ),
+              AppButton.outlined(
+                onPressed: _verifying ? null : () => unawaited(widget.onRetry()),
+                child: const Text('重试'),
+              ),
+              if (widget.fallbackWebsiteUrl case final siteUrl?
+                  when siteUrl.isNotEmpty)
+                if (Uri.tryParse(siteUrl) case final parsedUri?)
+                  AppButton.outlinedIcon(
+                    onPressed: () => openSourceWebsite(context, parsedUri),
+                    icon: const Icon(Icons.open_in_browser_rounded),
+                    label: const Text('打开原网站'),
+                  ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    if (usesAppleGlass) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: IosSystemColors.color(
+            'secondarySurface',
+            theme.brightness,
+          ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: content,
+      );
+    }
+
+    return Card(child: content);
+  }
+}
