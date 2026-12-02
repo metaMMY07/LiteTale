@@ -20,12 +20,26 @@ class NovelInfoLoaded extends NovelInfoState {
   final NovelInfo novelInfo;
   final List<Volume> volumes;
   final w8.ReadingHistory? readingHistory;
+  final bool refreshing;
 
   NovelInfoLoaded({
     required this.novelInfo,
     required this.volumes,
     this.readingHistory,
+    this.refreshing = false,
   });
+
+  NovelInfoLoaded copyWith({
+    NovelInfo? novelInfo,
+    List<Volume>? volumes,
+    w8.ReadingHistory? readingHistory,
+    bool? refreshing,
+  }) => NovelInfoLoaded(
+    novelInfo: novelInfo ?? this.novelInfo,
+    volumes: volumes ?? this.volumes,
+    readingHistory: readingHistory ?? this.readingHistory,
+    refreshing: refreshing ?? this.refreshing,
+  );
 }
 
 class NovelInfoError extends NovelInfoState {
@@ -43,7 +57,7 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
   int _historyGeneration = 0;
   w8.ReadingHistory? _listeningHistory;
   ReadRequest? _readRequest;
-  final Future<SourceBookDetail> Function({required String aid}) _loadDetail;
+  final Future<SourceBookDetail> Function({required String aid})? _customLoad;
   final Future<w8.ReadingHistory?> Function({required String novelId})
   _loadHistory;
   final Duration loadTimeout;
@@ -55,10 +69,10 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
     Future<SourceBookDetail> Function({required String aid})? loadDetail,
     Future<w8.ReadingHistory?> Function({required String novelId})? loadHistory,
     this.loadTimeout = const Duration(seconds: 45),
-  }) : _loadDetail =
+  }) : _customLoad =
            loadDetail ??
            (loadInfo == null && loadVolumes == null
-               ? w8.loadBookDetail
+               ? null
                : (({required String aid}) async {
                  final revision = sourceRevision.value;
                  final info = await (loadInfo ?? w8.novelInfo)(aid: aid);
@@ -78,7 +92,12 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
 
   List<Volume> get volumes => _volumes;
 
-  Future<void> load() async {
+  Future<SourceBookDetail> _fetchDetail(String aid, {required bool refresh}) =>
+      _customLoad != null
+          ? _customLoad(aid: aid)
+          : w8.loadBookDetail(aid: aid, reuse: !refresh, refresh: refresh);
+
+  Future<void> load({bool refresh = false}) async {
     if (isClosed) return;
     final generation = ++_loadGeneration;
     _readRequest?.cancel();
@@ -114,7 +133,7 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
       final detail = await ReadRequest.run(
         readRequest,
         () => readRequest
-            .wait(_loadDetail(aid: novelId))
+            .wait(_fetchDetail(novelId, refresh: refresh))
             .timeout(
               loadTimeout,
               onTimeout: () {
@@ -152,6 +171,71 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
           cause: e,
         ),
       );
+    }
+  }
+
+  /// Refreshes detail & catalog in place while keeping the cached book visible.
+  /// Returns an error message if refreshing failed, or null on success.
+  Future<String?> refreshDetail() async {
+    if (isClosed) return null;
+    final previous = state;
+    if (previous is! NovelInfoLoaded) {
+      await load(refresh: true);
+      final after = state;
+      return after is NovelInfoError ? after.message : null;
+    }
+    if (previous.refreshing) return null;
+    final generation = ++_loadGeneration;
+    _readRequest?.cancel();
+    final readRequest = _readRequest = ReadRequest();
+    final revision = sourceRevision.value;
+    bool current() =>
+        !isClosed &&
+        generation == _loadGeneration &&
+        (sourceOf(novelId) != SourceId.bili ||
+            (activeSource.value == SourceId.bili &&
+                sourceRevision.value == revision));
+    emit(previous.copyWith(refreshing: true));
+    try {
+      final detail = await ReadRequest.run(
+        readRequest,
+        () => readRequest
+            .wait(_fetchDetail(novelId, refresh: true))
+            .timeout(
+              loadTimeout,
+              onTimeout: () {
+                final error = TimeoutException('作品详情与目录请求超时', loadTimeout);
+                readRequest.cancel(error);
+                throw error;
+              },
+            ),
+      );
+      if (!current()) return null;
+      _volumes = detail.volumes;
+      final latest = state;
+      final history =
+          _listeningHistory ??
+          (latest is NovelInfoLoaded
+              ? latest.readingHistory
+              : previous.readingHistory);
+      emit(
+        NovelInfoLoaded(
+          novelInfo: detail.info,
+          volumes: _volumes,
+          readingHistory: history,
+          refreshing: false,
+        ),
+      );
+      return null;
+    } catch (e) {
+      if (!current()) return null;
+      final latest = state;
+      if (latest is NovelInfoLoaded) {
+        emit(latest.copyWith(refreshing: false));
+      }
+      return sourceOf(novelId) == SourceId.wenku8
+          ? wenku8ReadErrorMessage(e)
+          : e.toString();
     }
   }
 

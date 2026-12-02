@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/sources/source_api.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
@@ -97,54 +98,201 @@ class CacheSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!usesAppleGlass) {
-      return Scaffold(
-        appBar: settingsAppBar(context, '缓存'),
-        body: LeftAlignedScrollView(
-          phoneInset: usesMaterialYou ? 20 : 16,
-          tabletInset: 32,
-          bottomInset: 24,
-          child: MaterialSettingsSection(
-            key: const ValueKey('cache-settings-section'),
-            title: '接口缓存',
-            rows: [
-              MaterialSettingsRow(
-                icon: Icons.cleaning_services_outlined,
-                title: '清除接口缓存',
-                trailing: null,
-                onTap: () => _clearCache(context),
-              ),
-            ],
+    final store = SourceCacheStore.instance;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final stats = store.stats();
+        final detailSize = _formatCacheBytes(stats.detailBytes);
+        final chapterSize = _formatCacheBytes(stats.chapterBytes);
+        final imageSize = _formatCacheBytes(stats.imageBytes);
+        final totalSize = _formatCacheBytes(stats.totalBytes);
+        final limitMb = stats.maxImageBytes ~/ (1024 * 1024);
+        final apple = usesAppleGlass;
+
+        Widget buildRow({
+          required IconData materialIcon,
+          required IconData cupertinoIcon,
+          required String title,
+          required String value,
+          bool showChevron = false,
+          VoidCallback? onTap,
+        }) {
+          if (apple) {
+            return IosSettingsRow(
+              icon: cupertinoIcon,
+              title: title,
+              value: value,
+              trailing: showChevron ? const CupertinoListTileChevron() : null,
+              onTap: onTap,
+            );
+          }
+          return MaterialSettingsRow(
+            icon: materialIcon,
+            title: title,
+            value: value,
+            trailing:
+                showChevron
+                    ? Icon(
+                      Icons.chevron_right_rounded,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    )
+                    : null,
+            onTap: onTap,
+          );
+        }
+
+        final clearRows = [
+          buildRow(
+            materialIcon: Icons.menu_book_outlined,
+            cupertinoIcon: CupertinoIcons.book,
+            title: '清除接口与详情缓存',
+            value: detailSize,
+            showChevron: true,
+            onTap:
+                () => _clearCache(context, detailCount: stats.detailCount),
           ),
-        ),
-      );
-    }
-    return IosTopBarScaffold(
-      appBar: settingsAppBar(context, '缓存'),
-      body: LeftAlignedScrollView(
-        bottomInset: 24,
-        child: IosSettingsSection(
-          title: '接口缓存',
-          rows: [
-            IosSettingsRow(
-              icon: CupertinoIcons.trash,
-              title: '清除接口缓存',
-              onTap: () => _clearCache(context),
-            ),
+          buildRow(
+            materialIcon: Icons.article_outlined,
+            cupertinoIcon: CupertinoIcons.doc_text,
+            title: '清除章节正文缓存',
+            value: chapterSize,
+            showChevron: true,
+            onTap:
+                () => _confirmClear(
+                  context,
+                  title: '清除章节正文缓存',
+                  message:
+                      '当前已缓存 ${stats.chapterCount} 章正文。保留离线下载、本地 EPUB、书架和阅读进度；下次阅读对应章节时将重新加载。',
+                  action: clearChapterCache,
+                  success: '章节正文缓存已清除',
+                ),
+          ),
+          buildRow(
+            materialIcon: Icons.image_outlined,
+            cupertinoIcon: CupertinoIcons.photo,
+            title: '清除封面与插图缓存',
+            value: imageSize,
+            showChevron: true,
+            onTap:
+                () => _confirmClear(
+                  context,
+                  title: '清除封面与插图缓存',
+                  message:
+                      '当前已缓存 ${stats.imageCount} 张封面与插图。保留离线下载与本地 EPUB；下次查看时将重新加载图片。',
+                  action: clearImageCache,
+                  success: '封面与插图缓存已清除',
+                ),
+          ),
+          buildRow(
+            materialIcon: Icons.cleaning_services_outlined,
+            cupertinoIcon: CupertinoIcons.trash,
+            title: '清除全部缓存',
+            value: totalSize,
+            showChevron: true,
+            onTap:
+                () => _confirmClear(
+                  context,
+                  title: '清除全部缓存',
+                  message:
+                      '将清除 ${stats.detailCount} 本详情、${stats.chapterCount} 章正文及 ${stats.imageCount} 张图片缓存，但保留账号、书架、阅读记录、书签笔记、离线下载与本地 EPUB。',
+                  action: clearAllAppCaches,
+                  success: '全部缓存已清除',
+                ),
+          ),
+        ];
+
+        final policyRows = [
+          buildRow(
+            materialIcon: Icons.storage_outlined,
+            cupertinoIcon: CupertinoIcons.folder,
+            title: '图片缓存上限',
+            value: '$limitMb MB',
+            showChevron: true,
+            onTap: () => _pickImageQuota(context, limitMb),
+          ),
+          buildRow(
+            materialIcon: Icons.bookmark_outline_rounded,
+            cupertinoIcon: CupertinoIcons.bookmark,
+            title: '常驻保护书籍',
+            value: '${stats.pinnedBookCount} 本',
+          ),
+        ];
+
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (apple) ...[
+              IosSettingsSection(
+                key: const ValueKey('cache-settings-section'),
+                title: '缓存清理',
+                rows: clearRows,
+              ),
+              IosSettingsSection(title: '缓存策略', rows: policyRows),
+            ] else ...[
+              MaterialSettingsSection(
+                key: const ValueKey('cache-settings-section'),
+                title: '缓存清理',
+                rows: clearRows,
+              ),
+              MaterialSettingsSection(title: '缓存策略', rows: policyRows),
+            ],
           ],
-        ),
-      ),
+        );
+
+        if (!apple) {
+          return Scaffold(
+            appBar: settingsAppBar(context, '缓存'),
+            body: LeftAlignedScrollView(
+              phoneInset: usesMaterialYou ? 20 : 16,
+              tabletInset: 32,
+              bottomInset: 24,
+              child: content,
+            ),
+          );
+        }
+
+        return IosTopBarScaffold(
+          appBar: settingsAppBar(context, '缓存'),
+          body: LeftAlignedScrollView(bottomInset: 24, child: content),
+        );
+      },
     );
   }
 }
 
-Future<void> _clearCache(BuildContext context) async {
+String _formatCacheBytes(int bytes) {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+Future<void> _clearCache(BuildContext context, {int? detailCount}) =>
+    _confirmClear(
+      context,
+      title: '清除接口与详情缓存',
+      message:
+          detailCount == null
+              ? '下次打开页面时会重新获取目录和列表数据。'
+              : '当前已缓存 $detailCount 本详情与目录（含文库8接口缓存）。清除后下次打开页面时会重新获取目录和列表数据。',
+      action: cleanAllWebCache,
+      success: '接口与详情缓存已清除',
+    );
+
+Future<void> _confirmClear(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required Future<void> Function() action,
+  required String success,
+}) async {
   final yes = await showAdaptiveDialog<bool>(
     context: context,
     builder:
         (ctx) => AlertDialog.adaptive(
-          title: const Text('清除接口缓存'),
-          content: const Text('下次打开页面时会重新获取数据。'),
+          title: Text(title),
+          content: Text(message),
           actions: [
             AppButton.text(
               onPressed: () => Navigator.pop(ctx, false),
@@ -158,6 +306,23 @@ Future<void> _clearCache(BuildContext context) async {
         ),
   );
   if (yes == true && context.mounted) {
-    await settingsAction(context, cleanAllWebCache, success: '接口缓存已清除');
+    await settingsAction(context, action, success: success);
+  }
+}
+
+Future<void> _pickImageQuota(BuildContext context, int currentMb) async {
+  const options = <int, String>{100: '100 MB', 200: '200 MB', 500: '500 MB'};
+  final selected = await chooseSetting<int>(
+    context,
+    '图片缓存上限',
+    options,
+    currentMb,
+  );
+  if (selected != null && context.mounted) {
+    await settingsAction(
+      context,
+      () => SourceCacheStore.instance.setMaxImageBytes(selected * 1024 * 1024),
+      success: '图片缓存上限已设为 $selected MB',
+    );
   }
 }

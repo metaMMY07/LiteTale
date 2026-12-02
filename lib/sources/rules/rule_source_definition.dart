@@ -106,6 +106,25 @@ class RuleSourceDefinition {
       _canonicalJson(toJson()['rules']) ==
           _canonicalJson(other.toJson()['rules']);
 
+  /// Stable digest of effective extraction rules and transport settings
+  /// (ignoring local display name), used to isolate cached details/chapters
+  /// when a rule source is replaced.
+  String get ruleFingerprint => sha256
+      .convert(
+        utf8.encode(
+          _canonicalJson({
+            'baseUrl': baseUrl.toString(),
+            'version': version,
+            'charset': charset,
+            'userAgent': userAgent,
+            'cookieJar': cookieJar,
+            'rules': toJson()['rules'],
+          }),
+        ),
+      )
+      .toString()
+      .substring(0, 16);
+
   RuleSourceDefinition withIdentity({String? id, String? name}) {
     final savedId = id ?? this.id;
     final savedName = name ?? this.name;

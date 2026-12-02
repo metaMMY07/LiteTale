@@ -138,6 +138,10 @@ class Wenku8ReadRepository {
     }
   }
 
+  void invalidateDetail(String book) {
+    _details.invalidateWhere((key) => key.$3 == book);
+  }
+
   void clear() {
     _details.clear();
     _chapters.clear();

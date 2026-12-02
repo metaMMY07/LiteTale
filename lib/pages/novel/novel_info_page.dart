@@ -277,6 +277,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
             builder: (context, state) {
               if (state is! NovelInfoLoaded) return const SizedBox.shrink();
               final wenku8 = sourceOf(novelId) == SourceId.wenku8;
+              final localEpub = sourceOf(novelId) == SourceId.localEpub;
               final actionColor =
                   apple ? Theme.of(context).colorScheme.onSurface : null;
               final hasComments = w8.sourceSupportsComments(novelId);
@@ -302,6 +303,16 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                 arguments: {'aid': novelId, 'title': state.novelInfo.title},
               );
               void download() => onDownload(context);
+              Future<void> refreshDetail() async {
+                final error =
+                    await context.read<NovelInfoCubit>().refreshDetail();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(error == null ? '目录已刷新' : '刷新失败: $error'),
+                  ),
+                );
+              }
               final actions = [
                 if (hasTags) tags,
                 if (hasComments)
@@ -316,6 +327,17 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                           : Icons.chat_bubble_outline_rounded,
                     ),
                     onPressed: openComments,
+                  ),
+                if (!localEpub)
+                  AppIconButton(
+                    key: const ValueKey('detail-refresh'),
+                    tooltip: '刷新目录',
+                    color: actionColor,
+                    iconSize: apple ? AppleGlassActions.defaultIconSize : null,
+                    icon: Icon(
+                      apple ? CupertinoIcons.refresh : Icons.refresh_rounded,
+                    ),
+                    onPressed: state.refreshing ? null : refreshDetail,
                   ),
                 if (wenku8)
                   AppIconButton(
@@ -357,6 +379,14 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                           symbol: 'bubble.left',
                           fallbackIcon: CupertinoIcons.chat_bubble,
                           onPressed: openComments,
+                        ),
+                      if (!localEpub)
+                        AppleGlassAction(
+                          id: 'refresh',
+                          label: '刷新目录',
+                          symbol: 'arrow.clockwise',
+                          fallbackIcon: CupertinoIcons.refresh,
+                          onPressed: state.refreshing ? null : refreshDetail,
                         ),
                       if (wenku8)
                         AppleGlassAction(
@@ -421,7 +451,8 @@ class _ListeningDetailEntryState extends State<_ListeningDetailEntry> {
 
 bool _detailActionsChanged(NovelInfoState previous, NovelInfoState current) {
   if (previous is NovelInfoLoaded && current is NovelInfoLoaded) {
-    return !identical(previous.novelInfo, current.novelInfo);
+    return !identical(previous.novelInfo, current.novelInfo) ||
+        previous.refreshing != current.refreshing;
   }
   return (previous is NovelInfoLoaded) != (current is NovelInfoLoaded);
 }

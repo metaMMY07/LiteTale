@@ -2,6 +2,7 @@ import 'package:wild/theme/material_you.dart';
 import 'dart:io';
 import 'package:wild/theme/ios_system_colors.dart';
 import 'package:wild/services/epub/local_epub_library.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/cubits/app_accent_cubit.dart';
 import 'package:wild/cubits/reader_curl_cubit.dart';
 import 'package:wild/cubits/font_settings_cubit.dart';
@@ -87,6 +88,9 @@ class _InitPageState extends State<InitPage> {
         LocalEpubLibrary.instance.initialize(root).catchError((Object _) {
           // Local library exposes a retryable error; online reading still starts.
         }),
+      SourceCacheStore.instance.initialize(root).catchError((Object _) {
+        // Optional disk cache initialization failure never blocks reading.
+      }),
       context.read<FontSettingsCubit>().initialize(root),
       context.read<AppAccentCubit>().load(),
       context.read<ReaderCurlCubit>().load(),
