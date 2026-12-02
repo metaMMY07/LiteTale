@@ -207,6 +207,16 @@ class SourceCacheStore extends ChangeNotifier {
     return next;
   }
 
+  Future<void> _bestEffortSerial(Future<void> Function() action) =>
+      _serial(() async {
+        try {
+          await action();
+        } catch (_) {
+          // Best-effort cache maintenance must never fail online reads or
+          // user actions when the cache directory is read-only or full.
+        }
+      });
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -299,13 +309,13 @@ class SourceCacheStore extends ChangeNotifier {
     if (meta == null) return null;
     final nowMs = _nowMs();
     if (_isDetailExpired(meta, nowMs)) {
-      await _serial(() => _removeDetailLocked(key));
+      await _bestEffortSerial(() => _removeDetailLocked(key));
       return null;
     }
     final file = File('$_detailsDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _serial(() => _removeDetailLocked(key));
+        await _bestEffortSerial(() => _removeDetailLocked(key));
         return null;
       }
       final raw = jsonDecode(await file.readAsString());
@@ -315,7 +325,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return detail;
     } catch (_) {
-      await _serial(() => _removeDetailLocked(key));
+      await _bestEffortSerial(() => _removeDetailLocked(key));
       return null;
     }
   }
@@ -334,7 +344,7 @@ class SourceCacheStore extends ChangeNotifier {
     final key = _detailKey(source, scope, bookId);
     final fileName = '${_hashKey(key)}.json';
 
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       if (!isInitialized) return;
       final file = File('$_detailsDir${Platform.pathSeparator}$fileName');
       await _writeFileAtomically(file, bytes);
@@ -363,7 +373,7 @@ class SourceCacheStore extends ChangeNotifier {
     if (!isInitialized) return;
     final key = _detailKey(source, scope, bookId);
     final early = _details.remove(key);
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       final removed = await _removeDetailLocked(key) || early != null;
       if (early != null) {
         await _deleteFile(File('$_detailsDir${Platform.pathSeparator}${early.file}'));
@@ -387,13 +397,13 @@ class SourceCacheStore extends ChangeNotifier {
     if (meta == null) return null;
     final nowMs = _nowMs();
     if (_isChapterExpired(meta, nowMs)) {
-      await _serial(() => _removeChapterLocked(key));
+      await _bestEffortSerial(() => _removeChapterLocked(key));
       return null;
     }
     final file = File('$_chaptersDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _serial(() => _removeChapterLocked(key));
+        await _bestEffortSerial(() => _removeChapterLocked(key));
         return null;
       }
       final raw = jsonDecode(await file.readAsString());
@@ -406,7 +416,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return SourceChapter(content);
     } catch (_) {
-      await _serial(() => _removeChapterLocked(key));
+      await _bestEffortSerial(() => _removeChapterLocked(key));
       return null;
     }
   }
@@ -431,7 +441,7 @@ class SourceCacheStore extends ChangeNotifier {
     final fileName = '${_hashKey(key)}.json';
     final imageUrls = extractImageUrls(chapter.content);
 
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       if (!isInitialized) return;
       final file = File('$_chaptersDir${Platform.pathSeparator}$fileName');
       await _writeFileAtomically(file, bytes);
@@ -462,7 +472,7 @@ class SourceCacheStore extends ChangeNotifier {
     if (!isInitialized) return;
     final key = _chapterKey(source, scope, bookId, chapterId);
     final early = _chapters.remove(key);
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       final removed = await _removeChapterLocked(key) || early != null;
       if (early != null) {
         await _deleteFile(
@@ -488,13 +498,13 @@ class SourceCacheStore extends ChangeNotifier {
     final nowMs = _nowMs();
     final protectedKeys = _protectedImageKeys();
     if (_isImageExpired(meta, protectedKeys, nowMs)) {
-      await _serial(() => _removeImageLocked(key));
+      await _bestEffortSerial(() => _removeImageLocked(key));
       return null;
     }
     final file = File('$_imagesDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _serial(() => _removeImageLocked(key));
+        await _bestEffortSerial(() => _removeImageLocked(key));
         return null;
       }
       final bytes = await file.readAsBytes();
@@ -505,7 +515,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return bytes.asUnmodifiableView();
     } catch (_) {
-      await _serial(() => _removeImageLocked(key));
+      await _bestEffortSerial(() => _removeImageLocked(key));
       return null;
     }
   }
@@ -522,7 +532,7 @@ class SourceCacheStore extends ChangeNotifier {
     final key = _imageKey(source, scope, url);
     final fileName = '${_hashKey(key)}.bin';
 
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       if (!isInitialized) return;
       final file = File('$_imagesDir${Platform.pathSeparator}$fileName');
       await _writeFileAtomically(file, bytes);
@@ -550,7 +560,7 @@ class SourceCacheStore extends ChangeNotifier {
     if (!isInitialized) return;
     final key = _imageKey(source, scope, url);
     final early = _images.remove(key);
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       final removed = await _removeImageLocked(key) || early != null;
       if (early != null) {
         await _deleteFile(File('$_imagesDir${Platform.pathSeparator}${early.file}'));
@@ -564,7 +574,7 @@ class SourceCacheStore extends ChangeNotifier {
 
   Future<void> pinShelfBook(String bookId) async {
     if (!isInitialized) return;
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       final changed = _pinnedShelfBooks.add(bookId);
       if (changed) {
         await _writeIndexNow();
@@ -575,7 +585,7 @@ class SourceCacheStore extends ChangeNotifier {
 
   Future<void> unpinShelfBook(String bookId) async {
     if (!isInitialized) return;
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       final changed = _pinnedShelfBooks.remove(bookId);
       if (changed) {
         await _reconcileAndEvictLocked();
@@ -588,7 +598,7 @@ class SourceCacheStore extends ChangeNotifier {
   Future<void> syncShelfBooks(SourceId source, Iterable<String> bookIds) async {
     if (!isInitialized) return;
     final incoming = bookIds.toSet();
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       final before = _pinnedShelfBooks.where((id) {
         try {
           return sourceOf(id) == source;
@@ -607,7 +617,7 @@ class SourceCacheStore extends ChangeNotifier {
 
   Future<void> touchRecentBook(String bookId) async {
     if (!isInitialized) return;
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       if (_recentBooks.isNotEmpty && _recentBooks.first == bookId) return;
       _recentBooks.remove(bookId);
       _recentBooks.insert(0, bookId);
@@ -628,7 +638,7 @@ class SourceCacheStore extends ChangeNotifier {
     final normalized = List<String>.unmodifiable(
       windowChapterIds.where((id) => id.isNotEmpty).take(12),
     );
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       final existing = _windows[bookId];
       if (existing != null && listEquals(existing, normalized)) return;
       if (normalized.isEmpty) {
@@ -645,7 +655,7 @@ class SourceCacheStore extends ChangeNotifier {
   /// cached chapters immediately.
   Future<void> forgetRecentBook(String bookId) async {
     if (!isInitialized) return;
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       var changed = _recentBooks.remove(bookId);
       changed = (_windows.remove(bookId) != null) || changed;
       if (!_pinnedShelfBooks.contains(bookId)) {
@@ -667,7 +677,7 @@ class SourceCacheStore extends ChangeNotifier {
 
   Future<void> clearSource(SourceId source) async {
     if (!isInitialized) return;
-    await _serial(() async {
+    await _bestEffortSerial(() async {
       var changed = false;
       for (final key in _details.entries
           .where((e) => e.value.source == source.name)
@@ -776,9 +786,11 @@ class SourceCacheStore extends ChangeNotifier {
     _touchSaveTimer ??= Timer(const Duration(milliseconds: 800), () {
       _touchSaveTimer = null;
       if (_dirty) {
-        unawaited(_serial(() async {
-          if (_dirty) await _writeIndexNow();
-        }));
+        unawaited(
+          _bestEffortSerial(() async {
+            if (_dirty) await _writeIndexNow();
+          }),
+        );
       }
     });
   }
@@ -932,12 +944,17 @@ class SourceCacheStore extends ChangeNotifier {
 
   Future<void> _writeFileAtomically(File target, List<int> bytes) async {
     final temp = File('${target.path}.tmp');
-    await temp.writeAsBytes(bytes, flush: true);
     try {
-      await temp.rename(target.path);
+      await temp.writeAsBytes(bytes, flush: true);
+      try {
+        await temp.rename(target.path);
+      } catch (_) {
+        await target.writeAsBytes(bytes, flush: true);
+        await _deleteFile(temp);
+      }
     } catch (_) {
-      await target.writeAsBytes(bytes, flush: true);
       await _deleteFile(temp);
+      rethrow;
     }
   }
 

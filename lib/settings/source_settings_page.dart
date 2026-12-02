@@ -114,7 +114,6 @@ class CacheSettingsPage extends StatelessWidget {
           required IconData materialIcon,
           required IconData cupertinoIcon,
           required String title,
-          required String description,
           required String value,
           bool showChevron = false,
           VoidCallback? onTap,
@@ -123,7 +122,6 @@ class CacheSettingsPage extends StatelessWidget {
             return IosSettingsRow(
               icon: cupertinoIcon,
               title: title,
-              description: description,
               value: value,
               trailing: showChevron ? const CupertinoListTileChevron() : null,
               onTap: onTap,
@@ -132,7 +130,6 @@ class CacheSettingsPage extends StatelessWidget {
           return MaterialSettingsRow(
             icon: materialIcon,
             title: title,
-            description: description,
             value: value,
             trailing:
                 showChevron
@@ -150,21 +147,23 @@ class CacheSettingsPage extends StatelessWidget {
             materialIcon: Icons.menu_book_outlined,
             cupertinoIcon: CupertinoIcons.book,
             title: '清除接口与详情缓存',
-            description: '已缓存 ${stats.detailCount} 本（含文库8接口缓存）',
             value: detailSize,
-            onTap: () => _clearCache(context),
+            showChevron: true,
+            onTap:
+                () => _clearCache(context, detailCount: stats.detailCount),
           ),
           buildRow(
             materialIcon: Icons.article_outlined,
             cupertinoIcon: CupertinoIcons.doc_text,
             title: '清除章节正文缓存',
-            description: '已缓存 ${stats.chapterCount} 章（不含离线下载与本地 EPUB）',
             value: chapterSize,
+            showChevron: true,
             onTap:
                 () => _confirmClear(
                   context,
                   title: '清除章节正文缓存',
-                  message: '保留离线下载、本地 EPUB、书架和阅读进度；下次阅读对应章节时将重新加载。',
+                  message:
+                      '当前已缓存 ${stats.chapterCount} 章正文。保留离线下载、本地 EPUB、书架和阅读进度；下次阅读对应章节时将重新加载。',
                   action: clearChapterCache,
                   success: '章节正文缓存已清除',
                 ),
@@ -173,13 +172,14 @@ class CacheSettingsPage extends StatelessWidget {
             materialIcon: Icons.image_outlined,
             cupertinoIcon: CupertinoIcons.photo,
             title: '清除封面与插图缓存',
-            description: '已缓存 ${stats.imageCount} 张封面及章节插图',
             value: imageSize,
+            showChevron: true,
             onTap:
                 () => _confirmClear(
                   context,
                   title: '清除封面与插图缓存',
-                  message: '保留离线下载与本地 EPUB；下次查看时将重新加载图片。',
+                  message:
+                      '当前已缓存 ${stats.imageCount} 张封面与插图。保留离线下载与本地 EPUB；下次查看时将重新加载图片。',
                   action: clearImageCache,
                   success: '封面与插图缓存已清除',
                 ),
@@ -188,13 +188,14 @@ class CacheSettingsPage extends StatelessWidget {
             materialIcon: Icons.cleaning_services_outlined,
             cupertinoIcon: CupertinoIcons.trash,
             title: '清除全部缓存',
-            description: '保留账号、书架收藏、阅读进度与离线下载',
             value: totalSize,
+            showChevron: true,
             onTap:
                 () => _confirmClear(
                   context,
                   title: '清除全部缓存',
-                  message: '将清除详情目录、预读章节及图片缓存，但保留账号、书架、阅读记录、书签笔记与离线下载。',
+                  message:
+                      '将清除 ${stats.detailCount} 本详情、${stats.chapterCount} 章正文及 ${stats.imageCount} 张图片缓存，但保留账号、书架、阅读记录、书签笔记、离线下载与本地 EPUB。',
                   action: clearAllAppCaches,
                   success: '全部缓存已清除',
                 ),
@@ -206,7 +207,6 @@ class CacheSettingsPage extends StatelessWidget {
             materialIcon: Icons.storage_outlined,
             cupertinoIcon: CupertinoIcons.folder,
             title: '图片缓存上限',
-            description: '超出上限时按最近阅读顺序自动淘汰最久未用图片',
             value: '$limitMb MB',
             showChevron: true,
             onTap: () => _pickImageQuota(context, limitMb),
@@ -215,7 +215,6 @@ class CacheSettingsPage extends StatelessWidget {
             materialIcon: Icons.bookmark_outline_rounded,
             cupertinoIcon: CupertinoIcons.bookmark,
             title: '常驻保护书籍',
-            description: '书架收藏与最近阅读的书籍优先保留目录与当前阅读窗口',
             value: '${stats.pinnedBookCount} 本',
           ),
         ];
@@ -229,14 +228,14 @@ class CacheSettingsPage extends StatelessWidget {
                 title: '缓存清理',
                 rows: clearRows,
               ),
-              IosSettingsSection(title: '容量与保护策略', rows: policyRows),
+              IosSettingsSection(title: '缓存策略', rows: policyRows),
             ] else ...[
               MaterialSettingsSection(
                 key: const ValueKey('cache-settings-section'),
                 title: '缓存清理',
                 rows: clearRows,
               ),
-              MaterialSettingsSection(title: '容量与保护策略', rows: policyRows),
+              MaterialSettingsSection(title: '缓存策略', rows: policyRows),
             ],
           ],
         );
@@ -269,13 +268,17 @@ String _formatCacheBytes(int bytes) {
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
-Future<void> _clearCache(BuildContext context) => _confirmClear(
-  context,
-  title: '清除接口与详情缓存',
-  message: '下次打开页面时会重新获取目录和列表数据。',
-  action: cleanAllWebCache,
-  success: '接口与详情缓存已清除',
-);
+Future<void> _clearCache(BuildContext context, {int? detailCount}) =>
+    _confirmClear(
+      context,
+      title: '清除接口与详情缓存',
+      message:
+          detailCount == null
+              ? '下次打开页面时会重新获取目录和列表数据。'
+              : '当前已缓存 $detailCount 本详情与目录（含文库8接口缓存）。清除后下次打开页面时会重新获取目录和列表数据。',
+      action: cleanAllWebCache,
+      success: '接口与详情缓存已清除',
+    );
 
 Future<void> _confirmClear(
   BuildContext context, {

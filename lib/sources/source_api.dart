@@ -14,6 +14,7 @@ import 'bili_site_source.dart';
 import 'package:wild/services/bili_browser.dart';
 import 'rule_source_registry.dart';
 import 'rule_book_source.dart';
+import 'rules/rule_source.dart' show RuleSourceDefinition;
 import 'local_epub_source.dart';
 import 'huanmeng_source.dart';
 import 'esj_source.dart';
@@ -73,17 +74,22 @@ export 'package:wild/src/rust/api/wenku8.dart'
 final _wenkuBrowser = Wenku8BrowserSession.instance;
 final wenku8ShelfRevision = ValueNotifier<int>(0);
 
+String _ruleScope(RuleSourceDefinition definition) =>
+    '${definition.baseUrl.origin}:${definition.ruleFingerprint}';
+
 String sourceDiskScope(SourceId source) {
   if (source == SourceId.lightNovelShelf) {
     return ShelfSession.instance.signedIn.value ? 'shelf:auth' : 'shelf:anon';
   }
   if (source.isRule) {
-    return RuleSourceRegistry
-            .instance[source.ruleId]
-            ?.definition
-            .baseUrl
-            .origin ??
-        'rule:${source.ruleId}';
+    final adapter = bookSources[source];
+    final definition =
+        (adapter is RuleBookSource ? adapter.definition : null) ??
+        RuleSourceRegistry.instance[source.ruleId]?.definition;
+    if (definition != null) {
+      return _ruleScope(definition);
+    }
+    return 'rule:${source.ruleId}';
   }
   return 'public';
 }
@@ -529,6 +535,8 @@ Map<String, String> ruleImageHeaders(SourceId source) {
       : {'Referer': '${entry.definition.baseUrl.origin}/'};
 }
 
+final _ruleDiskScopes = <String, String>{};
+
 void _refreshRuleSources() {
   final registry = RuleSourceRegistry.instance;
   SourceId.registerRules(
@@ -538,11 +546,26 @@ void _refreshRuleSources() {
     ),
   );
   bookSources.removeWhere((id, _) => id.isRule);
+  final nextScopes = <String, String>{};
   for (final entry in registry.entries.where((e) => e.enabled)) {
     final adapter = RuleBookSource(entry.definition);
     bookSources[adapter.id] = adapter;
+    nextScopes[entry.definition.id] = _ruleScope(entry.definition);
   }
+  final store = _diskCache;
+  if (store.isInitialized) {
+    for (final id in {..._ruleDiskScopes.keys, ...nextScopes.keys}) {
+      final previous = _ruleDiskScopes[id];
+      if (previous != null && previous != nextScopes[id]) {
+        unawaited(store.clearSource(SourceId.rule(id)));
+      }
+    }
+  }
+  _ruleDiskScopes
+    ..clear()
+    ..addAll(nextScopes);
   _detailCache.removeWhere((id, _) => sourceOf(id.$1).isRule);
+  _chapterCache.invalidateWhere((key) => sourceOf(key.$1).isRule);
   if (!bookSources.containsKey(activeSource.value)) {
     activeSource.value = SourceId.wenku8;
   }
@@ -620,6 +643,7 @@ void debugResetSourceReadCaches() {
   _detailCache.clear();
   _chapterCache.clear();
   _chapterFonts.clear();
+  _ruleDiskScopes.clear();
   ReaderImageRepository.instance.clearCache();
   // ignore: invalid_use_of_visible_for_testing_member
   SourceCacheStore.instance.debugReset();
