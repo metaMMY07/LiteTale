@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,7 +13,9 @@ import 'package:wild/pages/home/font_settings_page.dart';
 import 'package:wild/services/imported_fonts.dart';
 import 'package:wild/theme/app_fonts.dart';
 import 'package:wild/theme/imported_font_theme.dart';
+import 'package:wild/theme/ios_glass_theme.dart';
 import 'package:wild/theme/material_you.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -293,5 +296,89 @@ void main() {
       expect(cubit.state.app, isNull);
       expect(tester.takeException(), isNull);
     },
+  );
+
+  testWidgets(
+    'test5图03: iOS 字体设置 uses solid accent pills for both import buttons',
+    (tester) async {
+      final pickGate = Completer<XFile?>();
+      final iosCubit = FontSettingsCubit(
+        store: ImportedFontStore(
+          register: (family, _) async => registrations.add(family),
+        ),
+        pick: () => pickGate.future,
+        read: () async => saved,
+        write: (value) async => saved = value,
+      );
+      await iosCubit.initialize(root.path);
+      addTearDown(iosCubit.close);
+
+      const customAccent = Color(0xFF2B6EF2);
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: iosCubit,
+          child: MaterialApp(
+            theme: iosGlassTheme(Brightness.light, accent: customAccent),
+            home: const FontSettingsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(IosAccentPillButton), findsNWidgets(2));
+      for (final scope in ['app', 'reader']) {
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: find.byKey(ValueKey('font-import-$scope')),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is DecoratedBox &&
+                  widget.decoration is ShapeDecoration,
+            ),
+          ),
+        );
+        final decoration = box.decoration as ShapeDecoration;
+        expect(decoration.shape, isA<StadiumBorder>());
+        expect(decoration.color, customAccent);
+        final resetBtn = find.byKey(ValueKey('font-reset-$scope'));
+        expect(
+          find.descendant(
+            of: resetBtn,
+            matching: find.byType(IosAccentPillButton),
+          ),
+          findsNothing,
+        );
+      }
+
+      // Start importing app font: app shows 正在处理… and reader import button is also disabled while busy.
+      await tester.tap(find.byKey(const ValueKey('font-import-app')));
+      await tester.pump();
+      expect(find.text('正在处理…'), findsOneWidget);
+      final readerCupertinoBtn = tester.widget<CupertinoButton>(
+        find.descendant(
+          of: find.byKey(const ValueKey('font-import-reader')),
+          matching: find.byType(CupertinoButton),
+        ),
+      );
+      expect(readerCupertinoBtn.onPressed, isNull);
+
+      // Complete with invalid font bytes (via runAsync so Isolate/file validation resolves)
+      // to verify error SnackBar feedback still works on iOS.
+      await tester.runAsync(() async {
+        pickGate.complete(
+          XFile.fromData(
+            Uint8List.fromList([1, 2, 3]),
+            name: 'bad.ttf',
+            path: 'bad.ttf',
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(iosCubit.state.busy, isNull);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 }

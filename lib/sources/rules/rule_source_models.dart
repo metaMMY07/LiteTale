@@ -1,6 +1,8 @@
 /// Small, UI-independent models returned by the imported-source rule engine.
 library;
 
+import 'package:wild/services/source_access.dart';
+
 class RuleSourceCapabilities {
   const RuleSourceCapabilities({
     required this.discover,
@@ -148,6 +150,15 @@ class RuleSourceUnsupportedException extends RuleSourceException {
 
 class RuleSourceNetworkException extends RuleSourceException {
   const RuleSourceNetworkException(super.sourceId, super.message);
+}
+
+/// Typed access failure shared with the visible verification UI. It remains a
+/// [RuleSourceNetworkException] so existing callers keep their fallback path.
+class RuleSourceAccessException extends RuleSourceNetworkException {
+  RuleSourceAccessException(String sourceId, this.issue)
+    : super(sourceId, issue.message.isEmpty ? '原站访问需要处理。' : issue.message);
+
+  final SourceAccessIssue issue;
 }
 
 class RuleSourceLimitException extends RuleSourceException {

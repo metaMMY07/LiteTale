@@ -140,23 +140,94 @@ class ReadingStatisticsState {
 
 @immutable
 class ReadingStatisticsSnapshot {
-  ReadingStatisticsSnapshot._(List<ReadingStatisticsEvent> sourceEvents)
-    : events = List.unmodifiable(sourceEvents),
-      sessionCount =
-          sourceEvents
-              .where(
-                (event) => event.kind == ReadingStatisticsEventKind.session,
-              )
-              .length,
-      totalSeconds = sourceEvents
-          .where((event) => event.kind == ReadingStatisticsEventKind.duration)
-          .fold<int>(0, (sum, event) => sum + event.seconds),
-      secondsByDay = _groupByDay(sourceEvents),
-      secondsByHour = _groupByHour(sourceEvents),
-      secondsByBook = _groupByBook(sourceEvents),
-      sessionsByBook = _sessionCountsByBook(sourceEvents),
-      secondsByDayAndBook = _groupByDayAndBook(sourceEvents),
-      titlesByBook = _titlesByBook(sourceEvents);
+  const ReadingStatisticsSnapshot._({
+    required this.events,
+    required this.sessionCount,
+    required this.totalSeconds,
+    required this.secondsByDay,
+    required this.secondsByHour,
+    required this.secondsByBook,
+    required this.sessionsByBook,
+    required this.secondsByDayAndBook,
+    required this.secondsByDayAndHour,
+    required this.titlesByBook,
+  });
+
+  factory ReadingStatisticsSnapshot._fromEvents(
+    List<ReadingStatisticsEvent> sourceEvents,
+  ) {
+    var sessionCount = 0;
+    var totalSeconds = 0;
+    final secondsByDay = <DateTime, int>{};
+    final secondsByHour = <int, int>{};
+    final secondsByBook = <String, int>{};
+    final sessionsByBook = <String, int>{};
+    final secondsByDayAndBook = <DateTime, Map<String, int>>{};
+    final secondsByDayAndHour = <DateTime, Map<int, int>>{};
+    final titlesByBook = <String, String>{};
+    for (final event in sourceEvents) {
+      if (event.title.isNotEmpty) titlesByBook[event.bookId] = event.title;
+      if (event.kind == ReadingStatisticsEventKind.session) {
+        sessionCount++;
+        sessionsByBook.update(
+          event.bookId,
+          (value) => value + 1,
+          ifAbsent: () => 1,
+        );
+        continue;
+      }
+      totalSeconds += event.seconds;
+      final day = _dateOnly(event.occurredAt);
+      final hour = event.occurredAt.hour;
+      secondsByDay.update(
+        day,
+        (value) => value + event.seconds,
+        ifAbsent: () => event.seconds,
+      );
+      secondsByHour.update(
+        hour,
+        (value) => value + event.seconds,
+        ifAbsent: () => event.seconds,
+      );
+      secondsByBook.update(
+        event.bookId,
+        (value) => value + event.seconds,
+        ifAbsent: () => event.seconds,
+      );
+      secondsByDayAndBook
+          .putIfAbsent(day, () => <String, int>{})
+          .update(
+            event.bookId,
+            (value) => value + event.seconds,
+            ifAbsent: () => event.seconds,
+          );
+      secondsByDayAndHour
+          .putIfAbsent(day, () => <int, int>{})
+          .update(
+            hour,
+            (value) => value + event.seconds,
+            ifAbsent: () => event.seconds,
+          );
+    }
+    return ReadingStatisticsSnapshot._(
+      events: sourceEvents,
+      sessionCount: sessionCount,
+      totalSeconds: totalSeconds,
+      secondsByDay: Map.unmodifiable(secondsByDay),
+      secondsByHour: Map.unmodifiable(secondsByHour),
+      secondsByBook: Map.unmodifiable(secondsByBook),
+      sessionsByBook: Map.unmodifiable(sessionsByBook),
+      secondsByDayAndBook: Map<DateTime, Map<String, int>>.unmodifiable({
+        for (final entry in secondsByDayAndBook.entries)
+          entry.key: Map<String, int>.unmodifiable(entry.value),
+      }),
+      secondsByDayAndHour: Map<DateTime, Map<int, int>>.unmodifiable({
+        for (final entry in secondsByDayAndHour.entries)
+          entry.key: Map<int, int>.unmodifiable(entry.value),
+      }),
+      titlesByBook: Map.unmodifiable(titlesByBook),
+    );
+  }
 
   final List<ReadingStatisticsEvent> events;
   final int sessionCount;
@@ -166,6 +237,7 @@ class ReadingStatisticsSnapshot {
   final Map<String, int> secondsByBook;
   final Map<String, int> sessionsByBook;
   final Map<DateTime, Map<String, int>> secondsByDayAndBook;
+  final Map<DateTime, Map<int, int>> secondsByDayAndHour;
   final Map<String, String> titlesByBook;
 
   int get activeDays => secondsByDay.values.where((value) => value > 0).length;
@@ -173,91 +245,8 @@ class ReadingStatisticsSnapshot {
 
   int secondsForDay(DateTime date) => secondsByDay[_dateOnly(date)] ?? 0;
 
-  static Map<DateTime, int> _groupByDay(List<ReadingStatisticsEvent> events) {
-    final result = <DateTime, int>{};
-    for (final event in events) {
-      if (event.kind == ReadingStatisticsEventKind.duration) {
-        final day = _dateOnly(event.occurredAt);
-        result.update(
-          day,
-          (value) => value + event.seconds,
-          ifAbsent: () => event.seconds,
-        );
-      }
-    }
-    return Map.unmodifiable(result);
-  }
-
-  static Map<int, int> _groupByHour(List<ReadingStatisticsEvent> events) {
-    final result = <int, int>{};
-    for (final event in events) {
-      if (event.kind == ReadingStatisticsEventKind.duration) {
-        final hour = event.occurredAt.hour;
-        result.update(
-          hour,
-          (value) => value + event.seconds,
-          ifAbsent: () => event.seconds,
-        );
-      }
-    }
-    return Map.unmodifiable(result);
-  }
-
-  static Map<String, int> _groupByBook(List<ReadingStatisticsEvent> events) {
-    final result = <String, int>{};
-    for (final event in events) {
-      if (event.kind == ReadingStatisticsEventKind.duration) {
-        result.update(
-          event.bookId,
-          (value) => value + event.seconds,
-          ifAbsent: () => event.seconds,
-        );
-      }
-    }
-    return Map.unmodifiable(result);
-  }
-
-  static Map<String, int> _sessionCountsByBook(
-    List<ReadingStatisticsEvent> events,
-  ) {
-    final result = <String, int>{};
-    for (final event in events) {
-      if (event.kind == ReadingStatisticsEventKind.session) {
-        result.update(event.bookId, (value) => value + 1, ifAbsent: () => 1);
-      }
-    }
-    return Map.unmodifiable(result);
-  }
-
-  static Map<DateTime, Map<String, int>> _groupByDayAndBook(
-    List<ReadingStatisticsEvent> events,
-  ) {
-    final result = <DateTime, Map<String, int>>{};
-    for (final event in events) {
-      if (event.kind != ReadingStatisticsEventKind.duration) continue;
-      final day = _dateOnly(event.occurredAt);
-      final values = result.putIfAbsent(day, () => <String, int>{});
-      values.update(
-        event.bookId,
-        (value) => value + event.seconds,
-        ifAbsent: () => event.seconds,
-      );
-    }
-    return Map<DateTime, Map<String, int>>.unmodifiable({
-      for (final entry in result.entries)
-        entry.key: Map<String, int>.unmodifiable(entry.value),
-    });
-  }
-
-  static Map<String, String> _titlesByBook(
-    List<ReadingStatisticsEvent> events,
-  ) {
-    final result = <String, String>{};
-    for (final event in events) {
-      if (event.title.isNotEmpty) result[event.bookId] = event.title;
-    }
-    return Map.unmodifiable(result);
-  }
+  Map<int, int> hoursForDay(DateTime date) =>
+      secondsByDayAndHour[_dateOnly(date)] ?? const <int, int>{};
 }
 
 class _SessionProgress {
@@ -283,6 +272,8 @@ class ReadingStatisticsCubit extends Cubit<ReadingStatisticsState> {
   final Future<void> Function(String value) _write;
   final DateTime Function() _clock;
   final Map<String, _SessionProgress> _activeSessions = {};
+  final Map<String, ReadingStatisticsSnapshot> _snapshotCache = {};
+  List<ReadingStatisticsEvent>? _snapshotCacheEvents;
   Future<void> _saveQueue = Future<void>.value();
   Future<void>? _initializeFuture;
   int _idSequence = 0;
@@ -456,13 +447,29 @@ class ReadingStatisticsCubit extends Cubit<ReadingStatisticsState> {
   }
 
   ReadingStatisticsSnapshot snapshot({SourceId? source}) {
-    final events =
+    final events = state.events;
+    if (!identical(_snapshotCacheEvents, events)) {
+      _snapshotCache.clear();
+      _snapshotCacheEvents = events;
+    }
+    final key = source?.name ?? '';
+    final cached = _snapshotCache.remove(key);
+    if (cached != null) {
+      _snapshotCache[key] = cached;
+      return cached;
+    }
+    final selected =
         source == null
-            ? state.events
-            : state.events
-                .where((event) => event.source == source.name)
-                .toList(growable: false);
-    return ReadingStatisticsSnapshot._(events);
+            ? events
+            : List<ReadingStatisticsEvent>.unmodifiable(
+              events.where((event) => event.source == source.name),
+            );
+    final result = ReadingStatisticsSnapshot._fromEvents(selected);
+    _snapshotCache[key] = result;
+    if (_snapshotCache.length > 3) {
+      _snapshotCache.remove(_snapshotCache.keys.first);
+    }
+    return result;
   }
 
   String exportJson({SourceId? source}) {
