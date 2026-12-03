@@ -4,15 +4,19 @@
   <p>基于 Wild 的 Android 与 iOS 轻小说阅读器</p>
 
 [![license](https://img.shields.io/github/license/metaMMY07/LiteTale)](LICENSE)
-[![release](https://img.shields.io/badge/release-v1.2.8-blue)](https://github.com/metaMMY07/LiteTale/releases)
+[![release](https://img.shields.io/badge/release-v1.2.8--optimized-blue)](https://github.com/metaMMY07/LiteTale/releases)
 [![downloads](https://img.shields.io/github/downloads/metaMMY07/LiteTale/total)](https://github.com/metaMMY07/LiteTale/releases)
 </div>
 
-## 最新正式版 LiteTale 1.2.8（2026-12-02）
+## 最新版本 LiteTale 1.2.8 优化版（2026-12-03）
 
-[Android 手机／平板 APK](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.8/LiteTale-v1.2.8-android-arm64-v8a.apk) · [iPhone／iPad IPA（未签名）](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.8/LiteTale-v1.2.8-ios-unsigned.ipa)
+[Android 手机／平板 APK](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.8-optimized/LiteTale-v1.2.8-optimized-android-arm64-v8a.apk) · [iPhone／iPad IPA（未签名）](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.8-optimized/LiteTale-v1.2.8-optimized-ios-unsigned.ipa)
 
 iOS 安装包需要自行签名后安装。
+
+### 更新内容
+
+- 优化缓存
 
 ### 界面预览
 
