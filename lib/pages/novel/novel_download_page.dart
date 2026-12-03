@@ -1,12 +1,17 @@
+import 'package:wild/widgets/platform_controls.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:flutter/material.dart';
-import 'package:wild/widgets/expressive_loading_indicator.dart';
+import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/pages/novel/novel_download_cubit.dart';
-import 'package:wild/widgets/cached_image.dart';
+import 'package:wild/widgets/book_cover_image.dart';
 import 'package:wild/pages/novel/novel_download_info_page.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart' as w8;
+import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
 
 class NovelDownloadPage extends StatelessWidget {
@@ -26,43 +31,79 @@ class _NovelDownloadContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('下载'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: '重置失败下载',
-            onPressed: () async {
-              try {
-                await w8.resetFailDownloads();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('已重置所有失败的下载'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                  // 刷新下载列表
-                  context.read<NovelDownloadCubit>().loadDownloads();
-                }
-              } catch (e, s) {
-                print("reset fail downloads error: $e, $s");
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('重置失败: $e'),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                }
-              }
-            },
-          ),
-        ],
-      ),
+    return IosTopBarScaffold(
+      appBar:
+          usesAppleGlass
+              ? settingsAppBar(
+                context,
+                '离线下载',
+                actions: [
+                  AppIconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: '重置失败下载',
+                    onPressed: () async {
+                      try {
+                        await w8.resetFailDownloads();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('已重置所有失败的下载'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                          context.read<NovelDownloadCubit>().loadDownloads();
+                        }
+                      } catch (e, s) {
+                        debugPrint('reset fail downloads error: $e, $s');
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('重置失败: $e'),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ],
+              )
+              : AppBar(
+                title: const Text('下载'),
+                actions: [
+                  AppIconButton(
+                    icon: const Icon(Icons.refresh),
+                    tooltip: '重置失败下载',
+                    onPressed: () async {
+                      try {
+                        await w8.resetFailDownloads();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('已重置所有失败的下载'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                          // 刷新下载列表
+                          context.read<NovelDownloadCubit>().loadDownloads();
+                        }
+                      } catch (e, s) {
+                        debugPrint('reset fail downloads error: $e, $s');
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('重置失败: $e'),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
       body: BlocBuilder<NovelDownloadCubit, NovelDownloadState>(
-        builder: (context, state) {
+        builder: (pageContext, state) {
           if (state.isLoading) {
             return const CenteredLoadingIndicator();
           }
@@ -74,9 +115,9 @@ class _NovelDownloadContent extends StatelessWidget {
                 children: [
                   Text(state.error!),
                   const SizedBox(height: 16),
-                  ElevatedButton(
+                  AppButton.elevated(
                     onPressed: () {
-                      context.read<NovelDownloadCubit>().loadDownloads();
+                      pageContext.read<NovelDownloadCubit>().loadDownloads();
                     },
                     child: const Text('重试'),
                   ),
@@ -95,109 +136,114 @@ class _NovelDownloadContent extends StatelessWidget {
             itemCount: state.downloads.length,
             itemBuilder: (context, index) {
               final download = state.downloads[index];
-              return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: InkWell(
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      HorizontalCoverPageRoute(
-                        builder:
-                            (context) => NovelDownloadInfoPage(
-                              novelId: download.novelId,
-                            ),
-                      ),
+              final row = InkWell(
+                onTap: () async {
+                  await pushAndWaitForPageExit(
+                    pageContext,
+                    HorizontalCoverPageRoute<void>(
+                      builder:
+                          (context) =>
+                              NovelDownloadInfoPage(novelId: download.novelId),
+                    ),
+                  );
+                  if (pageContext.mounted) {
+                    await pageContext.read<NovelDownloadCubit>().loadDownloads(
+                      keepVisible: true,
                     );
-                    if (context.mounted) {
-                      context.read<NovelDownloadCubit>().loadDownloads();
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        ClipRRect(
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: BookCoverImage(
+                          url: download.coverUrl,
+                          source: sourceOf(download.novelId),
+                          width: 80,
+                          height: 120,
+                          fit: BoxFit.cover,
                           borderRadius: BorderRadius.circular(8),
-                          child: CachedImage(
-                            url: download.coverUrl,
-                            source: sourceOf(download.novelId),
-                            width: 80,
-                            height: 120,
-                            fit: BoxFit.cover,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                download.novelName,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              download.novelName,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                download.author,
-                                style: TextStyle(
-                                  fontSize: 14,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              download.author,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.grey[600],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.book_outlined,
+                                  size: 16,
                                   color: Colors.grey[600],
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.book_outlined,
-                                    size: 16,
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${download.downloadChapterCount}/${download.chooseChapterCount} 章节',
+                                  style: TextStyle(
+                                    fontSize: 14,
                                     color: Colors.grey[600],
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${download.downloadChapterCount}/${download.chooseChapterCount} 章节',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Colors.grey[600],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.download_outlined,
+                                  size: 16,
+                                  color: Colors.grey[600],
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _getStatusText(download.downloadStatus),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: _getStatusColor(
+                                      download.downloadStatus,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.download_outlined,
-                                    size: 16,
-                                    color: Colors.grey[600],
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _getStatusText(download.downloadStatus),
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: _getStatusColor(
-                                        download.downloadStatus,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        _buildStatusIcon(download.downloadStatus),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildStatusIcon(download.downloadStatus),
+                    ],
                   ),
                 ),
+              );
+              const margin = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+              return IosSolidCard(
+                margin: margin,
+                clipBehavior: Clip.hardEdge,
+                pressFeedback: true,
+                child: row,
               );
             },
           );
