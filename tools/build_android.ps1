@@ -31,14 +31,28 @@ $dependencyExit = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 $dependencyOutput | ForEach-Object { Write-Output $_ }
 if ($dependencyExit -ne 0) {
-    # Android builds work without desktop plugin symlinks on this machine.
-    # Never suppress a dependency resolution failure.
+    # A desktop symlink failure occurs before Flutter writes Android's Java
+    # registrant. Metadata alone does not mean plugins have been registered.
     $dependencyText = $dependencyOutput -join "`n"
     if ($dependencyText -notmatch 'Got dependencies!' -or $dependencyText -notmatch 'symlink support' -or !(Test-Path '.dart_tool\package_config.json') -or !(Test-Path '.flutter-plugins-dependencies')) {
         throw 'Flutter dependencies were not resolved.'
     }
-    Write-Warning 'Desktop symlinks are unavailable; resolved dependencies and plugin registration are present, so Android build continues with --no-pub.'
+    Write-Warning 'Platform generation was interrupted by desktop symlinks; retrying pub get before building Android.'
+    $ErrorActionPreference = 'Continue'
+    $retryOutput = & "$flutterRoot\bin\flutter.bat" pub get 2>&1
+    $dependencyExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    $retryOutput | ForEach-Object { Write-Output $_ }
+    if ($dependencyExit -ne 0) {
+        throw 'Flutter platform generation failed. Refusing an APK with missing plugin registration.'
+    }
+}
+$registrant = Join-Path $projectRoot 'android\app\src\main\java\io\flutter\plugins\GeneratedPluginRegistrant.java'
+if (!(Test-Path -LiteralPath $registrant) -or !(Select-String -LiteralPath $registrant -SimpleMatch 'class GeneratedPluginRegistrant' -Quiet)) {
+    throw 'Android GeneratedPluginRegistrant is missing. Run flutter pub get successfully before building.'
 }
 & "$flutterRoot\bin\flutter.bat" build apk --release --target-platform android-arm64,android-x64 --split-per-abi --build-name $Version --build-number $BuildNumber --no-pub
 if ($LASTEXITCODE -ne 0) { throw 'Android release build failed.' }
+& python (Join-Path $PSScriptRoot 'verify_android_apks.py') --version $Version --build-number $BuildNumber
+if ($LASTEXITCODE -ne 0) { throw 'Android release APK verification failed.' }
 Write-Output "APKs: $projectRoot\build\app\outputs\flutter-apk"

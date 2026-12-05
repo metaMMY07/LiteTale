@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
+import 'package:wild/services/source_access.dart';
 
 import 'rule_source_definition.dart';
 import 'rule_source_models.dart';
+import 'scoped_rule_transport.dart';
 
 class RuleSourceLimits {
   const RuleSourceLimits({
@@ -69,7 +72,22 @@ abstract interface class RuleSourceTransport {
 /// Default transport disables automatic redirects and reads the body as a
 /// bounded stream. One client per request means a timeout closes that socket.
 class IoRuleSourceTransport implements RuleSourceTransport {
-  const IoRuleSourceTransport();
+  const IoRuleSourceTransport({
+    this.userAgent,
+    this.sourceId = 'rule',
+    this.sourceRevision = 0,
+    this.sessionAuthority,
+  });
+  final String? userAgent;
+  final String sourceId;
+  final int sourceRevision;
+  final SourceSessionAuthority? sessionAuthority;
+
+  SourceSessionScope get _sessionScope => SourceSessionScope(
+    sourceId: sourceId,
+    sourceRevision: sourceRevision,
+    accountGeneration: 0,
+  );
 
   @override
   Future<RuleSourceHttpResponse> get(
@@ -84,6 +102,15 @@ class IoRuleSourceTransport implements RuleSourceTransport {
             ..followRedirects = false
             ..headers['accept'] = 'text/html,application/json;q=0.9,*/*;q=0.5'
             ..headers['accept-encoding'] = 'gzip';
+      final verified = sessionAuthority?.headersFor(_sessionScope, uri);
+      if (verified != null) {
+        request.headers['user-agent'] = verified.userAgent;
+        if (verified.cookieHeader.isNotEmpty) {
+          request.headers['cookie'] = verified.cookieHeader;
+        }
+      } else if (userAgent != null) {
+        request.headers['user-agent'] = userAgent!;
+      }
       final response = await client.send(request);
       final headers = <String, String>{
         for (final entry in response.headers.entries)
@@ -133,13 +160,36 @@ class RuleSourceEngine {
     this.definition, {
     RuleSourceTransport? transport,
     this.limits = const RuleSourceLimits(),
-  }) : transport = transport ?? const IoRuleSourceTransport() {
+    SourceSessionAuthority? sessionAuthority,
+  }) : sessionRevision = definition.hashCode,
+       sessionAuthority = sessionAuthority ?? SourceSessionAuthority.instance,
+       transport =
+           transport ??
+           (Platform.isIOS && definition.importKey != null
+               ? ScopedRuleSourceTransport(
+                 origin: definition.baseUrl,
+                 userAgent: definition.userAgent,
+                 cookiesEnabled: definition.cookieJar,
+                 sourceId: definition.id,
+                 sourceRevision: definition.hashCode,
+                 sessionAuthority:
+                     sessionAuthority ?? SourceSessionAuthority.instance,
+               )
+               : IoRuleSourceTransport(
+                 userAgent: definition.userAgent,
+                 sourceId: definition.id,
+                 sourceRevision: definition.hashCode,
+                 sessionAuthority:
+                     sessionAuthority ?? SourceSessionAuthority.instance,
+               )) {
     limits.validate(definition.id);
   }
 
   final RuleSourceDefinition definition;
   final RuleSourceTransport transport;
   final RuleSourceLimits limits;
+  final int sessionRevision;
+  final SourceSessionAuthority sessionAuthority;
 
   Future<List<RuleSourceBook>> discover() async => (await discoverPage()).items;
 
@@ -229,6 +279,8 @@ class RuleSourceEngine {
         catalogUrl: _optionalUrlField(
           rule.field('catalogUrl'),
           _FieldContext(page, page.root),
+          sameOrigin: true,
+          allowFragment: true,
         ),
       );
     });
@@ -304,23 +356,30 @@ class RuleSourceEngine {
           page.root,
           '正文内容',
         );
-        final sanitized = _sanitizeContent(rawHtml, page.finalUri);
+        final contentField = rule.field('content')!;
+        // Extended Legado @text is already plain text. Do not parse text that
+        // happens to contain angle brackets as executable or structural HTML.
+        final input =
+            contentField.legado != null &&
+                    contentField.kind == RuleValueKind.text
+                ? rawHtml
+                    .split('\n')
+                    .map((line) => '<p>${const HtmlEscape().convert(line)}</p>')
+                    .join()
+                : rawHtml;
+        final sanitized = _sanitizeContent(input, page.finalUri);
         pages.add(sanitized.html);
         images.addAll(sanitized.images);
         count++;
-        final nextValue = _nextValue(rule, page);
-        if (nextValue.isEmpty) break;
+        final next = _nextPageUrl(rule, page);
+        if (next == null) break;
         if (count >= limits.maxPages) {
           throw RuleSourceLimitException(
             definition.id,
             '正文超过 ${limits.maxPages} 页分页上限。',
           );
         }
-        current = _resolveSourceUrl(
-          nextValue,
-          base: page.finalUri,
-          sameOrigin: true,
-        );
+        current = next;
       }
       final uniqueImages = <String, RuleSourceImage>{};
       for (final image in images) {
@@ -356,8 +415,8 @@ class RuleSourceEngine {
         items.add(mapItem(page, item));
       }
       count++;
-      final nextValue = _nextValue(rule, page);
-      if (nextValue.isEmpty) {
+      final next = _nextPageUrl(rule, page);
+      if (next == null) {
         return RulePage(items: items, pagesFetched: count, reachedEnd: true);
       }
       if (count >= limits.maxPages) {
@@ -366,11 +425,7 @@ class RuleSourceEngine {
           '分页超过 ${limits.maxPages} 页上限。',
         );
       }
-      current = _resolveSourceUrl(
-        nextValue,
-        base: page.finalUri,
-        sameOrigin: true,
-      );
+      current = next;
     }
   }
 
@@ -388,18 +443,7 @@ class RuleSourceEngine {
       for (final item in _select(rule.items!.selector, page))
         mapItem(page, item),
     ];
-    final nextValue = _nextValue(rule, page);
-    final next =
-        nextValue.isEmpty
-            ? null
-            : _resolveSourceUrl(
-              nextValue,
-              base: page.finalUri,
-              sameOrigin: true,
-            );
-    if (next != null && next == page.finalUri) {
-      throw RuleSourcePaginationException(definition.id, '分页链接循环：$next');
-    }
+    final next = _nextPageUrl(rule, page);
     return RulePage(
       items: items,
       pagesFetched: 1,
@@ -525,6 +569,51 @@ class RuleSourceEngine {
         }
         continue;
       }
+      final jsonMode = _operationUsesJson(rule);
+      final access = SourceAccessClassifier.classify(
+        statusCode: response.statusCode,
+        headers: response.headers,
+        resource: SourceAccessResource.other,
+        target: current,
+        verificationUri: definition.baseUrl,
+        body: response.bytes,
+        sourceId: definition.id,
+        expectJson: jsonMode,
+      );
+      if (access != null) {
+        throw RuleSourceAccessException(
+          definition.id,
+          access.copyWith(
+            sourceRevision: sessionRevision,
+            accountGeneration: 0,
+            allowedOrigins: [definition.baseUrl],
+            expectedContent:
+                jsonMode
+                    ? SourceExpectedContent.json
+                    : SourceExpectedContent.html,
+          ),
+        );
+      }
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          !jsonMode &&
+          SourceAccessClassifier.looksLikeLoginForm(response.bytes)) {
+        throw RuleSourceAccessException(
+          definition.id,
+          SourceAccessIssue(
+            kind: SourceAccessKind.loginRequired,
+            sourceId: definition.id,
+            sourceRevision: sessionRevision,
+            resource: SourceAccessResource.other,
+            target: current,
+            verificationUri: definition.baseUrl,
+            statusCode: response.statusCode,
+            allowedOrigins: [definition.baseUrl],
+            expectedContent: SourceExpectedContent.html,
+            message: '原站返回了登录页面，请完成登录后继续。',
+          ),
+        );
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw RuleSourceNetworkException(
           definition.id,
@@ -532,7 +621,6 @@ class RuleSourceEngine {
         );
       }
       final text = await _decodeResponse(response);
-      final jsonMode = _operationUsesJson(rule);
       dynamic root;
       if (jsonMode) {
         try {
@@ -585,7 +673,12 @@ class RuleSourceEngine {
     return _resolveSourceUrl(rendered, sameOrigin: true);
   }
 
-  Uri _resolveSourceUrl(String value, {Uri? base, required bool sameOrigin}) {
+  Uri _resolveSourceUrl(
+    String value, {
+    Uri? base,
+    required bool sameOrigin,
+    bool allowFragment = false,
+  }) {
     if (value.trim().isEmpty) {
       throw RuleSourceExtractionException(definition.id, 'URL 为空。');
     }
@@ -605,7 +698,7 @@ class RuleSourceEngine {
     if ((uri.scheme != 'https' && uri.scheme != 'http') ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
-        uri.hasFragment ||
+        (uri.hasFragment && !allowFragment) ||
         _isLocalHost(uri.host)) {
       throw RuleSourceUnsupportedException(
         definition.id,
@@ -618,30 +711,54 @@ class RuleSourceEngine {
         '拒绝访问书源站点以外的 URL：$value',
       );
     }
-    return uri;
+    // Fragments select a location within a document, never a network resource.
+    // Only catalog and pagination navigation opt in; image/identity URLs retain
+    // the strict default policy above.
+    return allowFragment ? uri.removeFragment() : uri;
   }
 
   String _checkedResultUrl(String value) =>
       _resolveSourceUrl(value, sameOrigin: true).toString();
 
-  String _optionalUrlField(RuleField? field, _FieldContext context) {
+  String _optionalUrlField(
+    RuleField? field,
+    _FieldContext context, {
+    bool sameOrigin = false,
+    bool allowFragment = false,
+  }) {
     final value = _fieldValue(field, context, sourceId: definition.id);
     if (value.isEmpty) return '';
     return _resolveSourceUrl(
       value,
       base: context.page.finalUri,
-      sameOrigin: false,
+      sameOrigin: sameOrigin,
+      allowFragment: allowFragment,
     ).toString();
   }
 
-  String _nextValue(RuleOperation rule, _PageContext page) {
+  Uri? _nextPageUrl(RuleOperation rule, _PageContext page) {
     final field = rule.next;
-    if (field == null) return '';
-    return _fieldValue(
-      field,
-      _FieldContext(page, page.root),
-      sourceId: definition.id,
-    ).trim();
+    if (field == null) return null;
+    final value =
+        _fieldValue(
+          field,
+          _FieldContext(page, page.root),
+          sourceId: definition.id,
+        ).trim();
+    if (value.isEmpty) return null;
+    final next = _resolveSourceUrl(
+      value,
+      base: page.finalUri,
+      sameOrigin: true,
+      allowFragment: true,
+    );
+    if (next == page.finalUri) {
+      // A local anchor cannot advance pagination. End without fetching the
+      // same document again; a plain self-link remains an explicit loop error.
+      if (Uri.parse(value).hasFragment) return null;
+      throw RuleSourcePaginationException(definition.id, '分页链接循环：$next');
+    }
+    return next;
   }
 
   String _requiredField(
@@ -674,6 +791,12 @@ class RuleSourceEngine {
     required String sourceId,
   }) {
     if (field == null) return '';
+    if (field.legado != null) {
+      final root = context.item ?? context.page.root;
+      return root is dom.Node
+          ? field.legado!.extract(root, first: field.asUrl)
+          : '';
+    }
     final nodes =
         _select(field.selector, context.page, context.item)
             .where(
@@ -713,6 +836,9 @@ class RuleSourceEngine {
       return _selectJsonPath(target, selector.expression);
     }
     final target = item ?? page.root;
+    if (selector.legado != null) {
+      return target is dom.Node ? selector.legado!.select(target) : const [];
+    }
     if (selector.expression == ':scope') {
       if (target is dom.Element) return [target];
       if (target is dom.Document && target.documentElement != null) {

@@ -1,13 +1,30 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/settings/reading_statistics.dart';
 import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/sources/book_source.dart';
-import 'package:wild/theme/horizontal_page_transitions.dart';
-import 'package:wild/widgets/expressive_loading_indicator.dart';
+import 'package:wild/widgets/app_loading_indicator.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
+import 'package:wild/widgets/platform_controls.dart';
+
+class _SourceFilterChoice {
+  const _SourceFilterChoice(this.source);
+  final SourceId? source;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _SourceFilterChoice && other.source == source;
+
+  @override
+  int get hashCode => source.hashCode;
+}
 
 class ReadingStatisticsPage extends StatefulWidget {
   const ReadingStatisticsPage({super.key});
@@ -17,8 +34,15 @@ class ReadingStatisticsPage extends StatefulWidget {
 }
 
 class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
-  SourceId _source = activeSource.value;
-  DateTime _selectedDate = _dateOnly(DateTime.now());
+  SourceId? _source;
+  late final ValueNotifier<DateTime> _selectedDate = ValueNotifier<DateTime>(
+    _dateOnly(context.read<ReadingStatisticsCubit>().currentTime),
+  );
+
+  List<ReadingStatisticsEvent>? _cachedEvents;
+  SourceId? _cachedSource;
+  bool _hasCachedSnapshot = false;
+  late ReadingStatisticsSnapshot _cachedSnapshot;
 
   @override
   void initState() {
@@ -29,52 +53,105 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
   }
 
   @override
+  void dispose() {
+    _selectedDate.dispose();
+    super.dispose();
+  }
+
+  ReadingStatisticsSnapshot _snapshotFor(
+    ReadingStatisticsCubit cubit,
+    ReadingStatisticsState state,
+  ) {
+    if (!_hasCachedSnapshot ||
+        !identical(_cachedEvents, state.events) ||
+        _cachedSource != _source) {
+      _cachedSnapshot = cubit.snapshot(source: _source);
+      _cachedEvents = state.events;
+      _cachedSource = _source;
+      _hasCachedSnapshot = true;
+    }
+    return _cachedSnapshot;
+  }
+
+  Widget _buildSourceFilterAction(BuildContext context) {
+    final menuButton = Semantics(
+      label: '选择统计书源',
+      button: true,
+      child: AppPopupMenuButton<_SourceFilterChoice>(
+        key: const ValueKey('statistics-source-filter'),
+        tooltip: '选择统计书源',
+        icon: const Icon(Icons.filter_list_rounded),
+        onSelected: (choice) {
+          if (_source != choice.source) {
+            setState(() => _source = choice.source);
+          }
+        },
+        itemBuilder:
+            (context) => [
+              CheckedPopupMenuItem(
+                value: const _SourceFilterChoice(null),
+                checked: _source == null,
+                child: const Text('全部书源'),
+              ),
+              for (final source in SourceId.values)
+                CheckedPopupMenuItem(
+                  value: _SourceFilterChoice(source),
+                  checked: _source == source,
+                  child: Text(source.label),
+                ),
+            ],
+      ),
+    );
+    if (!usesAppleGlass) return menuButton;
+    // Mirror settingsAppBar's 60dp leading slot (16dp start + 44dp circle)
+    // so the title stays centered and the trailing glass menu keeps a 16dp margin.
+    return SizedBox(
+      width: 60,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(end: 16),
+        child: Center(child: SizedBox.square(dimension: 44, child: menuButton)),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocBuilder<ReadingStatisticsCubit, ReadingStatisticsState>(
       builder: (context, state) {
         final cubit = context.read<ReadingStatisticsCubit>();
-        final snapshot = cubit.snapshot(source: _source);
-        return Scaffold(
-          appBar: AppBar(
-            title: const Text('阅读统计'),
-            actions: [
-              PopupMenuButton<SourceId>(
-                tooltip: '选择统计书源',
-                icon: const Icon(Icons.filter_list_rounded),
-                onSelected: (value) => setState(() => _source = value),
-                itemBuilder:
-                    (context) => [
-                      for (final source in SourceId.values)
-                        CheckedPopupMenuItem(
-                          value: source,
-                          checked: source == _source,
-                          child: Text(source.label),
-                        ),
-                    ],
-              ),
-            ],
+        final snapshot = _snapshotFor(cubit, state);
+        final today = _dateOnly(cubit.currentTime);
+        final sourceName = _source?.label ?? '全部书源';
+        return IosTopBarScaffold(
+          appBar: settingsAppBar(
+            context,
+            '阅读统计',
+            actions: [_buildSourceFilterAction(context)],
           ),
           body:
               state.initialized
                   ? _StatisticsOverview(
                     snapshot: snapshot,
-                    sourceName: _source.label,
+                    today: today,
+                    sourceName: sourceName,
                     selectedDate: _selectedDate,
-                    onSelectDate:
-                        (date) => setState(() => _selectedDate = date),
+                    onSelectDate: (date) {
+                      final normalized = _dateOnly(date);
+                      if (_selectedDate.value != normalized) {
+                        _selectedDate.value = normalized;
+                      }
+                    },
                     onOpenDetails:
-                        () => Navigator.of(context).push<void>(
-                          HorizontalCoverPageRoute<void>(
-                            builder:
-                                (_) => ReadingStatisticsDetailPage(
-                                  date: _selectedDate,
-                                  source: _source,
-                                ),
+                        () => openSettingsPage(
+                          context,
+                          ReadingStatisticsDetailPage(
+                            date: _selectedDate.value,
+                            source: _source,
                           ),
                         ),
                     warning: state.warning,
                   )
-                  : const Center(child: ExpressiveLoadingIndicator()),
+                  : const Center(child: AppLoadingIndicator()),
         );
       },
     );
@@ -84,6 +161,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
 class _StatisticsOverview extends StatelessWidget {
   const _StatisticsOverview({
     required this.snapshot,
+    required this.today,
     required this.sourceName,
     required this.selectedDate,
     required this.onSelectDate,
@@ -92,8 +170,9 @@ class _StatisticsOverview extends StatelessWidget {
   });
 
   final ReadingStatisticsSnapshot snapshot;
+  final DateTime today;
   final String sourceName;
-  final DateTime selectedDate;
+  final ValueListenable<DateTime> selectedDate;
   final ValueChanged<DateTime> onSelectDate;
   final VoidCallback onOpenDetails;
   final String? warning;
@@ -101,12 +180,6 @@ class _StatisticsOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final todaysSeconds = snapshot.secondsForDay(selectedDate);
-    final todaysBooks =
-        snapshot.secondsByDayAndBook[selectedDate] ?? const <String, int>{};
-    final rankedBooks =
-        todaysBooks.entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
     return LeftAlignedScrollView(
       topInset: 8,
       bottomInset: 28,
@@ -115,7 +188,12 @@ class _StatisticsOverview extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Text('统计书源：$sourceName'),
+            child: Text(
+              '统计书源：$sourceName',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+            ),
           ),
           if (warning != null) ...[
             _NoticeCard(message: warning!),
@@ -123,132 +201,512 @@ class _StatisticsOverview extends StatelessWidget {
           ],
           _SummaryCard(snapshot: snapshot),
           const SizedBox(height: 14),
-          _SectionCard(
-            title: '阅读活动',
-            subtitle: '本地记录 · 只统计阅读器实际开启的时间',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: (details) {
-                        final date = _heatmapDateAt(
-                          details.localPosition,
-                          Size(constraints.maxWidth, 80),
-                          DateTime.now().subtract(const Duration(days: 364)),
-                        );
-                        if (date != null) onSelectDate(date);
-                      },
-                      child: CustomPaint(
-                        size: Size(constraints.maxWidth, 80),
-                        painter: _HeatmapPainter(
-                          values: snapshot.secondsByDay,
-                          selectedDate: selectedDate,
-                          startDate: _dateOnly(
-                            DateTime.now().subtract(const Duration(days: 364)),
-                          ),
-                          base: settingsSurfaceLayer(
-                            colors,
-                            colors.surfaceContainerHighest,
-                            .14,
-                          ),
-                          active: colors.primary,
-                          outline: colors.onSurface,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: [
-                    Text(
-                      _dateLabel(selectedDate),
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    Text(
-                      _formatDuration(todaysSeconds),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelLarge?.copyWith(color: colors.primary),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                if (rankedBooks.isEmpty)
-                  Text(
-                    '这一天还没有阅读记录。',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  ...rankedBooks
-                      .take(3)
-                      .map(
-                        (entry) => Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  snapshot.titlesByBook[entry.key] ?? entry.key,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                _formatDuration(entry.value),
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(color: colors.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _SectionCard(
-            title: '阅读时段',
-            subtitle: '按一天中的本地时间统计',
-            child: _HourlyChart(values: _hoursForDate(snapshot, selectedDate)),
-          ),
-          const SizedBox(height: 14),
-          _SectionCard(
-            title: '按书籍查看趋势',
-            subtitle: '点击日期可切换统计范围',
-            child: Wrap(
-              spacing: 16,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text('每日、每周与每月阅读时长'),
-                FilledButton.tonalIcon(
-                  onPressed: onOpenDetails,
-                  icon: const Icon(Icons.bar_chart_rounded),
-                  label: const Text('查看详情'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '统计数据只保存在这台设备；没有历史阅读数据时会从今天开始记录。',
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          _StatisticsActivityAndHourly(
+            snapshot: snapshot,
+            today: today,
+            selectedDate: selectedDate,
+            onSelectDate: onSelectDate,
+            onOpenDetails: onOpenDetails,
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StatisticsActivityAndHourly extends StatefulWidget {
+  const _StatisticsActivityAndHourly({
+    required this.snapshot,
+    required this.today,
+    required this.selectedDate,
+    required this.onSelectDate,
+    required this.onOpenDetails,
+  });
+
+  final ReadingStatisticsSnapshot snapshot;
+  final DateTime today;
+  final ValueListenable<DateTime> selectedDate;
+  final ValueChanged<DateTime> onSelectDate;
+  final VoidCallback onOpenDetails;
+
+  @override
+  State<_StatisticsActivityAndHourly> createState() =>
+      _StatisticsActivityAndHourlyState();
+}
+
+class _StatisticsActivityAndHourlyState
+    extends State<_StatisticsActivityAndHourly> {
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return ValueListenableBuilder<DateTime>(
+      valueListenable: widget.selectedDate,
+      builder: (context, selectedDate, _) {
+        final todaysSeconds = widget.snapshot.secondsForDay(selectedDate);
+        final todaysBooks =
+            widget.snapshot.secondsByDayAndBook[selectedDate] ??
+            const <String, int>{};
+        final rankedBooks =
+            todaysBooks.entries.toList()
+              ..sort((a, b) => b.value.compareTo(a.value));
+        final dayHours = widget.snapshot.hoursForDay(selectedDate);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionCard(
+              title: '阅读活动',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ActivityHeatmap(
+                    values: widget.snapshot.secondsByDay,
+                    today: widget.today,
+                    selectedDate: selectedDate,
+                    selectedSeconds: todaysSeconds,
+                    isEmptySnapshot: widget.snapshot.isEmpty,
+                    onSelectDate: widget.onSelectDate,
+                  ),
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    color: colors.outlineVariant.withValues(alpha: .55),
+                  ),
+                  const SizedBox(height: 12),
+                  AnimatedSwitcher(
+                    duration:
+                        reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 150),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeOutCubic,
+                    child: _SelectedDayDetails(
+                      key: ValueKey((
+                        selectedDate,
+                        todaysSeconds,
+                        widget.snapshot,
+                      )),
+                      date: selectedDate,
+                      today: widget.today,
+                      totalSeconds: todaysSeconds,
+                      rankedBooks: rankedBooks,
+                      titlesByBook: widget.snapshot.titlesByBook,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _SectionCard(
+              title: '阅读时段',
+              subtitle: _relativeDayTitle(selectedDate, widget.today),
+              child: _HourlyChart(values: dayHours),
+            ),
+            const SizedBox(height: 14),
+            _SectionCard(
+              title: '按书籍查看趋势',
+              subtitle: '选中日期：${_dateLabel(selectedDate)}',
+              child:
+                  usesAppleGlass
+                      ? IosAccentPillButton(
+                        buttonKey: const ValueKey('statistics-open-details'),
+                        label: '查看详情',
+                        icon: CupertinoIcons.chart_bar,
+                        fullWidth: true,
+                        minHeight: 48,
+                        onPressed: widget.onOpenDetails,
+                      )
+                      : Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppButton.tonalIcon(
+                          onPressed: widget.onOpenDetails,
+                          icon: const Icon(Icons.bar_chart_rounded),
+                          label: const Text('查看详情'),
+                        ),
+                      ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SelectedDayDetails extends StatelessWidget {
+  const _SelectedDayDetails({
+    super.key,
+    required this.date,
+    required this.today,
+    required this.totalSeconds,
+    required this.rankedBooks,
+    required this.titlesByBook,
+  });
+
+  final DateTime date;
+  final DateTime today;
+  final int totalSeconds;
+  final List<MapEntry<String, int>> rankedBooks;
+  final Map<String, String> titlesByBook;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final badgeBackground =
+        usesAppleGlass
+            ? colors.primary.withValues(alpha: .12)
+            : colors.primaryContainer;
+    final badgeForeground =
+        usesAppleGlass ? colors.primary : colors.onPrimaryContainer;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _relativeDayTitle(date, today),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: badgeBackground,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _formatDuration(totalSeconds),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: badgeForeground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (rankedBooks.isEmpty)
+          Text(
+            '这一天还没有阅读记录。',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          )
+        else
+          ...rankedBooks
+              .take(3)
+              .map(
+                (entry) => Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          titlesByBook[entry.key] ?? entry.key,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        _formatDuration(entry.value),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ],
+    );
+  }
+}
+
+class _ActivityHeatmap extends StatelessWidget {
+  const _ActivityHeatmap({
+    required this.values,
+    required this.today,
+    required this.selectedDate,
+    required this.selectedSeconds,
+    required this.isEmptySnapshot,
+    required this.onSelectDate,
+  });
+
+  final Map<DateTime, int> values;
+  final DateTime today;
+  final DateTime selectedDate;
+  final int selectedSeconds;
+  final bool isEmptySnapshot;
+  final ValueChanged<DateTime> onSelectDate;
+
+  static const _days = 365;
+  static const _rows = 7;
+  static const _gutterWidth = 22.0;
+  static const _gutterGap = 6.0;
+  static const _topAxisHeight = 18.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final baseColor =
+        usesAppleGlass
+            ? CupertinoColors.tertiarySystemFill.resolveFrom(context)
+            : Color.alphaBlend(
+              colors.onSurface.withValues(alpha: dark ? .14 : .08),
+              colors.surfaceContainerLow,
+            );
+    final activeColor = colors.primary;
+    final startDate = _dateOnly(
+      today.subtract(const Duration(days: _days - 1)),
+    );
+    final offset = startDate.weekday - 1;
+    final columns = ((offset + _days) / _rows).ceil();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportWidth = math.max(
+          0.0,
+          constraints.maxWidth - _gutterWidth - _gutterGap,
+        );
+        final metrics = _HeatmapMetrics.compute(
+          viewportWidth: viewportWidth,
+          columns: columns,
+          rows: _rows,
+          topAxisHeight: _topAxisHeight,
+        );
+        final monthMarkers = _monthMarkers(startDate, offset, columns);
+        final gridWidget = Semantics(
+          label:
+              '阅读活动热力图，当前选中 ${_dateLabel(selectedDate)}，阅读 ${_formatDuration(selectedSeconds)}',
+          hint: metrics.scrollable ? '点按日期格切换明细，左右滑动查看近一年记录' : '点按日期格切换明细',
+          child: SizedBox(
+            height: metrics.totalHeight,
+            child: SingleChildScrollView(
+              key: const ValueKey('statistics-heatmap-scroll'),
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: GestureDetector(
+                key: const ValueKey('statistics-heatmap-surface'),
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  final date = _heatmapDateAt(
+                    details.localPosition,
+                    metrics,
+                    startDate,
+                    offset,
+                    _days,
+                  );
+                  if (date != null) onSelectDate(date);
+                },
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('statistics-heatmap-paint'),
+                    size: Size(metrics.canvasWidth, metrics.totalHeight),
+                    painter: _HeatmapPainter(
+                      values: values,
+                      selectedDate: selectedDate,
+                      startDate: startDate,
+                      offset: offset,
+                      days: _days,
+                      metrics: metrics,
+                      monthMarkers: monthMarkers,
+                      base: baseColor,
+                      active: activeColor,
+                      outline: colors.onSurface,
+                      innerRing:
+                          usesAppleGlass
+                              ? colors.surface
+                              : colors.surfaceContainerLow,
+                      axisColor: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: _gutterWidth,
+                  height: metrics.totalHeight,
+                  child: _WeekdayGutter(
+                    topOffset: metrics.topAxisHeight,
+                    cell: metrics.cell,
+                    gap: metrics.gap,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: _gutterGap),
+                Expanded(child: gridWidget),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                Text(
+                  isEmptySnapshot ? '开始阅读后，活动格子会逐步点亮' : '近 1 年',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                _HeatmapLegend(
+                  baseColor: baseColor,
+                  activeColor: activeColor,
+                  labelColor: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WeekdayGutter extends StatelessWidget {
+  const _WeekdayGutter({
+    required this.topOffset,
+    required this.cell,
+    required this.gap,
+    required this.color,
+  });
+
+  final double topOffset;
+  final double cell;
+  final double gap;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = <int, String>{0: '一', 2: '三', 4: '五', 6: '日'};
+    return Stack(
+      children: [
+        for (final entry in labels.entries)
+          Positioned(
+            top: topOffset + entry.key * (cell + gap),
+            left: 0,
+            right: 0,
+            height: cell,
+            child: Center(
+              child: Text(
+                entry.value,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(fontSize: 10, height: 1, color: color),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _HeatmapLegend extends StatelessWidget {
+  const _HeatmapLegend({
+    required this.baseColor,
+    required this.activeColor,
+    required this.labelColor,
+  });
+
+  final Color baseColor;
+  final Color activeColor;
+  final Color labelColor;
+
+  @override
+  Widget build(BuildContext context) {
+    const levels = [0.0, .30, .52, .76, 1.0];
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '少',
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: labelColor),
+        ),
+        const SizedBox(width: 6),
+        for (var i = 0; i < levels.length; i++) ...[
+          if (i > 0) const SizedBox(width: 3),
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: Color.lerp(baseColor, activeColor, levels[i]),
+              borderRadius: BorderRadius.circular(2.5),
+            ),
+          ),
+        ],
+        const SizedBox(width: 6),
+        Text(
+          '多',
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: labelColor),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeatmapMetrics {
+  const _HeatmapMetrics({
+    required this.cell,
+    required this.gap,
+    required this.columns,
+    required this.rows,
+    required this.topAxisHeight,
+    required this.canvasWidth,
+    required this.scrollable,
+  });
+
+  final double cell;
+  final double gap;
+  final int columns;
+  final int rows;
+  final double topAxisHeight;
+  final double canvasWidth;
+  final bool scrollable;
+
+  double get totalHeight => topAxisHeight + rows * cell + (rows - 1) * gap;
+
+  factory _HeatmapMetrics.compute({
+    required double viewportWidth,
+    required int columns,
+    required int rows,
+    required double topAxisHeight,
+  }) {
+    final gap = viewportWidth >= 700 ? 3.0 : 4.0;
+    final fitCell =
+        columns > 0 ? (viewportWidth - (columns - 1) * gap) / columns : 15.0;
+    final fitsAll = fitCell >= 13.5;
+    final cell =
+        fitsAll
+            ? fitCell.clamp(13.5, 18.0).toDouble()
+            : (viewportWidth < 300 ? 14.0 : 15.0);
+    final rawWidth = columns * cell + math.max(0, columns - 1) * gap;
+    final canvasWidth = math.max(viewportWidth, rawWidth);
+    return _HeatmapMetrics(
+      cell: cell,
+      gap: gap,
+      columns: columns,
+      rows: rows,
+      topAxisHeight: topAxisHeight,
+      canvasWidth: canvasWidth,
+      scrollable: !fitsAll && rawWidth > viewportWidth + 1,
     );
   }
 }
@@ -274,29 +732,80 @@ class _ReadingStatisticsDetailPageState
     extends State<ReadingStatisticsDetailPage> {
   _StatisticsPeriod _period = _StatisticsPeriod.days;
 
+  List<ReadingStatisticsEvent>? _cachedEvents;
+  SourceId? _cachedSource;
+  bool _hasCachedSnapshot = false;
+  late ReadingStatisticsSnapshot _cachedSnapshot;
+
+  ReadingStatisticsSnapshot? _bucketsSnapshot;
+  DateTime? _bucketsDate;
+  _StatisticsPeriod? _bucketsPeriod;
+  List<_StackBucket> _cachedBuckets = const [];
+
+  ReadingStatisticsSnapshot _snapshotFor(
+    ReadingStatisticsCubit cubit,
+    ReadingStatisticsState state,
+  ) {
+    if (!_hasCachedSnapshot ||
+        !identical(_cachedEvents, state.events) ||
+        _cachedSource != widget.source) {
+      _cachedSnapshot = cubit.snapshot(source: widget.source);
+      _cachedEvents = state.events;
+      _cachedSource = widget.source;
+      _hasCachedSnapshot = true;
+    }
+    return _cachedSnapshot;
+  }
+
+  List<_StackBucket> _bucketsFor(ReadingStatisticsSnapshot snapshot) {
+    final normalized = _dateOnly(widget.date);
+    if (!identical(_bucketsSnapshot, snapshot) ||
+        _bucketsDate != normalized ||
+        _bucketsPeriod != _period) {
+      _cachedBuckets = _makeBuckets(snapshot, normalized, _period);
+      _bucketsSnapshot = snapshot;
+      _bucketsDate = normalized;
+      _bucketsPeriod = _period;
+    }
+    return _cachedBuckets;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final sourceLabel = widget.source?.label ?? '全部书源';
+    final colors = Theme.of(context).colorScheme;
     return BlocBuilder<ReadingStatisticsCubit, ReadingStatisticsState>(
       builder: (context, state) {
-        final snapshot = context.read<ReadingStatisticsCubit>().snapshot(
-          source: widget.source,
+        final snapshot = _snapshotFor(
+          context.read<ReadingStatisticsCubit>(),
+          state,
         );
-        final buckets = _makeBuckets(snapshot, widget.date, _period);
+        final buckets = _bucketsFor(snapshot);
+        final dayHours = snapshot.hoursForDay(widget.date);
         final periodLabel = switch (_period) {
           _StatisticsPeriod.days => '近 7 天',
           _StatisticsPeriod.weeks => '本月各周',
           _StatisticsPeriod.months => '本年各月',
         };
-        return Scaffold(
-          appBar: AppBar(title: const Text('阅读趋势')),
+        return IosTopBarScaffold(
+          appBar: settingsAppBar(context, '阅读趋势'),
           body: LeftAlignedScrollView(
             topInset: 8,
             bottomInset: 24,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: Text(
+                    '统计书源：$sourceLabel',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
                 Center(
-                  child: SegmentedButton<_StatisticsPeriod>(
+                  child: AppSegmentedButton<_StatisticsPeriod>(
                     segments: const [
                       ButtonSegment(
                         value: _StatisticsPeriod.days,
@@ -335,28 +844,25 @@ class _ReadingStatisticsDetailPageState
                 _SectionCard(
                   title: '时间分布',
                   subtitle: '选中日期 · ${_dateLabel(widget.date)}',
-                  child: _HourlyChart(
-                    values: _hoursForDate(snapshot, widget.date),
-                  ),
+                  child: _HourlyChart(values: dayHours),
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
                   title: '统计摘要',
-                  subtitle: '本地累积',
-                  child: Wrap(
-                    spacing: 18,
-                    runSpacing: 12,
-                    children: [
-                      _Metric(
-                        label: '阅读时长',
-                        value: _formatDuration(snapshot.totalSeconds),
-                      ),
-                      _Metric(
-                        label: '阅读会话',
-                        value: '${snapshot.sessionCount} 次',
-                      ),
-                      _Metric(label: '活跃天数', value: '${snapshot.activeDays} 天'),
-                    ],
+                  subtitle: '$sourceLabel · 本地累积',
+                  child: LayoutBuilder(
+                    builder:
+                        (context, constraints) => _MetricsGrid(
+                          constraints: constraints,
+                          totalValue: _formatDuration(snapshot.totalSeconds),
+                          sessionValue: '${snapshot.sessionCount} 次',
+                          daysValue: '${snapshot.activeDays} 天',
+                          totalLabel: '阅读时长',
+                          sessionLabel: '阅读会话',
+                          daysLabel: '活跃天数',
+                          color: colors.onSurface,
+                          mutedColor: colors.onSurfaceVariant,
+                        ),
                   ),
                 ),
               ],
@@ -376,48 +882,128 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final empty = snapshot.isEmpty;
-    return Card(
-      color: colors.secondaryContainer,
+    final valueColor =
+        usesAppleGlass ? colors.onSurface : colors.onSecondaryContainer;
+    final labelColor =
+        usesAppleGlass ? colors.onSurfaceVariant : colors.onSecondaryContainer;
+    return SettingsCard(
+      color: usesAppleGlass ? null : colors.secondaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 520;
-            final metricWidth =
-                wide
-                    ? (constraints.maxWidth - 36) / 3
-                    : (constraints.maxWidth - 16) / 2;
-            return Wrap(
-              spacing: 18,
-              runSpacing: 18,
-              children: [
-                SizedBox(
-                  width: metricWidth,
-                  child: _Metric(
-                    label: '累计阅读',
-                    value: empty ? '—' : _formatDuration(snapshot.totalSeconds),
-                    emphasize: true,
-                  ),
-                ),
-                SizedBox(
-                  width: metricWidth,
-                  child: _Metric(
-                    label: '阅读会话',
-                    value: empty ? '—' : '${snapshot.sessionCount} 次',
-                  ),
-                ),
-                SizedBox(
-                  width: metricWidth,
-                  child: _Metric(
-                    label: '阅读天数',
-                    value: empty ? '—' : '${snapshot.activeDays} 天',
-                  ),
-                ),
-              ],
-            );
-          },
+          builder:
+              (context, constraints) => _MetricsGrid(
+                constraints: constraints,
+                totalValue:
+                    empty ? '—' : _formatDuration(snapshot.totalSeconds),
+                sessionValue: empty ? '—' : '${snapshot.sessionCount} 次',
+                daysValue: empty ? '—' : '${snapshot.activeDays} 天',
+                totalLabel: '累计阅读',
+                sessionLabel: '阅读会话',
+                daysLabel: '阅读天数',
+                color: valueColor,
+                mutedColor: labelColor,
+              ),
         ),
       ),
+    );
+  }
+}
+
+class _MetricsGrid extends StatelessWidget {
+  const _MetricsGrid({
+    required this.constraints,
+    required this.totalValue,
+    required this.sessionValue,
+    required this.daysValue,
+    required this.totalLabel,
+    required this.sessionLabel,
+    required this.daysLabel,
+    required this.color,
+    required this.mutedColor,
+  });
+
+  final BoxConstraints constraints;
+  final String totalValue;
+  final String sessionValue;
+  final String daysValue;
+  final String totalLabel;
+  final String sessionLabel;
+  final String daysLabel;
+  final Color color;
+  final Color mutedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = constraints.maxWidth >= 520;
+    if (wide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _Metric(
+              label: totalLabel,
+              value: totalValue,
+              emphasize: true,
+              valueColor: color,
+              labelColor: mutedColor,
+            ),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: _Metric(
+              label: sessionLabel,
+              value: sessionValue,
+              valueColor: color,
+              labelColor: mutedColor,
+            ),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: _Metric(
+              label: daysLabel,
+              value: daysValue,
+              valueColor: color,
+              labelColor: mutedColor,
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Metric(
+          label: totalLabel,
+          value: totalValue,
+          emphasize: true,
+          valueColor: color,
+          labelColor: mutedColor,
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _Metric(
+                label: sessionLabel,
+                value: sessionValue,
+                valueColor: color,
+                labelColor: mutedColor,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _Metric(
+                label: daysLabel,
+                value: daysValue,
+                valueColor: color,
+                labelColor: mutedColor,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -427,10 +1013,14 @@ class _Metric extends StatelessWidget {
     required this.label,
     required this.value,
     this.emphasize = false,
+    this.valueColor,
+    this.labelColor,
   });
   final String label;
   final String value;
   final bool emphasize;
+  final Color? valueColor;
+  final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -440,20 +1030,26 @@ class _Metric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: colors.onSecondaryContainer),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: labelColor ?? colors.onSecondaryContainer,
+          ),
         ),
         const SizedBox(height: 4),
-        Text(
-          value,
-          style: (emphasize
-                  ? Theme.of(context).textTheme.headlineSmall
-                  : Theme.of(context).textTheme.titleLarge)
-              ?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: colors.onSecondaryContainer,
-              ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            value,
+            maxLines: 1,
+            softWrap: false,
+            style: (emphasize
+                    ? Theme.of(context).textTheme.headlineSmall
+                    : Theme.of(context).textTheme.titleLarge)
+                ?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: valueColor ?? colors.onSecondaryContainer,
+                ),
+          ),
         ),
       ],
     );
@@ -463,19 +1059,23 @@ class _Metric extends StatelessWidget {
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.child,
   });
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    return Card(
-      color: settingsSurfaceLayer(colors, colors.surfaceContainerLow, .04),
+    final subtitleText = subtitle;
+    return SettingsCard(
+      color:
+          usesAppleGlass
+              ? null
+              : settingsSurfaceLayer(colors, colors.surfaceContainerLow, .04),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -487,13 +1087,15 @@ class _SectionCard extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
+            if (subtitleText != null && subtitleText.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                subtitleText,
+                style: textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 14),
             child,
           ],
@@ -510,7 +1112,7 @@ class _NoticeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Card(
+    return SettingsCard(
       color: colors.errorContainer,
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -573,13 +1175,15 @@ class _HourlyChart extends StatelessWidget {
     return SizedBox(
       height: 126,
       width: double.infinity,
-      child: CustomPaint(
-        painter: _HourlyPainter(
-          values: values,
-          bar: colors.primary,
-          selected: colors.tertiary,
-          grid: colors.outlineVariant,
-          label: colors.onSurfaceVariant,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _HourlyPainter(
+            values: values,
+            bar: colors.primary,
+            selected: colors.tertiary,
+            grid: colors.outlineVariant,
+            label: colors.onSurfaceVariant,
+          ),
         ),
       ),
     );
@@ -603,17 +1207,37 @@ class _StackedBookChart extends StatefulWidget {
 
 class _StackedBookChartState extends State<_StackedBookChart> {
   int _selected = -1;
+  late List<String> _books;
+  late List<String> _displayedBooks;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final books =
+  void initState() {
+    super.initState();
+    _recomputeLegend();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StackedBookChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.buckets, widget.buckets)) {
+      _selected = -1;
+      _recomputeLegend();
+    }
+  }
+
+  void _recomputeLegend() {
+    _books =
         <String>{
             for (final bucket in widget.buckets) ...bucket.secondsByBook.keys,
           }.toList()
           ..sort((a, b) => _sumForBook(b).compareTo(_sumForBook(a)));
-    final displayedBooks = books.take(5).toList();
-    if (books.length > 5) displayedBooks.add('__other__');
+    _displayedBooks = _books.take(5).toList();
+    if (_books.length > 5) _displayedBooks.add('__other__');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final palette = [
       colors.primary,
       colors.tertiary,
@@ -649,22 +1273,24 @@ class _StackedBookChartState extends State<_StackedBookChart> {
                 scrollDirection: Axis.horizontal,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTapDown: (details) {
+                  onTapUp: (details) {
                     final index = (details.localPosition.dx /
                             (width / widget.buckets.length))
                         .floor()
                         .clamp(0, widget.buckets.length - 1);
                     setState(() => _selected = index);
                   },
-                  child: CustomPaint(
-                    size: Size(width, 188),
-                    painter: _StackedPainter(
-                      buckets: widget.buckets,
-                      bookIds: displayedBooks,
-                      colors: palette,
-                      labels: colors.onSurfaceVariant,
-                      grid: colors.outlineVariant,
-                      selectedIndex: _selected,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: Size(width, 188),
+                      painter: _StackedPainter(
+                        buckets: widget.buckets,
+                        bookIds: _displayedBooks,
+                        colors: palette,
+                        labels: colors.onSurfaceVariant,
+                        grid: colors.outlineVariant,
+                        selectedIndex: _selected,
+                      ),
                     ),
                   ),
                 ),
@@ -677,18 +1303,18 @@ class _StackedBookChartState extends State<_StackedBookChart> {
           spacing: 14,
           runSpacing: 8,
           children: [
-            for (var i = 0; i < displayedBooks.length; i++)
+            for (var i = 0; i < _displayedBooks.length; i++)
               _LegendItem(
                 color: palette[i],
                 label:
-                    displayedBooks[i] == '__other__'
+                    _displayedBooks[i] == '__other__'
                         ? '其他书籍'
-                        : (widget.titles[displayedBooks[i]] ??
-                            displayedBooks[i]),
+                        : (widget.titles[_displayedBooks[i]] ??
+                            _displayedBooks[i]),
               ),
           ],
         ),
-        if (books.isEmpty) const _EmptyChart(message: '没有书籍阅读时长。'),
+        if (_books.isEmpty) const _EmptyChart(message: '没有书籍阅读时长。'),
       ],
     );
   }
@@ -730,53 +1356,112 @@ class _LegendItem extends StatelessWidget {
   );
 }
 
+class _MonthMarker {
+  const _MonthMarker(this.column, this.label);
+  final int column;
+  final String label;
+}
+
+List<_MonthMarker> _monthMarkers(DateTime start, int offset, int columns) {
+  final markers = <_MonthMarker>[];
+  var lastMonth = -1;
+  var lastCol = -4;
+  for (var col = 0; col < columns; col++) {
+    for (var row = 0; row < 7; row++) {
+      final index = col * 7 + row - offset;
+      if (index < 0 || index >= 365) continue;
+      final date = start.add(Duration(days: index));
+      if (date.month != lastMonth && (date.day <= 7 || col == 0)) {
+        lastMonth = date.month;
+        if (col - lastCol >= 3) {
+          markers.add(_MonthMarker(col, '${date.month}月'));
+          lastCol = col;
+        }
+        break;
+      }
+    }
+  }
+  return markers;
+}
+
 class _HeatmapPainter extends CustomPainter {
   _HeatmapPainter({
     required this.values,
     required this.selectedDate,
     required this.startDate,
+    required this.offset,
+    required this.days,
+    required this.metrics,
+    required this.monthMarkers,
     required this.base,
     required this.active,
     required this.outline,
+    required this.innerRing,
+    required this.axisColor,
   });
+
   final Map<DateTime, int> values;
   final DateTime selectedDate;
   final DateTime startDate;
+  final int offset;
+  final int days;
+  final _HeatmapMetrics metrics;
+  final List<_MonthMarker> monthMarkers;
   final Color base;
   final Color active;
   final Color outline;
+  final Color innerRing;
+  final Color axisColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const rows = 7;
-    const gap = 2.0;
-    const days = 365;
     final start = _dateOnly(startDate);
-    final offset = start.weekday - 1;
-    final columns = ((offset + days) / rows).ceil();
-    final cell = math.min(
-      (size.width - (columns - 1) * gap) / columns,
-      (size.height - (rows - 1) * gap) / rows,
-    );
-    final paint = Paint();
+    final selected = _dateOnly(selectedDate);
+    final pitch = metrics.cell + metrics.gap;
+    final cell = metrics.cell;
+    final radius = Radius.circular(math.min(4.0, cell * .24));
+
+    for (final marker in monthMarkers) {
+      final x = marker.column * pitch;
+      if (x + 24 > size.width) continue;
+      _drawText(canvas, marker.label, Offset(x, 1), axisColor, fontSize: 10);
+    }
+
+    final fillPaint = Paint()..style = PaintingStyle.fill;
+    RRect? selectedRect;
+
     for (var index = 0; index < days; index++) {
       final date = start.add(Duration(days: index));
-      final col = (offset + index) ~/ rows;
-      final row = (offset + index) % rows;
+      final col = (offset + index) ~/ metrics.rows;
+      final row = (offset + index) % metrics.rows;
       final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(col * (cell + gap), row * (cell + gap), cell, cell),
-        const Radius.circular(2),
+        Rect.fromLTWH(
+          col * pitch,
+          metrics.topAxisHeight + row * pitch,
+          cell,
+          cell,
+        ),
+        radius,
       );
-      final level = _level(values[_dateOnly(date)] ?? 0);
-      paint.color = Color.lerp(base, active, level)!;
-      canvas.drawRRect(rect, paint);
-      if (_dateOnly(date) == _dateOnly(selectedDate)) {
-        paint.color = outline;
-        paint.style = PaintingStyle.stroke;
-        paint.strokeWidth = 1.2;
-        canvas.drawRRect(rect, paint);
-        paint.style = PaintingStyle.fill;
-      }
+      final level = _level(values[date] ?? 0);
+      fillPaint.color = level == 0 ? base : Color.lerp(base, active, level)!;
+      canvas.drawRRect(rect, fillPaint);
+      if (date == selected) selectedRect = rect;
+    }
+
+    if (selectedRect != null) {
+      final innerPaint =
+          Paint()
+            ..color = innerRing
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6;
+      canvas.drawRRect(selectedRect.deflate(1.0), innerPaint);
+      final outerPaint =
+          Paint()
+            ..color = outline
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8;
+      canvas.drawRRect(selectedRect, outerPaint);
     }
   }
 
@@ -785,9 +1470,16 @@ class _HeatmapPainter extends CustomPainter {
       old.values != values ||
       old.selectedDate != selectedDate ||
       old.startDate != startDate ||
+      old.offset != offset ||
+      old.days != days ||
+      old.metrics.cell != metrics.cell ||
+      old.metrics.gap != metrics.gap ||
+      old.metrics.canvasWidth != metrics.canvasWidth ||
       old.base != base ||
       old.active != active ||
-      old.outline != outline;
+      old.outline != outline ||
+      old.innerRing != innerRing ||
+      old.axisColor != axisColor;
 }
 
 class _HourlyPainter extends CustomPainter {
@@ -1049,22 +1741,6 @@ List<_StackBucket> _makeBuckets(
   ];
 }
 
-Map<int, int> _hoursForDate(ReadingStatisticsSnapshot snapshot, DateTime date) {
-  final hours = <int, int>{};
-  final day = _dateOnly(date);
-  for (final event in snapshot.events) {
-    if (event.kind == ReadingStatisticsEventKind.duration &&
-        _dateOnly(event.occurredAt) == day) {
-      hours.update(
-        event.occurredAt.hour,
-        (value) => value + event.seconds,
-        ifAbsent: () => event.seconds,
-      );
-    }
-  }
-  return hours;
-}
-
 int _bucketTotal(_StackBucket bucket, List<String> bookIds) =>
     bookIds.fold<int>(
       0,
@@ -1082,38 +1758,36 @@ int _otherSeconds(_StackBucket bucket, List<String> bookIds) {
       .fold<int>(0, (sum, entry) => sum + entry.value);
 }
 
-DateTime? _heatmapDateAt(Offset position, Size size, DateTime startDate) {
-  const rows = 7;
-  const gap = 2.0;
-  const days = 365;
-  final start = _dateOnly(startDate);
-  final offset = start.weekday - 1;
-  final columns = ((offset + days) / rows).ceil();
-  final cell = math.min(
-    (size.width - (columns - 1) * gap) / columns,
-    (size.height - (rows - 1) * gap) / rows,
-  );
-  if (cell <= 0) return null;
-  final col = (position.dx / (cell + gap)).floor();
-  final row = (position.dy / (cell + gap)).floor();
-  final index = col * rows + row - offset;
+DateTime? _heatmapDateAt(
+  Offset position,
+  _HeatmapMetrics metrics,
+  DateTime startDate,
+  int offset,
+  int days,
+) {
+  if (position.dy < metrics.topAxisHeight) return null;
+  final pitch = metrics.cell + metrics.gap;
+  if (pitch <= 0) return null;
+  final col = (position.dx / pitch).floor();
+  final row = ((position.dy - metrics.topAxisHeight) / pitch).floor();
+  final index = col * metrics.rows + row - offset;
   if (col < 0 ||
-      col >= columns ||
+      col >= metrics.columns ||
       row < 0 ||
-      row >= rows ||
+      row >= metrics.rows ||
       index < 0 ||
       index >= days) {
     return null;
   }
-  return start.add(Duration(days: index));
+  return _dateOnly(startDate).add(Duration(days: index));
 }
 
 double _level(int seconds) {
   if (seconds <= 0) return 0;
-  if (seconds < 600) return .25;
-  if (seconds < 1800) return .45;
-  if (seconds < 3600) return .68;
-  return .92;
+  if (seconds < 600) return .30;
+  if (seconds < 1800) return .52;
+  if (seconds < 3600) return .76;
+  return 1.0;
 }
 
 void _drawText(
@@ -1141,6 +1815,18 @@ void _drawText(
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
 String _dateLabel(DateTime date) => '${date.year}年${date.month}月${date.day}日';
+
+String _relativeDayTitle(DateTime date, DateTime today) {
+  final normalized = _dateOnly(date);
+  final normalizedToday = _dateOnly(today);
+  if (normalized == normalizedToday) {
+    return '今天 · ${normalized.month}月${normalized.day}日';
+  }
+  if (normalized == normalizedToday.subtract(const Duration(days: 1))) {
+    return '昨天 · ${normalized.month}月${normalized.day}日';
+  }
+  return _dateLabel(normalized);
+}
 
 String _formatDuration(int seconds) {
   if (seconds <= 0) return '0 分钟';

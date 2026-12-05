@@ -1,7 +1,14 @@
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/theme/material_you.dart';
+import 'package:wild/settings/settings_widgets.dart';
+import 'package:wild/settings/reader_settings_page.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/theme/ios_glass_theme.dart' show iosHomeTitleStyle;
+import 'package:wild/theme/ios_dock_insets.dart';
 import 'package:wild/pages/auth_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/pages/home/account_page.dart';
@@ -12,6 +19,7 @@ import 'package:wild/pages/novel/novel_download_page.dart';
 import 'package:wild/settings/source_settings_page.dart';
 import 'package:wild/settings/reading_statistics_page.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
+import 'package:wild/widgets/reader_controls.dart';
 
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
@@ -20,6 +28,7 @@ class MorePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<UpdateCubit, UpdateState>(
       builder: (context, state) {
+        if (usesAppleGlass) return _iosPage(context, state);
         if (usesMaterialYou) return _mobilePage(context, state);
         return Scaffold(
           appBar: AppBar(title: const Text('更多')),
@@ -119,180 +128,225 @@ class MorePage extends StatelessWidget {
     );
   }
 
-  Widget _mobilePage(BuildContext context, UpdateState state) {
-    final colors = Theme.of(context).colorScheme;
-    void open(Widget page) =>
-        Navigator.push(context, HorizontalCoverPageRoute(builder: (_) => page));
-    Widget entry(
-      IconData icon,
-      String title,
-      String subtitle,
-      VoidCallback onTap, {
-      Key? key,
-    }) => InkWell(
-      key: key,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 84),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: colors.secondaryContainer,
-                foregroundColor: colors.onSecondaryContainer,
-                child: Icon(icon),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+  Widget _iosPage(BuildContext context, UpdateState state) {
+    final canPop = ModalRoute.of(context)?.canPop ?? false;
+    void open(Widget page) => openSettingsPage(context, page);
+
+    return IosTopBarScaffold(
+      appBar: AppBar(
+        title: const Text('我的', style: iosHomeTitleStyle),
+        centerTitle: true,
+        automaticallyImplyLeading: false,
+        leadingWidth: canPop ? 60 : null,
+        leading:
+            canPop
+                ? Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16),
+                  child: Center(
+                    child: IosReaderBackButton(
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
+                  ),
+                )
+                : null,
+      ),
+      body: RepaintBoundary(
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          child: LeftAlignedScrollView(
+            key: const PageStorageKey('ios-more-scroll'),
+            phoneInset: 16,
+            topInset: 8,
+            bottomInset:
+                20 +
+                MediaQuery.paddingOf(context).bottom -
+                IosDockInsets.bottomOf(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                IosSettingsSection(
+                  key: const ValueKey('more-navigation-card'),
+                  title: '账号',
+                  rows: [
+                    IosSettingsRow(
+                      key: const ValueKey('more-entry-source'),
+                      icon: CupertinoIcons.person_crop_circle,
+                      title: '书源与账号',
+                      onTap: () => open(const SourceSettingsPage()),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              const Icon(Icons.chevron_right_rounded),
-            ],
+                IosSettingsSection(
+                  title: '通用',
+                  rows: [
+                    IosSettingsRow(
+                      icon: CupertinoIcons.book,
+                      title: '阅读',
+                      onTap: () => open(const ReaderSettingsPage()),
+                    ),
+                    IosSettingsRow(
+                      key: const ValueKey('more-entry-display'),
+                      icon: CupertinoIcons.paintbrush,
+                      title: '外观',
+                      onTap:
+                          () => open(const SettingsPage(appearanceOnly: true)),
+                    ),
+                  ],
+                ),
+                IosSettingsSection(
+                  title: '数据',
+                  rows: [
+                    IosSettingsRow(
+                      icon: CupertinoIcons.arrow_down_to_line,
+                      title: '离线下载',
+                      onTap: () => open(const NovelDownloadPage()),
+                    ),
+                    IosSettingsRow(
+                      icon: CupertinoIcons.chart_bar,
+                      title: '阅读统计',
+                      onTap: () => open(const ReadingStatisticsPage()),
+                    ),
+                    IosSettingsRow(
+                      icon: CupertinoIcons.archivebox,
+                      title: '缓存',
+                      onTap: () => open(const CacheSettingsPage()),
+                    ),
+                  ],
+                ),
+                IosSettingsSection(
+                  title: '关于',
+                  rows: [
+                    IosSettingsRow(
+                      key: const ValueKey('more-entry-about'),
+                      icon: CupertinoIcons.info_circle,
+                      title: '应用相关',
+                      value: state.updateInfo == null ? null : '发现新版本',
+                      onTap: () => Navigator.pushNamed(context, '/about'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
 
-    final entries = <Widget>[
-      entry(
-        Icons.download_outlined,
-        '离线下载',
-        '随时继续阅读',
-        () => open(const NovelDownloadPage()),
-      ),
-      entry(
-        Icons.person_outline_rounded,
-        '书源与账号',
-        '管理登录与账户信息',
-        () => open(const SourceSettingsPage()),
-        key: const ValueKey('more-entry-source'),
-      ),
-      entry(
-        Icons.palette_outlined,
-        '显示',
-        '主题、字体与阅读排版',
-        () => open(const SettingsPage()),
-        key: const ValueKey('more-entry-display'),
-      ),
-      entry(
-        Icons.text_fields_rounded,
-        '字体设置',
-        '分别导入界面字体与阅读字体',
-        () => open(const FontSettingsPage()),
-      ),
-      entry(
-        Icons.insights_outlined,
-        '阅读统计',
-        '查看阅读活动与时长',
-        () => open(const ReadingStatisticsPage()),
-      ),
-      entry(
-        Icons.info_outline_rounded,
-        '关于 LiteTale',
-        state.updateInfo == null ? '版本与开源信息' : '发现新版本',
-        () => Navigator.pushNamed(context, '/about'),
-        key: const ValueKey('more-entry-about'),
-      ),
-    ];
+  Widget _mobilePage(BuildContext context, UpdateState state) {
+    final colors = Theme.of(context).colorScheme;
+    void open(Widget page) => openSettingsPage(context, page);
 
     return Scaffold(
       appBar: AppBar(title: const Text('我的')),
-      body: LeftAlignedScrollView(
-        phoneInset: 20,
-        tabletInset: 32,
-        topInset: 12,
-        // The home Scaffold extends beneath its glass navigation bar. Reserve
-        // its inherited inset so the final operation can scroll above the bar.
-        bottomInset: 12 + MediaQuery.paddingOf(context).bottom,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card.filled(
-                    margin: EdgeInsets.zero,
-                    color: colors.primaryContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.auto_stories_rounded,
-                            size: 36,
-                            color: colors.onPrimaryContainer,
-                          ),
-                          const SizedBox(height: 20),
-                          BlocBuilder<AuthCubit, AuthState>(
-                            builder:
-                                (context, auth) => Text(
-                                  activeSource.value == SourceId.wenku8
-                                      ? auth.username ?? '你的阅读空间'
-                                      : '${activeSource.value.label}阅读空间',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.headlineSmall?.copyWith(
-                                    color: colors.onPrimaryContainer,
-                                  ),
-                                ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '收藏喜欢的故事，按自己的节奏阅读。',
-                            style: TextStyle(color: colors.onPrimaryContainer),
+      body: BlocBuilder<AuthCubit, AuthState>(
+        builder:
+            (context, auth) => ListenableBuilder(
+              listenable: Listenable.merge([activeSource, sourceRevision]),
+              builder: (context, _) {
+                final source = activeSource.value;
+                final loggedInName =
+                    source == SourceId.wenku8 &&
+                            auth.status == AuthStatus.authenticated &&
+                            (auth.username?.isNotEmpty ?? false)
+                        ? auth.username!
+                        : null;
+                final sourceSummary =
+                    loggedInName == null
+                        ? source.label
+                        : '${source.label} · $loggedInName';
+                return LeftAlignedScrollView(
+                  key: const PageStorageKey('android-more-scroll'),
+                  phoneInset: 20,
+                  tabletInset: 32,
+                  topInset: 8,
+                  // The home Scaffold extends beneath its navigation bar. Reserve
+                  // its inherited inset so the final row can scroll above the bar.
+                  bottomInset:
+                      20 +
+                      MediaQuery.paddingOf(context).bottom -
+                      IosDockInsets.bottomOf(context),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      MaterialSettingsSection(
+                        title: '账号',
+                        groupKey: const ValueKey('more-navigation-card'),
+                        rows: [
+                          MaterialSettingsRow(
+                            key: const ValueKey('more-entry-source'),
+                            icon: Icons.person_outline_rounded,
+                            title: '书源与账号',
+                            value: sourceSummary,
+                            onTap: () => open(const SourceSettingsPage()),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Card.filled(
-                    key: const ValueKey('more-navigation-card'),
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < entries.length;
-                          index++
-                        ) ...[
-                          if (index > 0)
-                            Divider(
-                              height: 1,
-                              indent: 76,
-                              endIndent: 16,
-                              color: colors.outlineVariant,
-                            ),
-                          entries[index],
+                      MaterialSettingsSection(
+                        title: '通用',
+                        rows: [
+                          MaterialSettingsRow(
+                            key: const ValueKey('more-entry-reader'),
+                            icon: Icons.menu_book_outlined,
+                            title: '阅读',
+                            onTap: () => open(const ReaderSettingsPage()),
+                          ),
+                          MaterialSettingsRow(
+                            key: const ValueKey('more-entry-display'),
+                            icon: Icons.palette_outlined,
+                            title: '外观',
+                            onTap:
+                                () => open(
+                                  const SettingsPage(appearanceOnly: true),
+                                ),
+                          ),
                         ],
-                      ],
-                    ),
+                      ),
+                      MaterialSettingsSection(
+                        title: '数据',
+                        rows: [
+                          MaterialSettingsRow(
+                            key: const ValueKey('more-entry-download'),
+                            icon: Icons.download_outlined,
+                            title: '离线下载',
+                            onTap: () => open(const NovelDownloadPage()),
+                          ),
+                          MaterialSettingsRow(
+                            key: const ValueKey('more-entry-statistics'),
+                            icon: Icons.insights_outlined,
+                            title: '阅读统计',
+                            onTap: () => open(const ReadingStatisticsPage()),
+                          ),
+                          MaterialSettingsRow(
+                            key: const ValueKey('more-entry-cache'),
+                            icon: Icons.cleaning_services_outlined,
+                            title: '缓存',
+                            onTap: () => open(const CacheSettingsPage()),
+                          ),
+                        ],
+                      ),
+                      MaterialSettingsSection(
+                        title: '关于',
+                        rows: [
+                          MaterialSettingsRow(
+                            key: const ValueKey('more-entry-about'),
+                            icon: Icons.info_outline_rounded,
+                            title: '应用相关',
+                            value: state.updateInfo == null ? null : '发现新版本',
+                            valueColor:
+                                state.updateInfo == null
+                                    ? null
+                                    : colors.primary,
+                            onTap: () => Navigator.pushNamed(context, '/about'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
-          ],
-        ),
       ),
     );
   }
