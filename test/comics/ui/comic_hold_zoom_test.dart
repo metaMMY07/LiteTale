@@ -10,7 +10,7 @@ import 'package:wild/widgets/comics/comic_reader_view.dart';
 
 void main() {
   for (final mode in ComicReaderMode.values) {
-    testWidgets('hold zoom follows the finger and restores ${mode.name}', (
+    testWidgets('hold and double-tap share the zoom effect in ${mode.name}', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(400, 700);
@@ -83,22 +83,25 @@ void main() {
       await tester.pumpAndSettle();
 
       final viewer = find.byType(InteractiveViewer).hitTestable();
-      final viewerElement = tester.element(viewer);
-      final holdTransform = find.ancestor(
-        of: find.byElementPredicate((element) => element == viewerElement),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Transform && widget.child is InteractiveViewer,
-        ),
-      );
-      Matrix4 transform() => tester.widget<Transform>(holdTransform).transform;
+      final controller =
+          tester.widget<InteractiveViewer>(viewer).transformationController!;
+      Matrix4 transform() => controller.value;
       double scale() => transform().getMaxScaleOnAxis();
       final origin = tester.getTopLeft(viewer);
       final touch = origin + const Offset(180, 250);
+      Future<void> doubleTap() async {
+        await tester.tapAt(touch);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tapAt(touch);
+        await tester.pump();
+      }
+
       final gesture = await tester.startGesture(touch);
       await tester.pump(kLongPressTimeout);
       expect(scale(), 1);
       await tester.pump(const Duration(milliseconds: 80));
-      expect(scale(), inExclusiveRange(1, 2));
+      final holdScale = scale();
+      expect(holdScale, inExclusiveRange(1, 2));
       expect(
         transform().getTranslation().x,
         closeTo(-180 * (scale() - 1), 0.001),
@@ -151,6 +154,64 @@ void main() {
       await cancelled.cancel();
       await tester.pump();
       expect(scale(), interruptedScale);
+      await tester.pumpAndSettle();
+      expect(transform().isIdentity(), isTrue);
+      expect(menuToggles, 0);
+
+      await doubleTap();
+      expect(scale(), 1);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(scale(), closeTo(holdScale, 0.001));
+      await tester.pumpAndSettle();
+      expect(scale(), 2);
+      expect(transform().getTranslation().x, -180);
+      expect(transform().getTranslation().y, -250);
+
+      final pan = await tester.startGesture(touch);
+      await pan.moveBy(const Offset(30, -30));
+      await pan.moveBy(const Offset(60, -60));
+      await tester.pump(const Duration(milliseconds: 200));
+      await pan.up();
+      await tester.pumpAndSettle();
+      expect(transform().getTranslation().x, greaterThan(-180));
+      expect(transform().getTranslation().y, lessThan(-250));
+      expect(pageIndex, 0);
+
+      final zoomedTransform = transform().clone();
+      await doubleTap();
+      expect(transform(), zoomedTransform);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(scale(), inExclusiveRange(1, 2));
+      await tester.pumpAndSettle();
+      expect(transform().isIdentity(), isTrue);
+      expect(menuToggles, 0);
+
+      await doubleTap();
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.tapAt(touch);
+      await tester.pump(const Duration(milliseconds: 60));
+      final reversingScale = scale();
+      expect(reversingScale, inExclusiveRange(1, 2));
+      await tester.tapAt(touch);
+      await tester.pump();
+      expect(scale(), reversingScale);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(scale(), inExclusiveRange(1, reversingScale));
+      await tester.pumpAndSettle();
+      expect(transform().isIdentity(), isTrue);
+
+      final left = await tester.startGesture(touch - const Offset(40, 40));
+      final right = await tester.startGesture(touch + const Offset(40, 40));
+      for (var step = 0; step < 4; step++) {
+        await left.moveBy(const Offset(-8, -8));
+        await right.moveBy(const Offset(8, 8));
+      }
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+      expect(scale(), greaterThan(1));
+      expect(pageIndex, 0);
+      await doubleTap();
       await tester.pumpAndSettle();
       expect(transform().isIdentity(), isTrue);
       expect(menuToggles, 0);
