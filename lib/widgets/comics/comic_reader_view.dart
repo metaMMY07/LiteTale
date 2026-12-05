@@ -11,7 +11,7 @@ import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/source_access_recovery.dart';
 
 /// Multi-mode comic viewport supporting vertical webtoon strip, horizontal LTR,
-/// and horizontal RTL single-page modes, pinch/double-tap zoom, and inline
+/// and horizontal RTL single-page modes, pinch/double-tap/hold zoom, and inline
 /// per-page recovery when image fetches fail or hit challenges.
 class ComicReaderView extends StatefulWidget {
   const ComicReaderView({
@@ -287,41 +287,47 @@ class ComicReaderViewState extends State<ComicReaderView> {
         onDoubleTapDown:
             (details) => _doubleTapPosition = details.localPosition,
         onDoubleTap: _toggleStripDoubleTapZoom,
-        child: InteractiveViewer(
-          transformationController: _stripZoomController,
-          minScale: 1.0,
-          maxScale: 3.0,
-          panEnabled: _stripZoomed,
-          child: ScrollablePositionedList.builder(
-            itemScrollController: _stripScrollController,
-            itemPositionsListener: _stripPositionsListener,
-            initialScrollIndex: widget.currentPage.clamp(0, pages.length - 1),
-            physics:
-                _stripZoomed
-                    ? const NeverScrollableScrollPhysics()
-                    : const AlwaysScrollableScrollPhysics(),
-            itemCount: count,
-            itemBuilder: (context, index) {
-              if (index == pages.length) {
-                return _ChapterBoundaryFooter(
-                  hasPrevious: widget.hasPreviousChapter,
-                  hasNext: widget.hasNextChapter,
-                  onPrevious: widget.onPreviousChapter,
-                  onNext: widget.onNextChapter,
+        child: _ComicHoldZoom(
+          enabled:
+              !_stripZoomed &&
+              widget.pageStates.values.any((state) => state.data != null),
+          location: (widget.content.chapter.id, widget.currentPage),
+          child: InteractiveViewer(
+            transformationController: _stripZoomController,
+            minScale: 1.0,
+            maxScale: 3.0,
+            panEnabled: _stripZoomed,
+            child: ScrollablePositionedList.builder(
+              itemScrollController: _stripScrollController,
+              itemPositionsListener: _stripPositionsListener,
+              initialScrollIndex: widget.currentPage.clamp(0, pages.length - 1),
+              physics:
+                  _stripZoomed
+                      ? const NeverScrollableScrollPhysics()
+                      : const AlwaysScrollableScrollPhysics(),
+              itemCount: count,
+              itemBuilder: (context, index) {
+                if (index == pages.length) {
+                  return _ChapterBoundaryFooter(
+                    hasPrevious: widget.hasPreviousChapter,
+                    hasNext: widget.hasNextChapter,
+                    onPrevious: widget.onPreviousChapter,
+                    onNext: widget.onNextChapter,
+                  );
+                }
+                return _ComicPageTile(
+                  key: ValueKey('strip-${widget.content.chapter.id}-$index'),
+                  index: index,
+                  total: pages.length,
+                  state: widget.pageStates[index],
+                  broker: widget.broker,
+                  verticalStrip: true,
+                  onRetry: () => widget.onRetryPage(index),
+                  onLoad: () => widget.onLoadPage?.call(index),
+                  onZoomChanged: (_) {},
                 );
-              }
-              return _ComicPageTile(
-                key: ValueKey('strip-${widget.content.chapter.id}-$index'),
-                index: index,
-                total: pages.length,
-                state: widget.pageStates[index],
-                broker: widget.broker,
-                verticalStrip: true,
-                onRetry: () => widget.onRetryPage(index),
-                onLoad: () => widget.onLoadPage?.call(index),
-                onZoomChanged: (_) {},
-              );
-            },
+              },
+            ),
           ),
         ),
       );
@@ -457,6 +463,10 @@ class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
         child: tile,
       );
     }
+    return _ComicHoldZoom(enabled: !_zoomed, child: _buildImageViewer(tile));
+  }
+
+  Widget _buildImageViewer(Widget tile) {
     return InteractiveViewer(
       transformationController: _controller,
       minScale: 1.0,
@@ -498,6 +508,133 @@ class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
             }),
           },
           child: tile,
+        ),
+      ),
+    );
+  }
+}
+
+class _ComicHoldZoom extends StatefulWidget {
+  const _ComicHoldZoom({
+    required this.enabled,
+    required this.child,
+    this.location,
+  });
+
+  final bool enabled;
+  final Widget child;
+  final (String, int)? location;
+
+  @override
+  State<_ComicHoldZoom> createState() => _ComicHoldZoomState();
+}
+
+class _ComicHoldZoomState extends State<_ComicHoldZoom>
+    with SingleTickerProviderStateMixin {
+  static const _scale = 2.0;
+  static const _zoomCurve = Curves.easeOutCubic;
+  late final _zoom = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
+  final _pointers = <int>{};
+  Offset? _lastPosition;
+  Offset _translation = Offset.zero;
+
+  @override
+  void didUpdateWidget(covariant _ComicHoldZoom oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.enabled && !widget.enabled) ||
+        oldWidget.location != widget.location) {
+      _lastPosition = null;
+      _zoom.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  Offset _clampToViewport(Offset translation) {
+    final size = context.size!;
+    return Offset(
+      translation.dx.clamp(size.width * (1 - _scale), 0.0),
+      translation.dy.clamp(size.height * (1 - _scale), 0.0),
+    );
+  }
+
+  void _startZoom(LongPressStartDetails details) {
+    if (!widget.enabled || _pointers.length != 1) return;
+    final position = details.localPosition;
+    setState(() {
+      _lastPosition = position;
+      _translation = _clampToViewport(position * (1 - _scale));
+    });
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _zoom.value = 1;
+    } else {
+      _zoom.animateTo(1, curve: _zoomCurve);
+    }
+  }
+
+  void _moveZoom(LongPressMoveUpdateDetails details) {
+    final previous = _lastPosition;
+    if (previous == null) return;
+    final position = details.localPosition;
+    setState(() {
+      _lastPosition = position;
+      _translation = _clampToViewport(_translation + (position - previous));
+    });
+  }
+
+  void _endZoom() {
+    if (_lastPosition == null) return;
+    _lastPosition = null;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _zoom.reset();
+    } else {
+      _zoom.animateBack(0, curve: _zoomCurve);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (event) {
+        _pointers.add(event.pointer);
+        if (_pointers.length > 1) _endZoom();
+      },
+      onPointerUp: (event) => _pointers.remove(event.pointer),
+      onPointerCancel: (event) {
+        _pointers.remove(event.pointer);
+        _endZoom();
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPressStart: widget.enabled ? _startZoom : null,
+        onLongPressMoveUpdate: widget.enabled ? _moveZoom : null,
+        onLongPressEnd: widget.enabled ? (_) => _endZoom() : null,
+        child: ClipRect(
+          // The temporary transform leaves the list position and pinch zoom intact.
+          child: AnimatedBuilder(
+            animation: _zoom,
+            child: widget.child,
+            builder: (context, child) {
+              final progress = _zoom.value;
+              final scale = 1 + (_scale - 1) * progress;
+              // Scaling the translation keeps the point under the finger
+              // fixed as the zoom animates in.
+              final translation = _translation * progress;
+              return Transform(
+                transform: Matrix4.diagonal3Values(scale, scale, 1)
+                  ..setTranslationRaw(translation.dx, translation.dy, 0),
+                transformHitTests: false,
+                child: child,
+              );
+            },
+          ),
         ),
       ),
     );

@@ -289,6 +289,20 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     }
   }
 
+  Future<void> loadChaptersThrough(int chapterCount) async {
+    final groupId = state.activeGroupId;
+    final generation = _generation;
+    while (!isClosed &&
+        generation == _generation &&
+        groupId == state.activeGroupId &&
+        state.activeGroup.hasMore &&
+        !state.activeGroup.loading &&
+        state.activeGroup.items.length < chapterCount) {
+      await loadChaptersForGroup(groupId);
+      if (state.groups[groupId]?.error != null) return;
+    }
+  }
+
   void toggleSortOrder() {
     emit(state.copyWith(sortReversed: !state.sortReversed));
   }
@@ -314,14 +328,19 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     );
   }
 
-  void selectAllVisible() {
-    final ids = {for (final ch in state.orderedChapters) ch.id};
-    final allSelected =
-        ids.isNotEmpty && state.selectedChapterIds.containsAll(ids);
+  void selectAllVisible(Iterable<ComicChapter> chapters) {
+    final ids = {for (final chapter in chapters) chapter.id};
+    if (ids.isEmpty) return;
+    final selected = {...state.selectedChapterIds};
+    if (selected.containsAll(ids)) {
+      selected.removeAll(ids);
+    } else {
+      selected.addAll(ids);
+    }
     emit(
       state.copyWith(
         selectionMode: true,
-        selectedChapterIds: allSelected ? const {} : ids,
+        selectedChapterIds: selected,
       ),
     );
   }
