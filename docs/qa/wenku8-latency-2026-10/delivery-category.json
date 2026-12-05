@@ -1,0 +1,126 @@
+{
+  "events": [
+    {
+      "event": "tap",
+      "atMs": 18,
+      "x": 966,
+      "y": 368
+    },
+    {
+      "event": "state",
+      "atMs": 112,
+      "path": "/modules/article/search.php",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 454,
+          "body": 458,
+          "interactive": 2994,
+          "dom": 3014,
+          "load": 3177
+        }
+      ]
+    },
+    {
+      "event": "request",
+      "pathname": "/modules/article/tags.php",
+      "type": "Fetch",
+      "atMs": 225
+    },
+    {
+      "event": "state",
+      "atMs": 388,
+      "path": "/modules/article/search.php",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": true,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 454,
+          "body": 458,
+          "interactive": 2994,
+          "dom": 3014,
+          "load": 3177
+        }
+      ]
+    },
+    {
+      "event": "response",
+      "pathname": "/modules/article/tags.php",
+      "status": 200,
+      "atMs": 657,
+      "elapsedMs": 432,
+      "fromDiskCache": false
+    },
+    {
+      "event": "body",
+      "pathname": "/modules/article/tags.php",
+      "atMs": 680,
+      "elapsedMs": 455
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 812
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 812
+    },
+    {
+      "event": "request",
+      "pathname": "/modules/article/tags.php",
+      "type": "Fetch",
+      "atMs": 854
+    },
+    {
+      "event": "response",
+      "pathname": "/modules/article/tags.php",
+      "status": 200,
+      "atMs": 1324,
+      "elapsedMs": 470,
+      "fromDiskCache": false
+    },
+    {
+      "event": "body",
+      "pathname": "/modules/article/tags.php",
+      "atMs": 1340,
+      "elapsedMs": 486
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 1459
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 1459
+    },
+    {
+      "event": "state",
+      "atMs": 1512,
+      "path": "/modules/article/search.php",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 454,
+          "body": 458,
+          "interactive": 2994,
+          "dom": 3014,
+          "load": 3177
+        }
+      ]
+    }
+  ]
+}

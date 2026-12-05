@@ -1,0 +1,15 @@
+{
+  "version": "0.1.19",
+  "versionCode": 4058,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "visualReview": "pending",
+  "networkMode": "temporary-local-proxy",
+  "homeReadySeconds": 2.36,
+  "searchReadySeconds": 12.73,
+  "seaBedSearchResult": true,
+  "detailReadySeconds": 5.45,
+  "seaBedCatalogLoaded": true,
+  "readerInteractionCheckExecuted": true
+}

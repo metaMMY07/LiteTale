@@ -1,0 +1,154 @@
+{
+  "date": "2026-10-12",
+  "version": "0.1.17+52",
+  "status": "partial: wenku8 read flows verified; shelf online read blocked by HTTP 502",
+  "deterministicRegressionPassed": 156,
+  "optionalLiveSkippedInRegressionBatch": 2,
+  "subsequentAnonymousShelfLiveTest": {
+    "passed": false,
+    "httpStatus": 502,
+    "credentialsSent": false,
+    "log": "build/stability-0.1.17/shelf-anonymous-live-final.log"
+  },
+  "otherOptionalNativeAdapterLiveTest": "not run",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "dataCleared": false,
+  "physicalArm64Tested": false,
+  "frameRateMeasured": false,
+  "installedX64Sha256": "f38bcec0638e0799d5e3ead1e11d0eb1e1d11e621cd7242ee0c82f8ce65f5ef3",
+  "checks": {
+    "search": {
+      "version": "0.1.17",
+      "phase": "search",
+      "newLoginSubmitted": false,
+      "credentialsExported": false,
+      "visualReview": "passed: root inspected all referenced public screenshots",
+      "titleSearch": true,
+      "firstResultSeconds": 6.66,
+      "paginationError": false,
+      "cardsAfterScrolling": 6,
+      "distinctCardsAcrossPages": 42,
+      "passed": true
+    },
+    "category": {
+      "version": "0.1.17",
+      "phase": "category",
+      "newLoginSubmitted": false,
+      "credentialsExported": false,
+      "visualReview": "passed: root inspected all referenced public screenshots",
+      "categorySeconds": 2.34,
+      "selectedTag": "恋爱",
+      "cards": 6,
+      "error": false,
+      "passed": true
+    },
+    "detail": {
+      "version": "0.1.17",
+      "phase": "detail",
+      "newLoginSubmitted": false,
+      "credentialsExported": false,
+      "visualReview": "passed: root inspected all referenced public screenshots",
+      "detailSeconds": 6.59,
+      "authorSearch": true,
+      "authorSearchSeconds": 5.62,
+      "readerError": false,
+      "passed": true
+    },
+    "wenku8-tablet": {
+      "installedVersion": "0.1.17",
+      "viewportPixels": [
+        2560,
+        1800
+      ],
+      "tapChangedImage": true,
+      "swipeChangedImage": true,
+      "previousReturnedToTapPage": true,
+      "snapshots": {
+        "before": {
+          "file": "wenku8-tablet-before.png",
+          "sha256": "23e9628e3ba355eeb1f4e8e4ce03cc33d58c4a391be2bdf0ee0ccf0dec956418"
+        },
+        "tap-next": {
+          "file": "wenku8-tablet-tap-next.png",
+          "sha256": "65be30ef7fcda09e9bda10ef50e18e200e68cbb3728def2e1fd1b9c3e313c6e3"
+        },
+        "swipe-next": {
+          "file": "wenku8-tablet-swipe-next.png",
+          "sha256": "c194bed35fa540d77246bbac9e42137eefd56cf9f8dc066c30108c83d90d8e56"
+        },
+        "tap-previous": {
+          "file": "wenku8-tablet-tap-previous.png",
+          "sha256": "65be30ef7fcda09e9bda10ef50e18e200e68cbb3728def2e1fd1b9c3e313c6e3"
+        }
+      },
+      "visualReview": "passed: root inspected all referenced public screenshots",
+      "performanceMeasurement": false,
+      "credentialsRecorded": false
+    },
+    "shelf": {
+      "version": "0.1.17",
+      "phase": "shelf",
+      "newLoginSubmitted": false,
+      "credentialsExported": false,
+      "visualReview": "passed: root inspected all referenced public screenshots",
+      "shelfLoginMarkerBefore": true,
+      "errorSettledSeconds": 2.33,
+      "service502": true,
+      "misleadingSignIn": false,
+      "shelfLoginMarkerAfter": true,
+      "wenku8LoginMarker": true,
+      "passed": true,
+      "passedScope": "bounded service error, retained local login markers, and switching back to wenku8",
+      "onlineReadingVerified": false
+    },
+    "restore": {
+      "version": "0.1.17",
+      "phase": "restore",
+      "newLoginSubmitted": false,
+      "credentialsExported": false,
+      "visualReview": "passed: root inspected all referenced public screenshots",
+      "wenku8LoginMarker": true,
+      "homeAfterRestart": true,
+      "passed": true
+    }
+  },
+  "restored": {
+    "source": "wenku8",
+    "categoryRestored": "校园",
+    "sortModeRestored": "更新",
+    "recommendationRestored": true,
+    "credentialsExported": false,
+    "displaySize": "Physical size: 1080x2400\r\nOverride size: 2560x1800",
+    "displayDensity": "Physical density: 420\r\nOverride density: 320",
+    "fontScale": "1.0",
+    "autoRotate": "1",
+    "rotation": "0"
+  },
+  "artifacts": [
+    {
+      "abi": "arm64-v8a",
+      "version": "0.1.17",
+      "versionCode": 2052,
+      "sha256": "9be52b65c25fbd2383de120a5b2a9103719ec3f62a63fec23a1ca9b85fe5314f",
+      "bytes": 30845336,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02",
+      "path": "D:/Projects/LiteTale/build/releases/0.1.17/LiteTale-0.1.17-arm64-v8a.apk"
+    },
+    {
+      "abi": "x86_64",
+      "version": "0.1.17",
+      "versionCode": 4052,
+      "sha256": "f38bcec0638e0799d5e3ead1e11d0eb1e1d11e621cd7242ee0c82f8ce65f5ef3",
+      "bytes": 31476586,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02",
+      "path": "D:/Projects/LiteTale/build/releases/0.1.17/LiteTale-0.1.17-x86_64.apk"
+    }
+  ]
+}

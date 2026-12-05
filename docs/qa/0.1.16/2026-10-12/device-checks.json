@@ -1,0 +1,49 @@
+{
+  "version": "0.1.16+51",
+  "date": "2026-10-12",
+  "allOnlineScenariosPassed": false,
+  "productionChangesThisRun": false,
+  "wenku8": {
+    "home": "pass",
+    "coverSamples": "pass",
+    "detailAndCatalog": "pass",
+    "chapterBody": "pass",
+    "rankingDefaultPage": "pass",
+    "completedFirstPage": "pass",
+    "completedSelectorFalseAlarm": "Raw catalog-checks.json kept; selector excluded first row at y=448.",
+    "category": "partial: saved tag list visible, category selector remains loading",
+    "titleSearch": "blocked by site verification",
+    "authorSearch": "blocked by site verification",
+    "tabletTapSwipePrevious": "pass",
+    "portraitTapSwipePrevious": "pass",
+    "forwardChapterBoundary": "pass",
+    "bookcase": "empty state observed; remote account consistency not established",
+    "historySourceIsolation": "pass",
+    "savedSessionAfterSwitchAndRestart": "pass"
+  },
+  "shelf": {
+    "savedLoginMarker": "retained, online validity not established",
+    "home": "finite failure",
+    "allBooks": "finite failure",
+    "search": "finite failure",
+    "historyToDetail": "finite failure with retry",
+    "newChapterBody": "not testable while API returns 502",
+    "bookcase": "local empty state observed",
+    "historySourceIsolation": "pass",
+    "publicApiHttp": 502,
+    "publicHubHttp": 502,
+    "publicWebsiteHttp": 200,
+    "anonymousLiveHubTest": "failed: HTTP 502",
+    "scopeOfAvailabilityConclusion": "current test network only; no claim of global outage"
+  },
+  "regressionTests": {
+    "passed": 13,
+    "log": "build/two-source-regression-2026-10-12.log"
+  },
+  "animationFpsMeasured": false,
+  "physicalArm64Tested": false,
+  "credentialSubmissions": 0,
+  "appDataCleared": false,
+  "visualReviewer": "root",
+  "report": "device-checks.md"
+}

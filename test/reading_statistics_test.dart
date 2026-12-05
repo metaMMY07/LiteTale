@@ -147,6 +147,141 @@ void main() {
     });
 
     test(
+      'aggregates source-separated sessions across days and hours without double counting days',
+      () async {
+        var now = DateTime(2026, 1, 1, 9);
+        final cubit = ReadingStatisticsCubit(
+          read: () async => '',
+          write: (_) async {},
+          clock: () => now,
+        );
+        Future<void> readFor(
+          String bookId,
+          String title,
+          DateTime start,
+          int seconds,
+        ) async {
+          now = start;
+          final sessionId = await cubit.startSession(bookId, title);
+          now = start.add(Duration(seconds: seconds));
+          cubit.recordElapsed(sessionId, now);
+          await cubit.endSession(sessionId, at: now);
+        }
+
+        await readFor('lns:101', '轻书架甲', DateTime(2026, 1, 1, 9, 30), 1200);
+        await readFor('lns:102', '轻书架乙', DateTime(2026, 1, 1, 10, 15), 600);
+        await readFor('lnv:202', '百科书', DateTime(2026, 1, 1, 9), 1800);
+        await readFor(
+          'src:demo:606',
+          '规则书',
+          DateTime(2026, 1, 2, 23, 50),
+          1200,
+        );
+        await readFor('epub:${'a' * 64}', '本地书', DateTime(2026, 1, 3, 8), 300);
+
+        final all = cubit.snapshot();
+        expect(all.sessionCount, 5);
+        expect(all.totalSeconds, 5100);
+        expect(all.activeDays, 3);
+        expect(all.secondsForDay(DateTime(2026, 1, 1)), 3600);
+        expect(all.secondsForDay(DateTime(2026, 1, 2)), 600);
+        expect(all.secondsForDay(DateTime(2026, 1, 3)), 900);
+        expect(all.secondsByHour[9], 3000);
+        expect(all.secondsByHour[10], 600);
+        expect(all.secondsByHour[8], 300);
+        expect(all.secondsByHour[23], 600);
+        expect(all.secondsByHour[0], 600);
+        expect(all.secondsByBook['lns:101'], 1200);
+        expect(all.secondsByBook['lnv:202'], 1800);
+        expect(all.secondsByBook['src:demo:606'], 1200);
+        expect(all.secondsByBook['epub:${'a' * 64}'], 300);
+        expect(all.sessionsByBook['lns:101'], 1);
+        expect(all.secondsByDayAndBook[DateTime(2026, 1, 1)]!['lnv:202'], 1800);
+        expect(all.hoursForDay(DateTime(2026, 1, 1)), {9: 3000, 10: 600});
+        expect(identical(all, cubit.snapshot()), isTrue);
+
+        final shelf = cubit.snapshot(source: SourceId.lightNovelShelf);
+        expect(shelf.sessionCount, 2);
+        expect(shelf.totalSeconds, 1800);
+        expect(shelf.activeDays, 1);
+        expect(shelf.secondsByBook.keys.toSet(), {'lns:101', 'lns:102'});
+        expect(shelf.sessionsByBook, {'lns:101': 1, 'lns:102': 1});
+        expect(
+          identical(shelf, cubit.snapshot(source: SourceId.lightNovelShelf)),
+          isTrue,
+        );
+
+        final novel = cubit.snapshot(source: SourceId.lnovel);
+        expect(novel.sessionCount, 1);
+        expect(novel.totalSeconds, 1800);
+        expect(novel.secondsByBook.keys, {'lnv:202'});
+
+        final rule = cubit.snapshot(source: SourceId.rule('demo'));
+        expect(rule.totalSeconds, 1200);
+        expect(rule.activeDays, 2);
+        expect(rule.secondsByBook.keys, {'src:demo:606'});
+
+        final localEpub = cubit.snapshot(source: SourceId.localEpub);
+        expect(localEpub.totalSeconds, 300);
+        expect(localEpub.sessionsByBook, {'epub:${'a' * 64}': 1});
+
+        await cubit.close();
+      },
+    );
+
+    test(
+      'snapshot cache is reused per source and invalidated by events and imports',
+      () async {
+        var now = DateTime(2026, 4, 1, 9);
+        var stored = '';
+        final cubit = ReadingStatisticsCubit(
+          read: () async => stored,
+          write: (value) async => stored = value,
+          clock: () => now,
+        );
+        final beforeInit = cubit.snapshot();
+        expect(beforeInit.totalSeconds, 0);
+        await cubit.initialize();
+        final afterInit = cubit.snapshot();
+        expect(identical(beforeInit, afterInit), isFalse);
+        expect(identical(afterInit, cubit.snapshot()), isTrue);
+
+        final sessionId = await cubit.startSession('lns:1', '缓存书');
+        now = now.add(const Duration(seconds: 20));
+        cubit.recordElapsed(sessionId, now);
+        await cubit.endSession(sessionId, at: now);
+        final afterEvent = cubit.snapshot();
+        expect(identical(afterInit, afterEvent), isFalse);
+        expect(afterEvent.totalSeconds, 20);
+        expect(identical(afterEvent, cubit.snapshot()), isTrue);
+
+        final shelf = cubit.snapshot(source: SourceId.lightNovelShelf);
+        expect(shelf.totalSeconds, 20);
+        expect(
+          identical(shelf, cubit.snapshot(source: SourceId.lightNovelShelf)),
+          isTrue,
+        );
+        final other = cubit.snapshot(source: SourceId.lnovel);
+        expect(other.totalSeconds, 0);
+
+        final original = cubit.exportJson();
+        final changed = jsonDecode(original) as Map<String, dynamic>;
+        for (final row
+            in (changed['events'] as List).cast<Map<String, dynamic>>()) {
+          if (row['kind'] == 'duration') row['seconds'] = 60;
+        }
+        expect(await cubit.importJsonMerge(jsonEncode(changed)), 1);
+        final afterImport = cubit.snapshot();
+        expect(afterImport.totalSeconds, 60);
+        expect(identical(afterEvent, afterImport), isFalse);
+        expect(await cubit.importJsonMerge(jsonEncode(changed)), 0);
+        expect(identical(cubit.snapshot(), afterImport), isTrue);
+
+        await cubit.close();
+      },
+    );
+
+    test(
       'restores after restart and merges duplicate ids with max cumulative seconds',
       () async {
         var now = DateTime(2026, 3, 3, 12);

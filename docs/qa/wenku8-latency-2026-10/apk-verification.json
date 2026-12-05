@@ -1,0 +1,24 @@
+[
+  {
+    "abi": "arm64-v8a",
+    "version": "0.1.23",
+    "versionCode": 2065,
+    "sha256": "1690dbf82d3dbda7da74d46202811065fbfcbaccd9fa7d57c67e850fc640ac71",
+    "bytes": 31034934,
+    "experimentalPredictiveBack": false,
+    "zipIntegrity": "passed",
+    "alignment16KB": "passed",
+    "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+  },
+  {
+    "abi": "x86_64",
+    "version": "0.1.23",
+    "versionCode": 4065,
+    "sha256": "b7b7300d7ba2f5eab8e25c8f72c6ab2db8b404dbf80746ede47f3f8cc6f2d952",
+    "bytes": 31650020,
+    "experimentalPredictiveBack": false,
+    "zipIntegrity": "passed",
+    "alignment16KB": "passed",
+    "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+  }
+]

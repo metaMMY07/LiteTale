@@ -1,0 +1,32 @@
+{
+  "installedVersion": "0.1.21",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": false,
+  "snapshots": {
+    "before": {
+      "file": "seabed-reader-before.png",
+      "sha256": "b545da1f83c5bc4223e3e0090e0d0e29739d5f974730aa40c1d564eff4d332a0"
+    },
+    "tap-next": {
+      "file": "seabed-reader-tap-next.png",
+      "sha256": "3bf03c078ad5a68d7e687523511ac7150e329704aad07861449a88eb1d29091d"
+    },
+    "swipe-next": {
+      "file": "seabed-reader-swipe-next.png",
+      "sha256": "8498436829537cf8d739437eb1664bbb80ccd1a5021e40e17bf278bcd2282ba4"
+    },
+    "tap-previous": {
+      "file": "seabed-reader-tap-previous.png",
+      "sha256": "5206eb7efbffdefa968b2c97cf2ab999470d6fa19dd26dec342cef0d9f8701ef"
+    }
+  },
+  "visualReview": "Root reviewed reader before and previous: the initial saved position crossed into chapter 2; previous tap displayed the existing chapter-boundary confirmation. Original false result preserved.",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false,
+  "chapterBoundaryNote": "Initial scenario started near saved chapter end. See seabed-start-checks.json for a separate chapter-start interaction scenario."
+}

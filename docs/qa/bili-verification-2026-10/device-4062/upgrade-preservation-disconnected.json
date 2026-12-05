@@ -1,0 +1,9 @@
+{
+  "version": "0.1.20",
+  "versionCode": 4062,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "errorType": "CalledProcessError",
+  "error": "Command '['D:\\\\Codex-Migrated\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe', '-s', 'emulator-5554', 'shell', 'dumpsys', 'package', 'io.github.metammy07.novels']' retu"
+}

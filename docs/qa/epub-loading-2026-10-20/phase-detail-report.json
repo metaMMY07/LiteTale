@@ -1,0 +1,611 @@
+{
+  "created": "2026-10-20T14:47:38.587Z",
+  "browser": "155.0.4283.62",
+  "node": "v24.19.0",
+  "geometry": {
+    "width": 640,
+    "height": 900,
+    "left": 76,
+    "top": 48,
+    "contentWidth": 488,
+    "contentHeight": 814,
+    "fontSize": 20,
+    "lineHeight": 1.6,
+    "paragraphGap": 12,
+    "paper": "#ffffff",
+    "ink": "#222222",
+    "chapterUrl": "https://litetale-epub.invalid/chapter"
+  },
+  "limits": "Desktop headless Edge, fresh browser context per run; OS cache unspecified. Sources only instrumented with timestamps. Start excludes bootstrap. Prepared chapter files, fonts and resources already projected to disk. Excludes ZIP/Dart/isolate/MethodChannel/native Android WebView creation/polling/PNG/Flutter decoding. This is not tablet TTFP or an inter-app benchmark.",
+  "artifact": {
+    "apk_sha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "apk": "build\\releases\\1.0.0-fix3\\LiteTale-1.0.0-fix3-x86_64.apk",
+    "version": "1.0.0+71 x86_64 fix3",
+    "members": [
+      {
+        "zip_member": "assets/flutter_assets/lib/assets/epub_page_engine.js",
+        "sha256": "111df423a11c121e3cd80ab679a16a37bd399ae6f38c19153ac60003965d65d7",
+        "bytes": 9400,
+        "matches_workspace": true
+      },
+      {
+        "zip_member": "assets/flutter_assets/lib/assets/epub_foliate_paginator.js",
+        "sha256": "51cec81572d5d182e231fe68ce9c3b5489a0976b36172060516336ba893565ea",
+        "bytes": 44222,
+        "matches_workspace": true
+      },
+      {
+        "zip_member": "assets/flutter_assets/lib/assets/fonts/LXGWNeoZhiSongPlus.ttf",
+        "sha256": "639595c65001872d0da16dacaeb7de3ba396c64c37b70a16feb1536091bb6c1f",
+        "bytes": 12756806,
+        "matches_workspace": true
+      }
+    ]
+  },
+  "instrumentedEngineSha256": "85b38cdcf200db06a90a233c45cc8d8d8cb6c98d3f4e42ccd13d3dce328aa105",
+  "cases": [
+    {
+      "book": 0,
+      "chapter": 0,
+      "userFont": false,
+      "run": 0,
+      "fixed": true,
+      "timing": {
+        "start": 64.89999999850988,
+        "waitResourcesStart": 45.80000000074506,
+        "fontsReady": 421.1000000014901,
+        "imagesReady": 421.19999999925494,
+        "resourcesSettled": 424.19999999925494,
+        "ready": 435.5
+      },
+      "ready": true,
+      "error": null,
+      "pages": 1,
+      "textLength": 40,
+      "metadataBytes": 106,
+      "loadedFonts": [
+        {
+          "family": "LiteTaleDefault",
+          "status": "loaded"
+        }
+      ],
+      "turnSelectMs": [
+        5.699999999254942
+      ],
+      "requestCount": 4,
+      "resourceResponseBytes": 13700574,
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "book": 0,
+      "chapter": 36,
+      "userFont": false,
+      "run": 0,
+      "fixed": false,
+      "timing": {
+        "start": 61.19999999925494,
+        "chapterLoadEvent": 53.400000002235174,
+        "initialGoToMs": [
+          337.80000000074506,
+          2.199999999254942
+        ],
+        "waitResourcesStart": 339.4000000022352,
+        "fontsReady": 628.9000000022352,
+        "imagesReady": 629,
+        "resourcesSettled": 638.2000000029802,
+        "firstLayoutStable": 650.9000000022352,
+        "scanStart": 650.9000000022352,
+        "scanEnd": 721.8000000007451,
+        "ready": 727.1000000014901
+      },
+      "ready": true,
+      "error": null,
+      "pages": 36,
+      "textLength": 18129,
+      "metadataBytes": 44161,
+      "loadedFonts": [
+        {
+          "family": "LiteTaleDefault",
+          "status": "unloaded"
+        },
+        {
+          "family": "serif-cn",
+          "status": "unloaded"
+        },
+        {
+          "family": "sans-serif-cn",
+          "status": "unloaded"
+        },
+        {
+          "family": "cursive-cn",
+          "status": "unloaded"
+        },
+        {
+          "family": "serif-cn-v",
+          "status": "unloaded"
+        },
+        {
+          "family": "sans-serif-cn-v",
+          "status": "unloaded"
+        },
+        {
+          "family": "cursive-cn-v",
+          "status": "unloaded"
+        },
+        {
+          "family": "Source Sans 3",
+          "status": "unloaded"
+        },
+        {
+          "family": "FZNewShuSong-Z10_Sub",
+          "status": "loaded"
+        },
+        {
+          "family": "FZHTK--GBK1-0_Sub",
+          "status": "loaded"
+        },
+        {
+          "family": "ChillJinshuSong_sub",
+          "status": "loaded"
+        },
+        {
+          "family": "ChillJinshuSong_sub",
+          "status": "unloaded"
+        },
+        {
+          "family": "ChillJinshuSong_sub",
+          "status": "unloaded"
+        }
+      ],
+      "turnSelectMs": [
+        6.200000002980232,
+        9.900000002235174,
+        10,
+        9.899999998509884,
+        9.399999998509884,
+        7.600000001490116,
+        9.800000000745058,
+        9.899999998509884
+      ],
+      "requestCount": 7,
+      "resourceResponseBytes": 3171786,
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "book": 1,
+      "chapter": 11,
+      "userFont": false,
+      "run": 0,
+      "fixed": false,
+      "timing": {
+        "start": 55.599999997764826,
+        "chapterLoadEvent": 46.400000002235174,
+        "initialGoToMs": [
+          646.8000000007451,
+          2.600000001490116
+        ],
+        "waitResourcesStart": 648.3000000007451,
+        "fontsReady": 1210.6000000014901,
+        "imagesReady": 1210.7000000029802,
+        "resourcesSettled": 1214.1000000014901,
+        "firstLayoutStable": 1222.9000000022352,
+        "scanStart": 1222.9000000022352,
+        "scanEnd": 1447.6000000014901,
+        "ready": 1454
+      },
+      "ready": true,
+      "error": null,
+      "pages": 69,
+      "textLength": 24387,
+      "metadataBytes": 71757,
+      "loadedFonts": [
+        {
+          "family": "LiteTaleDefault",
+          "status": "loaded"
+        },
+        {
+          "family": "title",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus1",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus2",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus3",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus4",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus5",
+          "status": "unloaded"
+        },
+        {
+          "family": "num",
+          "status": "unloaded"
+        },
+        {
+          "family": "mes",
+          "status": "unloaded"
+        },
+        {
+          "family": "sum",
+          "status": "unloaded"
+        },
+        {
+          "family": "cont",
+          "status": "unloaded"
+        },
+        {
+          "family": "ctt1",
+          "status": "unloaded"
+        },
+        {
+          "family": "ctt2",
+          "status": "unloaded"
+        },
+        {
+          "family": "ch1",
+          "status": "loaded"
+        },
+        {
+          "family": "ch2",
+          "status": "loaded"
+        },
+        {
+          "family": "ch3",
+          "status": "unloaded"
+        },
+        {
+          "family": "main",
+          "status": "loaded"
+        },
+        {
+          "family": "int",
+          "status": "unloaded"
+        },
+        {
+          "family": "note",
+          "status": "loaded"
+        },
+        {
+          "family": "emoji",
+          "status": "error"
+        },
+        {
+          "family": "sym",
+          "status": "loaded"
+        },
+        {
+          "family": "zc",
+          "status": "unloaded"
+        },
+        {
+          "family": "ml",
+          "status": "unloaded"
+        }
+      ],
+      "turnSelectMs": [
+        4.800000000745058,
+        10,
+        9.600000001490116,
+        10,
+        10,
+        10.399999998509884,
+        9.5,
+        9.699999999254942
+      ],
+      "requestCount": 16,
+      "resourceResponseBytes": 14132134,
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "book": 1,
+      "chapter": 11,
+      "userFont": true,
+      "run": 0,
+      "fixed": false,
+      "timing": {
+        "start": 52.69999999925494,
+        "chapterLoadEvent": 45.400000002235174,
+        "initialGoToMs": [
+          650.0999999977648,
+          2.599999997764826
+        ],
+        "waitResourcesStart": 651.6000000014901,
+        "fontsReady": 1246.9000000022352,
+        "imagesReady": 1247,
+        "resourcesSettled": 1250.4000000022352,
+        "firstLayoutStable": 1259.800000000745,
+        "scanStart": 1259.9000000022352,
+        "scanEnd": 1477.6000000014901,
+        "ready": 1485.4000000022352
+      },
+      "ready": true,
+      "error": null,
+      "pages": 69,
+      "textLength": 24387,
+      "metadataBytes": 71757,
+      "loadedFonts": [
+        {
+          "family": "LiteTaleDefault",
+          "status": "loaded"
+        },
+        {
+          "family": "title",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus1",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus2",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus3",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus4",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus5",
+          "status": "unloaded"
+        },
+        {
+          "family": "num",
+          "status": "unloaded"
+        },
+        {
+          "family": "mes",
+          "status": "unloaded"
+        },
+        {
+          "family": "sum",
+          "status": "unloaded"
+        },
+        {
+          "family": "cont",
+          "status": "unloaded"
+        },
+        {
+          "family": "ctt1",
+          "status": "unloaded"
+        },
+        {
+          "family": "ctt2",
+          "status": "unloaded"
+        },
+        {
+          "family": "ch1",
+          "status": "unloaded"
+        },
+        {
+          "family": "ch2",
+          "status": "loaded"
+        },
+        {
+          "family": "ch3",
+          "status": "unloaded"
+        },
+        {
+          "family": "main",
+          "status": "loaded"
+        },
+        {
+          "family": "int",
+          "status": "unloaded"
+        },
+        {
+          "family": "note",
+          "status": "unloaded"
+        },
+        {
+          "family": "emoji",
+          "status": "error"
+        },
+        {
+          "family": "sym",
+          "status": "unloaded"
+        },
+        {
+          "family": "zc",
+          "status": "unloaded"
+        },
+        {
+          "family": "ml",
+          "status": "unloaded"
+        },
+        {
+          "family": "LiteTaleUser",
+          "status": "loaded"
+        }
+      ],
+      "turnSelectMs": [
+        5.099999997764826,
+        10,
+        10,
+        10.300000000745058,
+        7.699999999254942,
+        10,
+        10.100000001490116,
+        9.899999998509884
+      ],
+      "requestCount": 14,
+      "resourceResponseBytes": 27312938,
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "book": 2,
+      "chapter": 15,
+      "userFont": false,
+      "run": 0,
+      "fixed": false,
+      "timing": {
+        "start": 57.5,
+        "chapterLoadEvent": 29,
+        "initialGoToMs": [
+          707.7999999970198,
+          4.799999997019768
+        ],
+        "waitResourcesStart": 709.3000000007451,
+        "fontsReady": 1241.6000000014901,
+        "imagesReady": 1241.699999999255,
+        "resourcesSettled": 1253.9000000022352,
+        "firstLayoutStable": 1267.6000000014901,
+        "scanStart": 1267.6000000014901,
+        "scanEnd": 1609.1000000014901,
+        "ready": 1614.4000000022352
+      },
+      "ready": true,
+      "error": null,
+      "pages": 81,
+      "textLength": 30943,
+      "metadataBytes": 93781,
+      "loadedFonts": [
+        {
+          "family": "LiteTaleDefault",
+          "status": "loaded"
+        },
+        {
+          "family": "fm",
+          "status": "unloaded"
+        }
+      ],
+      "turnSelectMs": [
+        6.200000002980232,
+        9.699999999254942,
+        9.699999999254942,
+        10.100000001490116,
+        10,
+        9.800000000745058,
+        9.900000002235174,
+        10.199999999254942
+      ],
+      "requestCount": 4,
+      "resourceResponseBytes": 12909935,
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "book": 3,
+      "chapter": 22,
+      "userFont": false,
+      "run": 0,
+      "fixed": false,
+      "timing": {
+        "start": 55.19999999925494,
+        "chapterLoadEvent": 25.900000002235174,
+        "initialGoToMs": [
+          582.1000000014901,
+          4.900000002235174
+        ],
+        "waitResourcesStart": 583.6999999992549,
+        "fontsReady": 1104.4000000022352,
+        "imagesReady": 1104.5,
+        "resourcesSettled": 1117,
+        "firstLayoutStable": 1126.800000000745,
+        "scanStart": 1126.800000000745,
+        "scanEnd": 1352.5,
+        "ready": 1357.199999999255
+      },
+      "ready": true,
+      "error": null,
+      "pages": 62,
+      "textLength": 26157,
+      "metadataBytes": 77905,
+      "loadedFonts": [
+        {
+          "family": "LiteTaleDefault",
+          "status": "loaded"
+        },
+        {
+          "family": "title",
+          "status": "loaded"
+        },
+        {
+          "family": "title2",
+          "status": "unloaded"
+        },
+        {
+          "family": "illus1",
+          "status": "loaded"
+        },
+        {
+          "family": "illus2",
+          "status": "loaded"
+        }
+      ],
+      "turnSelectMs": [
+        6.199999999254942,
+        10.300000000745058,
+        10.099999997764826,
+        9.900000002235174,
+        10.300000000745058,
+        10,
+        9.899999998509884,
+        9.900000002235174
+      ],
+      "requestCount": 6,
+      "resourceResponseBytes": 13076619,
+      "errors": [],
+      "blocked": []
+    },
+    {
+      "book": 4,
+      "chapter": 1,
+      "userFont": false,
+      "run": 0,
+      "fixed": false,
+      "timing": {
+        "start": 53.100000001490116,
+        "chapterLoadEvent": 18.800000000745058,
+        "initialGoToMs": [
+          63.30000000074506,
+          0.5999999977648258
+        ],
+        "waitResourcesStart": 64.69999999925494,
+        "fontsReady": 67.19999999925494,
+        "imagesReady": 67.19999999925494,
+        "resourcesSettled": 67.80000000074506,
+        "firstLayoutStable": 79,
+        "scanStart": 79.10000000149012,
+        "scanEnd": 80.10000000149012,
+        "ready": 91
+      },
+      "ready": true,
+      "error": null,
+      "pages": 2,
+      "textLength": 232,
+      "metadataBytes": 768,
+      "loadedFonts": [
+        {
+          "family": "LiteTaleDefault",
+          "status": "unloaded"
+        }
+      ],
+      "turnSelectMs": [
+        6.5,
+        10.199999999254942
+      ],
+      "requestCount": 2,
+      "resourceResponseBytes": 47637,
+      "errors": [],
+      "blocked": []
+    }
+  ]
+}

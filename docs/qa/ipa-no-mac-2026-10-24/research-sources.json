@@ -1,0 +1,93 @@
+{
+  "researched_at": "2026-10-24",
+  "timezone": "Asia/Taipei",
+  "task": "LiteTale IPA research without owning a Mac",
+  "local": {
+    "workspace": "D:/Projects/LiteTale",
+    "commit": "7f5cb216a6cb7dce43e4d1ab94787d5c83355321",
+    "app_version": "1.0.0+73",
+    "ios_build": "not_run",
+    "codesign": "not_run",
+    "device_test": "not_run",
+    "ci_dispatch": "not_run"
+  },
+  "user_conditions": {
+    "computer": "Windows; no macOS owned",
+    "devices": [
+      "iPhone",
+      "iPad"
+    ],
+    "os_version_as_reported": "iOS 26.6",
+    "separate_ipados_version": "not_confirmed",
+    "paid_developer_membership": "not_confirmed; plan assumes ordinary Apple Account"
+  },
+  "repositories": [
+    {
+      "name": "celia-sh/Novella",
+      "ref": "main",
+      "commit": "2c6388e632b308af91c07fd3626325110845cfcf",
+      "framework": "React Native + Expo",
+      "workflow_url": "https://github.com/celia-sh/Novella/blob/2c6388e632b308af91c07fd3626325110845cfcf/.github/workflows/build_ios_ipa.yml",
+      "inspected_successful_run": "https://github.com/celia-sh/Novella/actions/runs/39986162780",
+      "conclusion": "success",
+      "artifacts": [
+        {
+          "name": "novella-unsigned-ipa-main-2c6388e",
+          "size_in_bytes": 29786385,
+          "expired": false,
+          "created_at": "2026-10-23T16:40:06Z"
+        }
+      ],
+      "artifact_downloaded": false,
+      "installed": false
+    },
+    {
+      "name": "celia-sh/Novella",
+      "ref": "archive/flutter",
+      "commit": "23934b7e7f86002a448613e27c1f1d1906d6d6ac",
+      "framework": "Flutter",
+      "workflow_url": "https://github.com/celia-sh/Novella/blob/23934b7e7f86002a448613e27c1f1d1906d6d6ac/.github/workflows/build_ios_ipa.yml",
+      "inspected_workflow_only": true,
+      "rebuilt": false
+    },
+    {
+      "name": "Anxcye/anx-reader",
+      "ref": "develop",
+      "commit": "0c7fc1ad4551f7dbbeba6a6468f69d830957fa2a",
+      "framework": "Flutter",
+      "workflows": [
+        ".github/workflows/build-ios.yaml",
+        ".github/workflows/build-appstore.yaml"
+      ],
+      "inspected_release": "v1.14.0",
+      "release_url": "https://github.com/Anxcye/anx-reader/releases/tag/v1.14.0",
+      "ios_assets": [
+        {
+          "name": "Anx-Reader-ios-1.14.0-unsigned.ipa",
+          "size": 28677588,
+          "url": "https://github.com/Anxcye/anx-reader/releases/download/v1.14.0/Anx-Reader-ios-1.14.0-unsigned.ipa"
+        },
+        {
+          "name": "Anx-Reader-ios-1.14.0-unsigned.zip",
+          "size": 28677588,
+          "url": "https://github.com/Anxcye/anx-reader/releases/download/v1.14.0/Anx-Reader-ios-1.14.0-unsigned.zip"
+        }
+      ],
+      "artifact_downloaded": false,
+      "installed": false
+    }
+  ],
+  "official_sources": [
+    "https://docs.flutter.dev/deployment/ios",
+    "https://docs.github.com/en/actions/reference/runners/github-hosted-runners",
+    "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+    "https://developer.apple.com/help/account/basics/about-your-developer-account/",
+    "https://developer.apple.com/programs/whats-included/",
+    "https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/",
+    "https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device",
+    "https://sideloadly.io/",
+    "https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows",
+    "https://docs.codemagic.io/billing/pricing/"
+  ],
+  "report": "docs/IPA_NO_MAC_RESEARCH_2026-10-24.md"
+}

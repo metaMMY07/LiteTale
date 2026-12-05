@@ -1,0 +1,33 @@
+{
+  "version_name": "0.1.11",
+  "version_code": 4046,
+  "device": "emulator-5554",
+  "platform_api": "35",
+  "screen": "Physical size: 1080x2400",
+  "density": "Physical density: 420",
+  "font_scale": "1.0",
+  "ui_theme_restored": "dark",
+  "active_source": "lnovel",
+  "app_data_preserved": true,
+  "log_scope": "current production process after final restart and My screen smoke check only",
+  "runtime_error_marker_counts": {
+    "FATAL EXCEPTION": 0,
+    "Unhandled Exception": 0,
+    "MissingPluginException": 0,
+    "E/flutter": 0
+  },
+  "screenshots_reviewed_by_root": [
+    "final-my-phone-light.png",
+    "final-my-tablet-light.png",
+    "final-my-phone-dark.png",
+    "final-my-tablet-dark.png",
+    "final-icons-phone-light-visible.png",
+    "final-icons-tablet-light-complete.png",
+    "final-shelf-song-header.png",
+    "final-shelf-imported-header.png",
+    "final-user-font-lnovel-body.png",
+    "final-default-song-phone.png",
+    "final-default-song-tablet.png",
+    "final-reader-reset-settings.png"
+  ]
+}

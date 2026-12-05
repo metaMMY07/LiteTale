@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.17",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": true,
+  "snapshots": {
+    "before": {
+      "file": "wenku8-tablet-before.png",
+      "sha256": "23e9628e3ba355eeb1f4e8e4ce03cc33d58c4a391be2bdf0ee0ccf0dec956418"
+    },
+    "tap-next": {
+      "file": "wenku8-tablet-tap-next.png",
+      "sha256": "65be30ef7fcda09e9bda10ef50e18e200e68cbb3728def2e1fd1b9c3e313c6e3"
+    },
+    "swipe-next": {
+      "file": "wenku8-tablet-swipe-next.png",
+      "sha256": "c194bed35fa540d77246bbac9e42137eefd56cf9f8dc066c30108c83d90d8e56"
+    },
+    "tap-previous": {
+      "file": "wenku8-tablet-tap-previous.png",
+      "sha256": "65be30ef7fcda09e9bda10ef50e18e200e68cbb3728def2e1fd1b9c3e313c6e3"
+    }
+  },
+  "visualReview": "passed: root inspected all referenced public screenshots",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

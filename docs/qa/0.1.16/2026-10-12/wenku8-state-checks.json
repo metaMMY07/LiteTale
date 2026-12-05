@@ -1,0 +1,15 @@
+{
+  "homeAfterRestartVisible": true,
+  "homePollSeconds": 2.8,
+  "bookcase": {
+    "errorVisible": false,
+    "loginActionVisible": false,
+    "emptyStateVisible": true,
+    "testBookVisible": false,
+    "capturedAfterSeconds": 20
+  },
+  "history": {
+    "wenku8TestBookVisible": true,
+    "shelfTestBookAbsent": true
+  }
+}

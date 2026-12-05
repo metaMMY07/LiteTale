@@ -1,0 +1,9 @@
+{
+  "action": "read-sf",
+  "version": "0.1.18",
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "visualReview": "pending",
+  "performanceMeasured": false,
+  "readingInteractionsExecuted": true
+}

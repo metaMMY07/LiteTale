@@ -1,0 +1,57 @@
+[
+  {
+    "check": "actual_user_epub_imports_with_four_spine_entries",
+    "passed": true,
+    "sampleSha256": "98800e72ddcce9a31d9996283ca48932b71201c2dab52ebbabe918f40ccadef6"
+  },
+  {
+    "check": "tap_turns_cross_all_local_sections_without_next_chapter_controls",
+    "passed": true,
+    "spreads": 3
+  },
+  {
+    "check": "volume_keys_cross_local_sections_and_reverse_to_same_content",
+    "passed": true
+  },
+  {
+    "check": "original_css_raster_is_used_by_native_curl_capture",
+    "passed": true,
+    "scope": "Capture requires visual review; no physical-device frame-rate claim"
+  },
+  {
+    "check": "portrait_landscape_reflow_keeps_saved_table_text_visible",
+    "passed": true,
+    "scope": "wm resize may change system insets and page cuts; assert content anchor, not identical page text"
+  },
+  {
+    "check": "offline_process_restart_resumes_saved_chapter_and_table_text_anchor",
+    "passed": true
+  },
+  {
+    "check": "qa_radios_restored_after_offline_check",
+    "passed": true
+  },
+  {
+    "check": "final_dark_palette_and_compact_table_rows_visually_reviewed",
+    "passed": true,
+    "paleCardPixels": 142642,
+    "darkAlternateRowPixels": 69741,
+    "screenshots": [
+      "03-plain-spread-01.png",
+      "03-plain-spread-02.png"
+    ]
+  },
+  {
+    "check": "final_native_fold_styles_blank_opaque_reverse_visually_reviewed",
+    "passed": true,
+    "screenshots": [
+      "07-styled-curl-in-motion.png",
+      "08-styled-curl-settled.png"
+    ]
+  },
+  {
+    "check": "qa_volume_curl_switches_and_viewport_restored",
+    "passed": true,
+    "readerTheme": "自动"
+  }
+]

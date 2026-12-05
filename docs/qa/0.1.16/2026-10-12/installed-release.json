@@ -1,0 +1,13 @@
+{
+  "version": "0.1.16",
+  "versionCode": 4051,
+  "sha256": "c267831f0c808ad8bf9a4d74cfa5ef7ae62809b633e79efe39fffba79834f0a4",
+  "matchesDeliveredX86Apk": true,
+  "appDataRetained": true,
+  "emulator": "Android API 35 x86_64",
+  "sizeAtStart": "Physical size: 1080x2400\r\nOverride size: 2560x1800",
+  "densityAtStart": "Physical density: 420\r\nOverride density: 320",
+  "fontScale": "1.0",
+  "rotation": "0",
+  "autoRotation": "1"
+}

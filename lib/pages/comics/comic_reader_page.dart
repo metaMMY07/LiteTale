@@ -1,0 +1,373 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wild/comics/comics.dart';
+import 'package:wild/cubits/comics/comic_reader_cubit.dart';
+import 'package:wild/cubits/comics/comic_comments_cubit.dart';
+import 'package:wild/cubits/comics/comic_repository_scope.dart';
+import 'package:wild/cubits/screen_keep_on.dart';
+import 'package:wild/widgets/app_loading_indicator.dart';
+import 'package:wild/widgets/comics/comic_reader_menus.dart';
+import 'package:wild/widgets/comics/comic_reader_view.dart';
+import 'package:wild/widgets/comics/comic_chapter_comments.dart';
+import 'package:wild/widgets/comics/comic_reading_directory.dart';
+import 'package:wild/widgets/reader_controls.dart';
+import 'package:wild/widgets/source_access_recovery.dart';
+
+class ComicReaderPage extends StatefulWidget {
+  const ComicReaderPage({
+    super.key,
+    required this.repository,
+    required this.detail,
+    required this.initialChapterId,
+    this.initialPageIndex = 0,
+    this.chapters = const [],
+  });
+
+  final ComicRepository repository;
+  final ComicDetail detail;
+  final String initialChapterId;
+  final int initialPageIndex;
+  final List<ComicChapter> chapters;
+
+  @override
+  State<ComicReaderPage> createState() => _ComicReaderPageState();
+}
+
+class _ComicReaderPageState extends State<ComicReaderPage> {
+  late final ComicReaderCubit _cubit;
+  final _readerViewKey = GlobalKey<ComicReaderViewState>();
+  bool _menuVisible = true;
+  bool _bookmarkBusy = false;
+  ComicCommentsCubit? _comments;
+  StreamSubscription<ComicCommentsState>? _commentsSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.repository.retain();
+    ComicWorkspaceController.instance.readerSettings.addListener(
+      _syncScreenPreference,
+    );
+    _syncScreenPreference();
+    _cubit = ComicReaderCubit(
+      repository: widget.repository,
+      detail: widget.detail,
+      initialChapterId: widget.initialChapterId,
+      initialPageIndex: widget.initialPageIndex,
+      chaptersFallback: widget.chapters,
+      onProgressSaved: ComicWorkspaceController.instance.notifyLibraryChanged,
+    )..loadChapter();
+  }
+
+  @override
+  void dispose() {
+    ComicWorkspaceController.instance.readerSettings.removeListener(
+      _syncScreenPreference,
+    );
+    unawaited(setKeepScreenUpOnComics(false));
+    unawaited(_commentsSubscription?.cancel());
+    unawaited(_comments?.close());
+    unawaited(_cubit.close().whenComplete(widget.repository.release));
+    super.dispose();
+  }
+
+  void _syncScreenPreference() {
+    unawaited(
+      setKeepScreenUpOnComics(
+        ComicWorkspaceController.instance.readerSettings.value.keepScreenOn,
+      ),
+    );
+  }
+
+  void _toggleMenu() {
+    setState(() => _menuVisible = !_menuVisible);
+  }
+
+  Future<void> _openCatalog(ComicReaderState state) async {
+    final chapters = widget.chapters;
+    final bookmarks = widget.repository.pageBookmarks(
+      widget.detail.comic.pathWord,
+    );
+    if (chapters.isEmpty && bookmarks.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('当前分组目录尚未加载')));
+      return;
+    }
+    final settings = ComicWorkspaceController.instance.readerSettings.value;
+    final picked = await showComicReadingDirectory(
+      context,
+      chapters: chapters,
+      bookmarks: bookmarks,
+      currentChapterId: _cubit.currentChapterId,
+      currentPageIndex: state.pageIndex,
+      reverseOrder: settings.reverseCatalog,
+    );
+    if (!mounted || picked == null) return;
+    if (picked.chapterId == _cubit.currentChapterId) {
+      if (picked.isPageBookmark) {
+        _readerViewKey.currentState?.jumpToPage(picked.pageIndex);
+        await _cubit.setPageIndex(picked.pageIndex);
+      }
+    } else {
+      await _cubit.loadChapter(
+        chapterId: picked.chapterId,
+        initialPageIndex: picked.pageIndex,
+      );
+    }
+  }
+
+  void _syncComments(ComicReaderState state) {
+    if (!widget.repository.api.supportsChapterComments) return;
+    final chapterId = state.content?.chapter.id;
+    if (_comments?.chapterId == chapterId) return;
+    unawaited(_commentsSubscription?.cancel());
+    unawaited(_comments?.close());
+    _comments = null;
+    _commentsSubscription = null;
+    if (chapterId == null) return;
+    final comments =
+        _comments = ComicCommentsCubit(
+          repository: widget.repository,
+          comicId: widget.detail.comic.pathWord,
+          chapterId: chapterId,
+        );
+    _commentsSubscription = comments.stream.listen((_) {
+      if (mounted && identical(_comments, comments)) setState(() {});
+    });
+    unawaited(comments.load());
+  }
+
+  Future<void> _openComments(ComicReaderState state) async {
+    final comments = _comments;
+    if (comments == null || state.content?.chapter.id != comments.chapterId) {
+      return;
+    }
+    await showComicChapterComments(
+      context,
+      cubit: comments,
+      chapterName: state.content!.chapter.name,
+    );
+  }
+
+  Future<void> _togglePageBookmark(ComicReaderState state) async {
+    final content = state.content;
+    if (_bookmarkBusy || content == null || content.pages.isEmpty) return;
+    final location = widget.repository.progressFor(
+      detail: widget.detail,
+      content: content,
+      pageIndex: state.pageIndex,
+    );
+    setState(() => _bookmarkBusy = true);
+    try {
+      final saved = await widget.repository.togglePageBookmark(location);
+      ComicWorkspaceController.instance.notifyLibraryChanged();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              MediaQuery.paddingOf(context).bottom + (_menuVisible ? 108 : 16),
+            ),
+            content: Text(
+              saved
+                  ? '已添加第 ${location.pageIndex + 1} 页书签'
+                  : '已移除第 ${location.pageIndex + 1} 页书签',
+            ),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('书签保存失败，请重试')));
+      }
+    } finally {
+      if (mounted) setState(() => _bookmarkBusy = false);
+    }
+  }
+
+  Future<void> _openSettings() async {
+    await showComicReaderSettingsSheet(
+      context,
+      current: ComicWorkspaceController.instance.readerSettings.value,
+      onChanged: ComicWorkspaceController.instance.updateReaderSettings,
+    );
+  }
+
+  Future<void> _switchTo(String chapterId) async {
+    if (chapterId.isEmpty) return;
+    await _cubit.loadChapter(chapterId: chapterId, initialPageIndex: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return BlocProvider.value(
+      value: _cubit,
+      child: ValueListenableBuilder<ComicReaderSettings>(
+        valueListenable: ComicWorkspaceController.instance.readerSettings,
+        builder: (context, readerSettings, _) {
+          return BlocConsumer<ComicReaderCubit, ComicReaderState>(
+            listenWhen:
+                (before, after) =>
+                    before.content?.chapter.id != after.content?.chapter.id,
+            listener: (_, state) => _syncComments(state),
+            builder: (context, state) {
+              final content = state.content;
+              final title =
+                  content?.chapter.name.isNotEmpty == true
+                      ? content!.chapter.name
+                      : widget.detail.comic.title;
+              final pageLabel =
+                  content == null || content.pages.isEmpty
+                      ? '准备中'
+                      : '第 ${state.pageIndex + 1} / ${content.pages.length} 页';
+              final prevId = _cubit.resolvePrevChapterId();
+              final nextId = _cubit.resolveNextChapterId();
+
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value:
+                    theme.brightness == Brightness.dark
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark,
+                child: Scaffold(
+                  backgroundColor:
+                      theme.brightness == Brightness.dark
+                          ? Colors.black
+                          : theme.colorScheme.surface,
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (state.loading)
+                        Center(child: const AppLoadingIndicator())
+                      else if (state.error != null)
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: SourceAccessRecoveryCard(
+                              error: state.error,
+                              broker: widget.repository.verification,
+                              fallbackWebsiteUrl:
+                                  '${widget.repository.config.webBase}/h5/details/comic/${Uri.encodeComponent(widget.detail.comic.pathWord)}',
+                              onRetry: () => _cubit.loadChapter(refresh: true),
+                            ),
+                          ),
+                        )
+                      else if (content != null)
+                        SafeArea(
+                          bottom: false,
+                          child: ComicReaderView(
+                            key: _readerViewKey,
+                            content: content,
+                            pageStates: state.pages,
+                            currentPage: state.pageIndex,
+                            mode: readerSettings.mode,
+                            broker: widget.repository.verification,
+                            hasPreviousChapter: prevId.isNotEmpty,
+                            hasNextChapter: nextId.isNotEmpty,
+                            onPageChanged:
+                                (index) =>
+                                    unawaited(_cubit.setPageIndex(index)),
+                            onLoadPage: _cubit.loadImagePage,
+                            onRetryPage:
+                                (index) => _cubit.loadImagePage(
+                                  index,
+                                  forceRefresh: true,
+                                ),
+                            onToggleMenu: _toggleMenu,
+                            onPreviousChapter:
+                                () => unawaited(_switchTo(prevId)),
+                            onNextChapter: () => unawaited(_switchTo(nextId)),
+                          ),
+                        ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: ReaderMenuMotion(
+                          visible: _menuVisible,
+                          fromBottom: false,
+                          child: ComicReaderTopBar(
+                            title: title,
+                            pageLabel: pageLabel,
+                            onBack: () => Navigator.maybePop(context),
+                            onCatalog: () => unawaited(_openCatalog(state)),
+                            onSettings: () => unawaited(_openSettings()),
+                            onBookmark:
+                                content == null || _bookmarkBusy
+                                    ? null
+                                    : () =>
+                                        unawaited(_togglePageBookmark(state)),
+                            bookmarked:
+                                content != null &&
+                                widget.repository.isPageBookmarked(
+                                  widget.detail.comic.pathWord,
+                                  content.chapter.id,
+                                  state.pageIndex,
+                                ),
+                            bookmarkBusy: _bookmarkBusy,
+                            onRetryChapter:
+                                () => unawaited(
+                                  _cubit.loadChapter(
+                                    initialPageIndex: state.pageIndex,
+                                    refresh: true,
+                                  ),
+                                ),
+                          ),
+                        ),
+                      ),
+                      if (content != null)
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: ReaderMenuMotion(
+                            visible: _menuVisible,
+                            fromBottom: true,
+                            child: ComicReaderBottomBar(
+                              pageIndex: state.pageIndex,
+                              pageCount: content.pages.length,
+                              revision: content.chapter.id,
+                              mode: readerSettings.mode,
+                              hasPreviousChapter: prevId.isNotEmpty,
+                              hasNextChapter: nextId.isNotEmpty,
+                              onSeekPage: (target) {
+                                _readerViewKey.currentState?.jumpToPage(target);
+                                unawaited(_cubit.setPageIndex(target));
+                              },
+                              onPreviousChapter:
+                                  () => unawaited(_switchTo(prevId)),
+                              onNextChapter: () => unawaited(_switchTo(nextId)),
+                              onCatalog: () => unawaited(_openCatalog(state)),
+                              onComments:
+                                  widget.repository.api.supportsChapterComments
+                                      ? () => unawaited(_openComments(state))
+                                      : null,
+                              onSettings: () => unawaited(_openSettings()),
+                              commentCount:
+                                  _comments?.chapterId == content.chapter.id
+                                      ? _comments?.state.total
+                                      : null,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}

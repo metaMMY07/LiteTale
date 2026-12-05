@@ -1,0 +1,77 @@
+[
+  {
+    "check": "volume_11_real_epub_imported",
+    "passed": true,
+    "inputSha256": "750d849ece53ff2a451d38cb411fef7bfd4d733b0470c92143b66452de6640cb"
+  },
+  {
+    "check": "volume_11_designed_page_survives_rotation",
+    "passed": true
+  },
+  {
+    "check": "volume_11_title_png_is_owned_verified_local_asset",
+    "passed": true,
+    "styleRevision": 7,
+    "chapterCount": 31
+  },
+  {
+    "check": "volume_11_artwork_participates_in_native_curl_and_volume_turns",
+    "passed": true
+  },
+  {
+    "check": "volume_8_real_epub_imported",
+    "passed": true,
+    "inputSha256": "0de76384717db00960a61a543d31f183a02295fa69db7bd1e5c1b5899d76e517"
+  },
+  {
+    "check": "volume_8_title_opens_in_native_reader",
+    "passed": true
+  },
+  {
+    "check": "volume_8_designed_page_survives_rotation",
+    "passed": true
+  },
+  {
+    "check": "volume_8_title_png_is_owned_verified_local_asset",
+    "passed": true,
+    "styleRevision": 7,
+    "chapterCount": 21
+  },
+  {
+    "check": "volume_8_artwork_participates_in_native_curl_and_volume_turns",
+    "passed": true
+  },
+  {
+    "check": "volume_8_offline_cold_resume_keeps_reading_anchor",
+    "passed": true
+  },
+  {
+    "check": "reference_title_rows_align_and_import_upgrade_keeps_ids_and_source_text",
+    "passed": true,
+    "topDeltasPx": [
+      6,
+      2,
+      8,
+      2
+    ]
+  },
+  {
+    "check": "volume_11_title_opens_in_native_reader",
+    "passed": true
+  },
+  {
+    "check": "volume_11_offline_cold_resume_keeps_reading_anchor",
+    "passed": true
+  },
+  {
+    "check": "qa_radios_restored",
+    "passed": true,
+    "airplane_mode_on": "0",
+    "wifi_on": "1",
+    "mobile_data": "1"
+  },
+  {
+    "check": "qa_reader_switches_and_viewport_restored",
+    "passed": true
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "version": "0.1.19",
+  "versionCode": 4060,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "firstInstallTime": "2026-09-27 14:47:16",
+  "originalNoProxyRestored": true,
+  "errorType": "AssertionError",
+  "error": "Expected one visible bottom destination"
+}

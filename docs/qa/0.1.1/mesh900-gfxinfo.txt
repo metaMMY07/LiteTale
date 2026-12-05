@@ -1,0 +1,82 @@
+Applications Graphics Acceleration Info:
+Uptime: 15920788 Realtime: 15920788
+
+** Graphics info for pid 12487 [io.github.metammy07.novels] **
+
+Stats since: 15912238568300ns
+Total frames rendered: 296
+Janky frames: 126 (42.57%)
+Janky frames (legacy): 146 (49.32%)
+50th percentile: 36ms
+90th percentile: 97ms
+95th percentile: 105ms
+99th percentile: 125ms
+Number Missed Vsync: 117
+Number High input latency: 40
+Number Slow UI thread: 120
+Number Slow bitmap uploads: 6
+Number Slow issue draw commands: 85
+Number Frame deadline missed: 126
+Number Frame deadline missed (legacy): 129
+HISTOGRAM: 5ms=65 6ms=8 7ms=3 8ms=5 9ms=6 10ms=3 11ms=3 12ms=3 13ms=0 14ms=1 15ms=0 16ms=1 17ms=1 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=1 24ms=1 25ms=6 26ms=4 27ms=3 28ms=3 29ms=5 30ms=6 31ms=5 32ms=7 34ms=8 36ms=8 38ms=6 40ms=2 42ms=0 44ms=1 46ms=1 48ms=9 53ms=6 57ms=5 61ms=8 65ms=6 69ms=9 73ms=11 77ms=11 81ms=10 85ms=7 89ms=11 93ms=6 97ms=6 101ms=6 105ms=6 109ms=6 113ms=2 117ms=1 121ms=1 125ms=1 129ms=1 133ms=0 150ms=1 200ms=0 250ms=0 300ms=0 350ms=0 400ms=0 450ms=0 500ms=0 550ms=0 600ms=0 650ms=0 700ms=0 750ms=0 800ms=0 850ms=0 900ms=0 950ms=0 1000ms=0 1050ms=0 1100ms=0 1150ms=0 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 18ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms
+GPU HISTOGRAM: 1ms=2 2ms=16 3ms=12 4ms=2 5ms=1 6ms=6 7ms=2 8ms=2 9ms=4 10ms=3 11ms=4 12ms=4 13ms=2 14ms=4 15ms=2 16ms=5 17ms=1 18ms=3 19ms=0 20ms=0 21ms=0 22ms=1 23ms=5 24ms=3 25ms=5 4950ms=59
+
+Pipeline=Skia (OpenGL)
+Memory policy:
+  Max surface area: 2592000
+  Max resource usage: 124.42MB (x48)
+  Background retention: 50% (altUiHidden = true)
+  GPU Context timeout: 10
+Contexts: 2 (stopped = 0)
+CPU Caches:
+  Glyph Cache: 0.00 bytes (1 entry)
+  Glyph Count: 0 
+Total CPU memory usage:
+  0 bytes, 0.00 bytes (0.00 bytes is purgeable)
+GPU Caches:
+  Image:
+    Texture: 19.78 MB (3 entries)
+  Scratch:
+    RenderTarget: 9.67 MB (9 entries)
+    Texture: 41.77 MB (39 entries)
+    Buffer Object: 94.00 KB (3 entries)
+  Other:
+    Other: 0.00 bytes (1 entry)
+    Buffer Object: 464.00 bytes (2 entries)
+    StencilAttachment: 7.73 MB (9 entries)
+Total GPU memory usage:
+  82877000 bytes, 79.04 MB (71.27 MB is purgeable)
+
+GraphicBufferAllocator buffers:
+        Handle |        Size |     W (Stride) x H | Layers |   Format |      Usage | Requestor
+0x7482431ebd70 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     300 | ImageReader-2400x1080f22m5-12487-1
+0x7482431ed6c0 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0x7482431fe8b0 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     300 | ImageReader-2400x1080f22m5-12487-1
+0x74824320e930 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     300 | ImageReader-2400x1080f22m5-12487-1
+0x74824320edb0 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     300 | ImageReader-2400x1080f22m5-12487-1
+0x74824320fa10 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     b00 | SurfaceView[io.github.metammy07.novels/opensource.wild.MainActivity]#1(BLAST Consumer)1
+0x74824320fe90 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0x748243210430 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     b00 | SurfaceView[io.github.metammy07.novels/opensource.wild.MainActivity]#1(BLAST Consumer)1
+0x748243210700 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     b00 | VRI[MainActivity]#0(BLAST Consumer)0
+0x7482432111b0 |     unknown |    1 (   0) x    1 |      1 |        1 | 0x     300 | ImageReader-1x1f22m5-12487-0
+0x748243212b90 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     b00 | SurfaceView[io.github.metammy07.novels/opensource.wild.MainActivity]#1(BLAST Consumer)1
+0x748243215ec0 |     unknown | 2400 (   0) x 1080 |      1 |        1 | 0x     300 | ImageReader-2400x1080f22m5-12487-1
+Total allocated by GraphicBufferAllocator (estimate): 0.00 KB
+GoldfishAllocator::dumpDebugInfo is not implemented
+Profile data in ms:
+
+	io.github.metammy07.novels/opensource.wild.MainActivity/android.view.ViewRootImpl@ed686c2 (visibility=0)
+View hierarchy:
+
+  io.github.metammy07.novels/opensource.wild.MainActivity/android.view.ViewRootImpl@ed686c2
+  12 views, 21.27 kB of render nodes
+
+
+Total ViewRootImpl   : 1
+Total attached Views : 12
+Total RenderNode     : 21.27 kB (used) / 65.16 kB (capacity)
+

@@ -1,0 +1,57 @@
+{
+  "installed": {
+    "version": "0.1.15",
+    "versionCode": 4050,
+    "sha256": "80426455087b292b3c611f1d3e4ac37f784a4e43656ca3d90d2b17b0b0c31b2b",
+    "matchesDelivery": true,
+    "retainedAppData": true
+  },
+  "phone": {
+    "displayEntryDirect": true,
+    "displayOnly": true,
+    "themeFontsReaderRoutesReturn": true,
+    "layout": {
+      "scrollViewport": null,
+      "operationRowBounds": [
+        [
+          42,
+          283,
+          1038,
+          483
+        ]
+      ],
+      "contentFitsWithoutScrolling": true
+    }
+  },
+  "tablet": {
+    "displayEntryDirect": true,
+    "displayOnly": true,
+    "readerDisplayOnly": true,
+    "fullWidthViewport": [
+      0,
+      214,
+      2560,
+      1800
+    ],
+    "rightInsetDrag": true,
+    "leftInsetDrag": true,
+    "fontScale": 1.4
+  },
+  "curlPreference": {
+    "toggleWorks": true,
+    "persistsAfterProcessRestart": true,
+    "originalValueRestored": true,
+    "initialEnabled": true
+  },
+  "wenku8Upgrade": {
+    "savedLoginVisible": true,
+    "bookFeedAfterProcessRestart": true,
+    "loginSubmitted": false,
+    "sameSessionRetained": true
+  },
+  "restored": {
+    "originalDisplay": true,
+    "source": "lnovel",
+    "accountDataUnchanged": true
+  }
+}

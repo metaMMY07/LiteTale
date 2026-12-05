@@ -1,0 +1,46 @@
+{
+  "version": "1.0.0",
+  "build": 72,
+  "installedApkSha256": "47d00efb585144851350effd958593e8603b168f72d2d67b5292982817a66438",
+  "scope": "API35 x64 QA emulator; physical ARM64 and iOS not tested",
+  "uniqueFinalArtifactChecks": 19,
+  "allMarkedChecksPassed": true,
+  "regressionComplete": true,
+  "firstInstallTimePreserved": true,
+  "readerFontRestoredToDefault": true,
+  "globalFontNameUnchanged": true,
+  "volumePreferenceRestored": true,
+  "viewportRestored": "2560x1800 density320",
+  "diagnosticPropertiesRestored": true,
+  "fontScreenshots": {
+    "reader-custom-font.png": "adefd84b0e88c5313f27af93fad0f9b6e4aa55c17325965664469a80b36c858f",
+    "reader-default-font-restored.png": "4dddf8526c931bf672811d6c237ee5ceef6bb3cf7fe378643f9085c33badd7ea"
+  },
+  "packages": [
+    {
+      "abi": "arm64-v8a",
+      "version": "1.0.0",
+      "versionCode": 2072,
+      "sha256": "4814bb69acd3d9a55c4f09d7001122c80788c2683b2172e12014e8be0000c53b",
+      "bytes": 31443106,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    },
+    {
+      "abi": "x86_64",
+      "version": "1.0.0",
+      "versionCode": 4072,
+      "sha256": "47d00efb585144851350effd958593e8603b168f72d2d67b5292982817a66438",
+      "bytes": 32066312,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    }
+  ],
+  "volumeEnabled": false,
+  "installedVersionCode": 4072,
+  "firstInstallTime": "2026-09-27 14:47:16"
+}

@@ -1,0 +1,19 @@
+{
+  "version": "0.1.19",
+  "versionCode": 4060,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "firstInstallTime": "2026-09-27 14:47:16",
+  "originalNoProxyRestored": true,
+  "retiredBuiltInsAbsent": true,
+  "publicSFBuiltInPresent": true,
+  "importedExamplesPresent": true,
+  "importsSelectedAfterRestart": [
+    "SF轻小说（导入示例）",
+    "SF轻小说（链接示例）"
+  ],
+  "wenku8SavedLoginAfterRestart": true,
+  "wenku8HomeRestored": true,
+  "installedApkSha256": "2a73128a1338173de4f0adafe172b478f7b0943d4eaa9089b5d83681d26885dc"
+}

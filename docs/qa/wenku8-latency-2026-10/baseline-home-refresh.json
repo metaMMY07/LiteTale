@@ -1,0 +1,168 @@
+{
+  "events": [
+    {
+      "event": "swipe",
+      "atMs": 44
+    },
+    {
+      "event": "state",
+      "atMs": 660,
+      "path": "blank",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 192,
+          "interactive": 193,
+          "dom": 193,
+          "load": 194
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 895
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 895
+    },
+    {
+      "event": "state",
+      "atMs": 938,
+      "path": "blank",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 50,
+          "interactive": 50,
+          "dom": 51,
+          "load": 58
+        }
+      ]
+    },
+    {
+      "event": "request",
+      "pathname": "/",
+      "type": "Document",
+      "atMs": 1030
+    },
+    {
+      "event": "response",
+      "pathname": "/",
+      "status": 200,
+      "atMs": 2257,
+      "elapsedMs": 1227,
+      "fromDiskCache": false
+    },
+    {
+      "event": "state",
+      "atMs": 2390,
+      "path": "/",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 1222,
+          "body": 0,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "body",
+      "pathname": "/",
+      "atMs": 2396,
+      "elapsedMs": 1366
+    },
+    {
+      "event": "state",
+      "atMs": 2882,
+      "path": "/",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 1222,
+          "body": 1230,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 3867
+    },
+    {
+      "event": "state",
+      "atMs": 4080,
+      "path": "/",
+      "ready": "interactive",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 1222,
+          "body": 1230,
+          "interactive": 2808,
+          "dom": 2814,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 4342
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 4342
+    },
+    {
+      "event": "state",
+      "atMs": 4354,
+      "path": "blank",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 44,
+          "interactive": 45,
+          "dom": 45,
+          "load": 46
+        }
+      ]
+    }
+  ]
+}

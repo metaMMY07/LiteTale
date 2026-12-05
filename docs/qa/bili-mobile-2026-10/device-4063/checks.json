@@ -1,0 +1,15 @@
+{
+  "version": "0.1.21",
+  "versionCode": 4063,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "visualReview": "Root reviewed public home and reader/recovery screenshots; earlier boundary observation is recorded separately.",
+  "networkMode": "default-direct",
+  "homeReadySeconds": 2.39,
+  "searchReadySeconds": 11.77,
+  "seaBedSearchResult": true,
+  "detailReadySeconds": 5.77,
+  "seaBedCatalogLoaded": true,
+  "readerInteractionCheckExecuted": true
+}

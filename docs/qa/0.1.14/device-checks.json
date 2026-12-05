@@ -1,0 +1,166 @@
+{
+  "installed": {
+    "version": "0.1.14",
+    "versionCode": 4049,
+    "sha256": "1056ba048531f8b84db4469398f87896c9d00aeef36d3082fa44ef4871c138d9",
+    "matchesDelivery": true,
+    "retainedAppData": true
+  },
+  "originalDisplay": {
+    "size": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "fontScale": "1.0",
+    "rotation": "0",
+    "autoRotation": "1"
+  },
+  "settings": {
+    "displayBeforeUpdates": true,
+    "dataGroupAbsent": true,
+    "fullWidthScrollViewport": [
+      0,
+      214,
+      2560,
+      1800
+    ],
+    "installedDeliveryApk": true
+  },
+  "homeSourceEntry": {
+    "opensSourceSettingsDirectly": true,
+    "installedDeliveryApk": true
+  },
+  "onlineCaptcha": {
+    "errorVisible": false,
+    "siteVerificationEntryVisible": true,
+    "loginButtonEnabled": true,
+    "credentialsEntered": false
+  },
+  "siteVerification": {
+    "challengeVisible": false,
+    "adoptionRejected": false,
+    "credentialsEntered": false
+  },
+  "browserCaptcha": {
+    "ready": true,
+    "credentialsEntered": false
+  },
+  "authorisedAccount": {
+    "loginSubmissionRequestedOnce": true,
+    "loginFlagAfterRestart": true,
+    "homeReadAfterRestart": {
+      "bookFeedVisible": true,
+      "guestVisible": false,
+      "retryErrorVisible": false
+    },
+    "credentialsRecorded": false
+  },
+  "authorisedAccountHistory": [
+    {
+      "loginSubmissionRequestedOnce": true,
+      "loginSavedAfterRestart": true,
+      "credentialsRecorded": false,
+      "acceptance": "saved marker only; superseded by final verified book feed and source cycle"
+    },
+    {
+      "loginSubmissionRequestedOnce": true,
+      "loginFlagAfterRestart": true,
+      "homeReadAfterRestart": {
+        "bookFeedVisible": true,
+        "guestVisible": false,
+        "retryErrorVisible": false
+      },
+      "credentialsRecorded": false,
+      "homeReadAfterColdEmulatorRestart": {
+        "bookFeedVisible": true,
+        "additionalLoginSubmission": false
+      }
+    },
+    {
+      "loginSubmissionRequestedOnce": true,
+      "loginFlagAfterRestart": true,
+      "homeReadAfterRestart": "pending separate UI check",
+      "credentialsRecorded": false,
+      "acceptance": "saved marker only; superseded by final verified book feed and source cycle"
+    }
+  ],
+  "onlineRead": {
+    "detailLoaded": true,
+    "detailErrorVisible": false,
+    "chapterErrorVisible": false,
+    "chapterVisualCheck": "passed: opaque two-page text and chapter header, no error or status/page footer",
+    "search": {
+      "keyword": "Re",
+      "resultsVisible": true,
+      "errorVisible": false,
+      "submittedByKeyboard": true,
+      "installedDeliveryApk": true
+    },
+    "searchHistory": [
+      {
+        "keyword": "Re",
+        "resultsVisible": false,
+        "errorVisible": true,
+        "submittedByKeyboard": true
+      }
+    ],
+    "emptySearch": {
+      "keyword": "LiteTaleNoResult20261003",
+      "emptyMessageVisible": true,
+      "errorVisible": false,
+      "installedDeliveryApk": true
+    },
+    "category": {
+      "tag": "校园",
+      "recordsVisible": true,
+      "visibleBookCards": 6,
+      "errorVisible": false,
+      "installedDeliveryApk": true
+    },
+    "ranking": {
+      "recordsVisible": true,
+      "visibleBookCards": 6,
+      "errorVisible": false,
+      "installedDeliveryApk": true
+    },
+    "completed": {
+      "recordsVisible": true,
+      "visibleBookCards": 6,
+      "errorVisible": false,
+      "installedDeliveryApk": true
+    },
+    "detailInstalledDeliveryApk": true,
+    "chapterInstalledDeliveryApk": true,
+    "validatedApkSha256": "966da63a7137794044b959cc6c386a4ec7f8274112b50d08c426a525f43f394c",
+    "finalApkChange": "Only My settings-entry subtitle changed before final 0.1.14 rebuild"
+  },
+  "installedHistory": [
+    {
+      "version": "0.1.14",
+      "versionCode": 4049,
+      "sha256": "966da63a7137794044b959cc6c386a4ec7f8274112b50d08c426a525f43f394c",
+      "matchesDelivery": true,
+      "retainedAppData": true
+    }
+  ],
+  "sourceSwitch": {
+    "from": "wenku8",
+    "via": "lnovel",
+    "returnedTo": "wenku8",
+    "savedLoginVisible": true,
+    "bookFeedAfterRestart": true,
+    "additionalLoginSubmission": false,
+    "installedDeliveryApk": true,
+    "deliverySha256": "1056ba048531f8b84db4469398f87896c9d00aeef36d3082fa44ef4871c138d9"
+  },
+  "restored": {
+    "originalDisplay": true,
+    "originalSource": "lnovel",
+    "wenku8SessionPreserved": true
+  },
+  "qaSourceSelectionHistory": {
+    "accidentalLogout": true,
+    "cause": "QA substring lookup matched the separate logout button; corrected to an exact full-line source field match",
+    "productionSourceSwitchPassedAfterFix": true,
+    "phoneRestore": "visually targeted actual dropdown, no logout",
+    "accidentalLogoutCount": 2
+  }
+}

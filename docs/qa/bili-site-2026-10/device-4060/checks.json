@@ -1,0 +1,17 @@
+{
+  "version": "0.1.19",
+  "versionCode": 4060,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "visualReview": "root reviewed home, search, detail, landscape reader and tap/swipe pages",
+  "networkMode": "default-direct",
+  "homeReadySeconds": 2.44,
+  "searchReadySeconds": 11.14,
+  "seaBedSearchResult": true,
+  "detailReadySeconds": 5.64,
+  "seaBedCatalogLoaded": true,
+  "readerInteractionCheckExecuted": true,
+  "visualReviewLimits": "Sampled SeaBed only; no physical ARM64/120Hz or whole-library claim",
+  "contentFidelityReference": "build/bili-site-2026-10/android-desktop-reader-geometry-direct.json"
+}

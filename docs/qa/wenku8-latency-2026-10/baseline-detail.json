@@ -1,0 +1,244 @@
+{
+  "events": [
+    {
+      "event": "state",
+      "atMs": 31,
+      "path": "blank",
+      "ready": "complete",
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 278,
+          "interactive": 279,
+          "dom": 279,
+          "load": 302
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 21064
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 21064
+    },
+    {
+      "event": "request",
+      "pathname": "/book/4343.htm",
+      "atMs": 21156
+    },
+    {
+      "event": "response",
+      "pathname": "/book/4343.htm",
+      "status": 200,
+      "atMs": 21690,
+      "elapsedMs": 534,
+      "fromDiskCache": false
+    },
+    {
+      "event": "state",
+      "atMs": 21779,
+      "path": "/book/4343.htm",
+      "ready": "loading",
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 528,
+          "body": 0,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "body",
+      "pathname": "/book/4343.htm",
+      "atMs": 21780,
+      "elapsedMs": 624
+    },
+    {
+      "event": "state",
+      "atMs": 22200,
+      "path": "/book/4343.htm",
+      "ready": "loading",
+      "book": true,
+      "catalog": false,
+      "chapter": true,
+      "navigation": [
+        {
+          "response": 528,
+          "body": 566,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 22300
+    },
+    {
+      "event": "state",
+      "atMs": 22845,
+      "path": "/book/4343.htm",
+      "ready": "interactive",
+      "book": true,
+      "catalog": false,
+      "chapter": true,
+      "navigation": [
+        {
+          "response": 528,
+          "body": 566,
+          "interactive": 1076,
+          "dom": 1080,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 23731
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 23731
+    },
+    {
+      "event": "state",
+      "atMs": 23745,
+      "path": "blank",
+      "ready": "complete",
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 123,
+          "interactive": 124,
+          "dom": 124,
+          "load": 126
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 23928
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 23928
+    },
+    {
+      "event": "request",
+      "pathname": "/novel/4/4343/index.htm",
+      "atMs": 24028
+    },
+    {
+      "event": "state",
+      "atMs": 24033,
+      "path": "blank",
+      "ready": "complete",
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 25,
+          "interactive": 25,
+          "dom": 26,
+          "load": 27
+        }
+      ]
+    },
+    {
+      "event": "response",
+      "pathname": "/novel/4/4343/index.htm",
+      "status": 200,
+      "atMs": 24441,
+      "elapsedMs": 413,
+      "fromDiskCache": false
+    },
+    {
+      "event": "body",
+      "pathname": "/novel/4/4343/index.htm",
+      "atMs": 24509,
+      "elapsedMs": 481
+    },
+    {
+      "event": "state",
+      "atMs": 24514,
+      "path": "/novel/4/4343/index.htm",
+      "ready": "loading",
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 403,
+          "body": 411,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 25332
+    },
+    {
+      "event": "state",
+      "atMs": 25386,
+      "path": "/novel/4/4343/index.htm",
+      "ready": "interactive",
+      "book": false,
+      "catalog": true,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 403,
+          "body": 411,
+          "interactive": 1296,
+          "dom": 1302,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 25837
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 25837
+    },
+    {
+      "event": "state",
+      "atMs": 26079,
+      "path": "blank",
+      "ready": "complete",
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 107,
+          "interactive": 107,
+          "dom": 107,
+          "load": 109
+        }
+      ]
+    }
+  ]
+}

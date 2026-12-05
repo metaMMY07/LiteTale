@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.19",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": false,
+  "snapshots": {
+    "before": {
+      "file": "seabed-within-chapter-before.png",
+      "sha256": "626c1e1a0e0d5d8805ceff81c9dddcef6f867ea23ea53e510d02016c7cc1233f"
+    },
+    "tap-next": {
+      "file": "seabed-within-chapter-tap-next.png",
+      "sha256": "b4d019e3b60ff3c1871af80111519e2c5cd23f2073df4243aa179341cb6f2b33"
+    },
+    "swipe-next": {
+      "file": "seabed-within-chapter-swipe-next.png",
+      "sha256": "4f7d72dc354717d31e5b9e83cd635e2e38d10e7e34b24f4ff61af842a2ed35a2"
+    },
+    "tap-previous": {
+      "file": "seabed-within-chapter-tap-previous.png",
+      "sha256": "4bd2e346a2e59afb6269d855744568ad006034fa9cef37333f734a799525c6a2"
+    }
+  },
+  "visualReview": "root observed short chapter 2 ending; swipe fetched chapter 3 and the previous tap occurred while loading, so hash comparison is not a within-chapter result",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

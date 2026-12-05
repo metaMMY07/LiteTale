@@ -1,0 +1,375 @@
+{
+  "installedApkSha256": "47d00efb585144851350effd958593e8603b168f72d2d67b5292982817a66438",
+  "versionCode": 4072,
+  "scope": "API35 x64 AVD; native RPC durations are not first frame latency",
+  "cases": [
+    {
+      "book": 0,
+      "cold": [
+        {
+          "operation": "prepare",
+          "ms": 1049,
+          "pool": 1
+        },
+        {
+          "operation": "prepare",
+          "ms": 769,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 377,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 413,
+          "pool": 2
+        },
+        {
+          "operation": "prepare",
+          "ms": 602,
+          "pool": 3
+        },
+        {
+          "operation": "prepare",
+          "ms": 608,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 257,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 214,
+          "pool": 3
+        }
+      ],
+      "hot": [],
+      "coldCapturePhases": [
+        {
+          "drawMs": 27,
+          "encodeMs": 258,
+          "bytes": 2348124,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 26,
+          "encodeMs": 266,
+          "bytes": 2363384,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 31,
+          "encodeMs": 96,
+          "bytes": 657332,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 19,
+          "encodeMs": 138,
+          "bytes": 1615096,
+          "format": "WEBP_LOSSLESS"
+        }
+      ],
+      "visibleAnchorUnchanged": true
+    },
+    {
+      "book": 1,
+      "cold": [
+        {
+          "operation": "prepare",
+          "ms": 8904,
+          "pool": 1
+        },
+        {
+          "operation": "prepare",
+          "ms": 421,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 309,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 324,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 401,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 260,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 280,
+          "pool": 2
+        }
+      ],
+      "hot": [],
+      "coldCapturePhases": [
+        {
+          "drawMs": 12,
+          "encodeMs": 125,
+          "bytes": 346324,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 19,
+          "encodeMs": 122,
+          "bytes": 319830,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 11,
+          "encodeMs": 118,
+          "bytes": 316932,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 17,
+          "encodeMs": 105,
+          "bytes": 288912,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 15,
+          "encodeMs": 95,
+          "bytes": 346656,
+          "format": "WEBP_LOSSLESS"
+        }
+      ],
+      "visibleAnchorUnchanged": true
+    },
+    {
+      "book": 2,
+      "cold": [
+        {
+          "operation": "prepare",
+          "ms": 1065,
+          "pool": 1
+        },
+        {
+          "operation": "prepare",
+          "ms": 908,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 333,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 216,
+          "pool": 2
+        },
+        {
+          "operation": "prepare",
+          "ms": 702,
+          "pool": 3
+        },
+        {
+          "operation": "prepare",
+          "ms": 581,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 303,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 188,
+          "pool": 3
+        }
+      ],
+      "hot": [],
+      "coldCapturePhases": [
+        {
+          "drawMs": 23,
+          "encodeMs": 214,
+          "bytes": 1384534,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 15,
+          "encodeMs": 129,
+          "bytes": 101934,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 20,
+          "encodeMs": 163,
+          "bytes": 143902,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 19,
+          "encodeMs": 105,
+          "bytes": 276048,
+          "format": "WEBP_LOSSLESS"
+        }
+      ],
+      "visibleAnchorUnchanged": true
+    },
+    {
+      "book": 3,
+      "cold": [
+        {
+          "operation": "prepare",
+          "ms": 1168,
+          "pool": 1
+        },
+        {
+          "operation": "prepare",
+          "ms": 773,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 271,
+          "pool": 2
+        },
+        {
+          "operation": "capture",
+          "ms": 332,
+          "pool": 2
+        },
+        {
+          "operation": "prepare",
+          "ms": 354,
+          "pool": 3
+        },
+        {
+          "operation": "prepare",
+          "ms": 620,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 252,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 218,
+          "pool": 3
+        }
+      ],
+      "hot": [],
+      "coldCapturePhases": [
+        {
+          "drawMs": 27,
+          "encodeMs": 167,
+          "bytes": 1485032,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 12,
+          "encodeMs": 163,
+          "bytes": 650544,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 13,
+          "encodeMs": 99,
+          "bytes": 138818,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 17,
+          "encodeMs": 118,
+          "bytes": 858444,
+          "format": "WEBP_LOSSLESS"
+        }
+      ],
+      "visibleAnchorUnchanged": true
+    },
+    {
+      "book": 4,
+      "cold": [
+        {
+          "operation": "prepare",
+          "ms": 1041,
+          "pool": 1
+        },
+        {
+          "operation": "prepare",
+          "ms": 708,
+          "pool": 2
+        },
+        {
+          "operation": "prepare",
+          "ms": 725,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 185,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 236,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 324,
+          "pool": 3
+        },
+        {
+          "operation": "prepare",
+          "ms": 553,
+          "pool": 3
+        },
+        {
+          "operation": "capture",
+          "ms": 227,
+          "pool": 3
+        }
+      ],
+      "hot": [],
+      "coldCapturePhases": [
+        {
+          "drawMs": 14,
+          "encodeMs": 50,
+          "bytes": 10724,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 12,
+          "encodeMs": 136,
+          "bytes": 341744,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 16,
+          "encodeMs": 143,
+          "bytes": 75632,
+          "format": "WEBP_LOSSLESS"
+        },
+        {
+          "drawMs": 19,
+          "encodeMs": 107,
+          "bytes": 400832,
+          "format": "WEBP_LOSSLESS"
+        }
+      ],
+      "visibleAnchorUnchanged": true
+    }
+  ],
+  "idleNativePoolReleased": true,
+  "diagnosticPropertyRestored": true
+}

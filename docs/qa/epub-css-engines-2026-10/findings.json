@@ -1,0 +1,418 @@
+{
+  "date": "2026-10-20",
+  "books": [
+    {
+      "file": "创约 某魔法的禁书目录8 (1).epub",
+      "bytes": 9638618,
+      "sha256": "279a176748fa2f78be14a2165c302f982bc2ff2446165f960a867438b1b8c978",
+      "zipEntries": 59,
+      "epubVersion": "3.0",
+      "spineItems": 26,
+      "fixedLayoutSpineItems": 8,
+      "mixedFixedAndReflowable": true,
+      "fontFiles": 7,
+      "fontFaces": 13,
+      "rubyElements": 175,
+      "svgElements": 8,
+      "cssFiles": 5,
+      "cssDeclarations": 2517,
+      "manifestMissingFiles": [],
+      "cssParseErrors": [],
+      "reaParentEvidenceId": "ev_f09d5b1a535ab5789eedd1776f91b663bc6ccbbb3144d0bdc9fc75c3861ceeca",
+      "reaSummaryEvidenceId": "ev_a5095104f4deed24b9b3a8e6e7bb9f82ad8c382b1c24a161552e65f951704ce4",
+      "nativeConversion": {
+        "file": "创约 某魔法的禁书目录8 (1).epub",
+        "scope": "Actual native parser only; no browser rendering or APK UI test",
+        "elapsedMs": 339,
+        "error": "这本 EPUB 含有固定版式页面，暂不能用当前文字阅读器打开"
+      },
+      "scope": "Static file inspection and actual native parser execution; no replacement reader or on-device layout validation"
+    },
+    {
+      "file": "浴缸生活(1).epub",
+      "bytes": 4478647,
+      "sha256": "4c9555c5cbc7882673e2f6db0ea3531d0b74b2810cb935a37a1213caabbeb8b5",
+      "zipEntries": 70,
+      "epubVersion": "3.0",
+      "spineItems": 23,
+      "fixedLayoutSpineItems": 0,
+      "mixedFixedAndReflowable": false,
+      "fontFiles": 8,
+      "fontFaces": 22,
+      "rubyElements": 11,
+      "svgElements": 0,
+      "cssFiles": 3,
+      "cssDeclarations": 791,
+      "manifestMissingFiles": [],
+      "cssParseErrors": [],
+      "reaParentEvidenceId": "ev_350b194c0da977038f8532f9d225819167dbd308c44e772d5fbf82445737ca3e",
+      "reaSummaryEvidenceId": "ev_f2b945e9d170d2339a5a230868973b4b8b12f14c8f75055e908c8e66ae56c1c5",
+      "nativeConversion": {
+        "file": "浴缸生活(1).epub",
+        "sha256": "4c9555c5cbc7882673e2f6db0ea3531d0b74b2810cb935a37a1213caabbeb8b5",
+        "chapterCount": 21,
+        "elapsedMs": 1602,
+        "warnings": [],
+        "scope": "Actual native parser only; no browser rendering or APK UI test"
+      },
+      "scope": "Static file inspection and actual native parser execution; no replacement reader or on-device layout validation"
+    }
+  ],
+  "repositories": [
+    {
+      "repository": "Anxcye/anx-reader",
+      "url": "https://github.com/Anxcye/anx-reader",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "develop",
+      "commit": "0c7fc1ad4551f7dbbeba6a6468f69d830957fa2a",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/0c7fc1ad4551f7dbbeba6a6468f69d830957fa2a/README.md",
+          "bytes": 9386,
+          "sha256": "8c800c30471e14c1e428e14cac15885535cd6a528aa2593b878d4f791d0ac0f5"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/Anxcye/anx-reader/0c7fc1ad4551f7dbbeba6a6468f69d830957fa2a/LICENSE",
+          "bytes": 1062,
+          "sha256": "e4be723ea4784612273eb4973eaf9268d5f66b187d9ac3bd21ef876d0eada2b8"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "MIT"
+    },
+    {
+      "repository": "edrlab/thorium-reader",
+      "url": "https://github.com/edrlab/thorium-reader",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "develop",
+      "commit": "ba34a587349f96fc959cec5361a3b2d16583ddf7",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/edrlab/thorium-reader/ba34a587349f96fc959cec5361a3b2d16583ddf7/README.md",
+          "bytes": 12350,
+          "sha256": "a4d51a87e78d096f871512c6291ae4a571dfcc67fd2f3782681d71bed6515591"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/edrlab/thorium-reader/ba34a587349f96fc959cec5361a3b2d16583ddf7/LICENSE",
+          "bytes": 1506,
+          "sha256": "e95e504f42685015445b4a0a80dfdaa86e5b2b2c0e317bca2bcbb51330ec61e5"
+        },
+        {
+          "path": "package.json",
+          "url": "https://raw.githubusercontent.com/edrlab/thorium-reader/ba34a587349f96fc959cec5361a3b2d16583ddf7/package.json",
+          "bytes": 29976,
+          "sha256": "76738606a5f1037521eb125d8ea08250623a7a603084f667d67bc2f3c91661ff"
+        },
+        {
+          "path": "changelogs/CHANGELOG-v3.5.0.md",
+          "url": "https://raw.githubusercontent.com/edrlab/thorium-reader/ba34a587349f96fc959cec5361a3b2d16583ddf7/changelogs/CHANGELOG-v3.5.0.md",
+          "bytes": 98515,
+          "sha256": "fc1b92c5c54c40bc4e5a9a8a98b9e27816f436b2eafdc79cc1adee1b3ea10b6f"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "BSD-3-Clause"
+    },
+    {
+      "repository": "futurepress/epub.js",
+      "url": "https://github.com/futurepress/epub.js",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "master",
+      "commit": "eee359d0790002115a1156a9833c54f4bcd44c1d",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/futurepress/epub.js/eee359d0790002115a1156a9833c54f4bcd44c1d/README.md",
+          "bytes": 6705,
+          "sha256": "a0b4ef353940b21cb9f85b89815014af3ffe258be6db0d22b7c1b579e34e44d7"
+        },
+        {
+          "path": "license",
+          "url": "https://raw.githubusercontent.com/futurepress/epub.js/eee359d0790002115a1156a9833c54f4bcd44c1d/license",
+          "bytes": 1516,
+          "sha256": "8663e726f4194e1a34913b223c2e4745ed06f3ec645a66a41ab70b735070b692"
+        },
+        {
+          "path": "src/packaging.js",
+          "url": "https://raw.githubusercontent.com/futurepress/epub.js/eee359d0790002115a1156a9833c54f4bcd44c1d/src/packaging.js",
+          "bytes": 9902,
+          "sha256": "d683f9a66b7bac65405dc814285b6608a693504d00166c6b161d8fe9158d14aa"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": "LICENSE",
+          "error": "HTTP Error 404: Not Found"
+        },
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "BSD-2-Clause"
+    },
+    {
+      "repository": "johnfactotum/foliate-js",
+      "url": "https://github.com/johnfactotum/foliate-js",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "main",
+      "commit": "78914aef4466eb960965702401634c2cb348e9b1",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/README.md",
+          "bytes": 22828,
+          "sha256": "56f46064f70484ac8c0014c04352a8f093091822ae1f682c5d3af76647f1f0dd"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/LICENSE",
+          "bytes": 1070,
+          "sha256": "b621ffc351fe263bc9b09dd0bc1c9332fda9c462a3904c1e4f0b4d3236b9c28c"
+        },
+        {
+          "path": "epub.js",
+          "url": "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/epub.js",
+          "bytes": 43685,
+          "sha256": "dfe347495039e9b5991478986ec6b7713cf9efbcd8f475a77ef7b967c5176298"
+        },
+        {
+          "path": "paginator.js",
+          "url": "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/paginator.js",
+          "bytes": 44222,
+          "sha256": "51cec81572d5d182e231fe68ce9c3b5489a0976b36172060516336ba893565ea"
+        },
+        {
+          "path": "fixed-layout.js",
+          "url": "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/fixed-layout.js",
+          "bytes": 12008,
+          "sha256": "7aee1d15d8e0479b8a6c59a20304b250dafc4c7dc158147a2b2c6bed9e180b4c"
+        },
+        {
+          "path": "view.js",
+          "url": "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/view.js",
+          "bytes": 22850,
+          "sha256": "e0093af921feb03bb58fb51aeedc321fa108a4158d215f6913ecf7925415c945"
+        },
+        {
+          "path": "epubcfi.js",
+          "url": "https://raw.githubusercontent.com/johnfactotum/foliate-js/78914aef4466eb960965702401634c2cb348e9b1/epubcfi.js",
+          "bytes": 13233,
+          "sha256": "e1a688ad5c84bf31f33cef467f92c7a6d060a0f17ec37c1d3c048e9c7b1cf645"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "MIT"
+    },
+    {
+      "repository": "readest/readest",
+      "url": "https://github.com/readest/readest",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "main",
+      "commit": "44a3ea12b0e6ba7ec212a2ce1950de987bfaa7d2",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/readest/readest/44a3ea12b0e6ba7ec212a2ce1950de987bfaa7d2/README.md",
+          "bytes": 18361,
+          "sha256": "fb350e8b297a831bd8ab8f0badd8eb641ef2e055c13385f74891acdf9a14faa9"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/readest/readest/44a3ea12b0e6ba7ec212a2ce1950de987bfaa7d2/LICENSE",
+          "bytes": 34520,
+          "sha256": "57c8ff33c9c0cfc3ef00e650a1cc910d7ee479a8bc509f6c9209a7c2a11399d6"
+        },
+        {
+          "path": ".gitmodules",
+          "url": "https://raw.githubusercontent.com/readest/readest/44a3ea12b0e6ba7ec212a2ce1950de987bfaa7d2/.gitmodules",
+          "bytes": 1082,
+          "sha256": "a59b1ccc007f14147f972e88cdb1b7e4c3f7649ce324f7f18ca4bd825f732812"
+        },
+        {
+          "path": "apps/readest-app/docs/architecture.md",
+          "url": "https://raw.githubusercontent.com/readest/readest/44a3ea12b0e6ba7ec212a2ce1950de987bfaa7d2/apps/readest-app/docs/architecture.md",
+          "bytes": 28465,
+          "sha256": "62bad077652389e10608dd2471e8fefea6073f6b401ada67994d750604bc74d1"
+        }
+      ],
+      "missingFiles": [],
+      "licenseObservedFromSnapshot": "AGPL-3.0-or-later"
+    },
+    {
+      "repository": "readium/css",
+      "url": "https://github.com/readium/css",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "develop",
+      "commit": "c62f1ede535c25550d20b3ccd0ac77b123287312",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/readium/css/c62f1ede535c25550d20b3ccd0ac77b123287312/README.md",
+          "bytes": 2746,
+          "sha256": "3a64b98fcab7925dd78d92efe89472d13e1ffdf4e737828d69c4abe9353a9a2c"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/readium/css/c62f1ede535c25550d20b3ccd0ac77b123287312/LICENSE",
+          "bytes": 1507,
+          "sha256": "f47741fce46e526840d3d5b70788a3d791144411dd21c94a73864188770e2d82"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "BSD-3-Clause"
+    },
+    {
+      "repository": "readium/kotlin-toolkit",
+      "url": "https://github.com/readium/kotlin-toolkit",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "develop",
+      "commit": "89b96c20c447d0aec17db57a06456b7decffde4c",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/readium/kotlin-toolkit/89b96c20c447d0aec17db57a06456b7decffde4c/README.md",
+          "bytes": 7690,
+          "sha256": "7585213f909db0386f74361c57712300f37e72673cb6c9a75e3f9970e5e866a6"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/readium/kotlin-toolkit/89b96c20c447d0aec17db57a06456b7decffde4c/LICENSE",
+          "bytes": 1507,
+          "sha256": "f47741fce46e526840d3d5b70788a3d791144411dd21c94a73864188770e2d82"
+        },
+        {
+          "path": "readium/navigator/src/main/java/org/readium/r2/navigator/epub/EpubNavigatorFragment.kt",
+          "url": "https://raw.githubusercontent.com/readium/kotlin-toolkit/89b96c20c447d0aec17db57a06456b7decffde4c/readium/navigator/src/main/java/org/readium/r2/navigator/epub/EpubNavigatorFragment.kt",
+          "bytes": 43368,
+          "sha256": "c9871a594a6ce6c0e95cd719a050de10a5d3c398a7cc7fcdb8b79e2ddbbd426a"
+        },
+        {
+          "path": "docs/guides/navigator/navigator.md",
+          "url": "https://raw.githubusercontent.com/readium/kotlin-toolkit/89b96c20c447d0aec17db57a06456b7decffde4c/docs/guides/navigator/navigator.md",
+          "bytes": 14207,
+          "sha256": "cbcd8b141f9a7e78c8da03b0eca89297c6472a021e6f83419856a81d7ed394a6"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "BSD-3-Clause"
+    },
+    {
+      "repository": "readium/swift-toolkit",
+      "url": "https://github.com/readium/swift-toolkit",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "develop",
+      "commit": "02c488f0a98694ed01d14b6225d0c077f76f15d3",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/readium/swift-toolkit/02c488f0a98694ed01d14b6225d0c077f76f15d3/README.md",
+          "bytes": 8118,
+          "sha256": "3a5677bb23bc4cb841952e915a08467c4b88c6cac3eb2b0dd418a554059297eb"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/readium/swift-toolkit/02c488f0a98694ed01d14b6225d0c077f76f15d3/LICENSE",
+          "bytes": 1507,
+          "sha256": "f47741fce46e526840d3d5b70788a3d791144411dd21c94a73864188770e2d82"
+        },
+        {
+          "path": "CHANGELOG.md",
+          "url": "https://raw.githubusercontent.com/readium/swift-toolkit/02c488f0a98694ed01d14b6225d0c077f76f15d3/CHANGELOG.md",
+          "bytes": 76357,
+          "sha256": "88162a61b7b07b49e45367a51bd3df62cde1893b668f004711055b2f23b0b4f8"
+        },
+        {
+          "path": "Sources/Navigator/EPUB/EPUBNavigatorViewController.swift",
+          "url": "https://raw.githubusercontent.com/readium/swift-toolkit/02c488f0a98694ed01d14b6225d0c077f76f15d3/Sources/Navigator/EPUB/EPUBNavigatorViewController.swift",
+          "bytes": 48759,
+          "sha256": "609e8fbf0db6a655ac1b9d9635f9ee70ffc7a1e4f2a731ab9780c10f9deb8d41"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "BSD-3-Clause"
+    },
+    {
+      "repository": "vivliostyle/vivliostyle.js",
+      "url": "https://github.com/vivliostyle/vivliostyle.js",
+      "scope": "Read-only official source snapshot; not an executed application",
+      "branch": "master",
+      "commit": "8b0f45382a5aab1c6b298c5632f3e91f7090e72d",
+      "identityMethod": "git ls-remote --symref (public read-only)",
+      "metadataLimitation": "GitHub API returned HTTP403 quota exceeded; license read from snapshot file",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/vivliostyle/vivliostyle.js/8b0f45382a5aab1c6b298c5632f3e91f7090e72d/README.md",
+          "bytes": 21075,
+          "sha256": "83806c82ecbc290091246f9bb21c5a1b312d7729f752af1e553dca948e3e9567"
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/vivliostyle/vivliostyle.js/8b0f45382a5aab1c6b298c5632f3e91f7090e72d/LICENSE",
+          "bytes": 34520,
+          "sha256": "57c8ff33c9c0cfc3ef00e650a1cc910d7ee479a8bc509f6c9209a7c2a11399d6"
+        }
+      ],
+      "missingFiles": [
+        {
+          "path": ".gitmodules",
+          "error": "HTTP Error 404: Not Found"
+        }
+      ],
+      "licenseObservedFromSnapshot": "AGPL-3.0"
+    }
+  ],
+  "applicationChanged": false,
+  "newApkBuilt": false
+}

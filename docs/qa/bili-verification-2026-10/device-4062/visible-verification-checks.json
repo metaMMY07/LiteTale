@@ -1,0 +1,14 @@
+{
+  "version": "0.1.20",
+  "versionCode": 4062,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "productionChallengeAutomated": false,
+  "physicalTabletVerified": false,
+  "visualReview": "root reviewed public verification page, search/detail and landscape reading/page-turn snapshots",
+  "visibleVerificationOpened": true,
+  "cancelReturnedToSourceSettings": true,
+  "productionChallengeDetected": false,
+  "normalPageAdoptedAndReturned": true,
+  "sameSourceHomeAfterReturn": true
+}

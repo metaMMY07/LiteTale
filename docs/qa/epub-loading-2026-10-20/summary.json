@@ -1,0 +1,260 @@
+{
+  "browser_cases": [
+    {
+      "book": 0,
+      "chapter": 0,
+      "custom_font": false,
+      "pages": 1,
+      "phase_ms": {
+        "fontsReady": 395.2,
+        "imagesReady": 395.3,
+        "resourcesSettled": 398,
+        "ready": 409.1
+      },
+      "turn_select_median_ms": 6.4,
+      "metadata_bytes": 106,
+      "served_resource_bytes": 13700574,
+      "ready_range_ms": [
+        404.2,
+        443.1
+      ],
+      "errors": 0,
+      "loaded_font_count": 1,
+      "scan_duration_median_ms": null,
+      "font_errors": []
+    },
+    {
+      "book": 0,
+      "chapter": 36,
+      "custom_font": false,
+      "pages": 36,
+      "phase_ms": {
+        "fontsReady": 627.2,
+        "imagesReady": 627.2,
+        "resourcesSettled": 633.7,
+        "firstLayoutStable": 646.4,
+        "scanStart": 646.4,
+        "scanEnd": 720.4,
+        "ready": 728.2
+      },
+      "turn_select_median_ms": 10.0,
+      "metadata_bytes": 44161,
+      "served_resource_bytes": 3171786,
+      "ready_range_ms": [
+        704.6,
+        741.5
+      ],
+      "errors": 0,
+      "loaded_font_count": 3,
+      "scan_duration_median_ms": 69.8,
+      "font_errors": []
+    },
+    {
+      "book": 1,
+      "chapter": 11,
+      "custom_font": false,
+      "pages": 69,
+      "phase_ms": {
+        "fontsReady": 1225.3,
+        "imagesReady": 1225.3,
+        "resourcesSettled": 1228.7,
+        "firstLayoutStable": 1239.5,
+        "scanStart": 1239.5,
+        "scanEnd": 1456.4,
+        "ready": 1464.8
+      },
+      "turn_select_median_ms": 10.0,
+      "metadata_bytes": 71757,
+      "served_resource_bytes": 14132134,
+      "ready_range_ms": [
+        1440,
+        1469.2
+      ],
+      "errors": 0,
+      "loaded_font_count": 6,
+      "scan_duration_median_ms": 216.9,
+      "font_errors": [
+        "emoji"
+      ]
+    },
+    {
+      "book": 1,
+      "chapter": 11,
+      "custom_font": true,
+      "pages": 69,
+      "phase_ms": {
+        "fontsReady": 1588,
+        "imagesReady": 1588.1,
+        "resourcesSettled": 1592.8,
+        "firstLayoutStable": 1602.9,
+        "scanStart": 1602.9,
+        "scanEnd": 1820.4,
+        "ready": 1828.3
+      },
+      "turn_select_median_ms": 9.9,
+      "metadata_bytes": 71757,
+      "served_resource_bytes": 27312938,
+      "ready_range_ms": [
+        1804.7,
+        1851.4
+      ],
+      "errors": 0,
+      "loaded_font_count": 4,
+      "scan_duration_median_ms": 217.4,
+      "font_errors": [
+        "emoji"
+      ]
+    },
+    {
+      "book": 2,
+      "chapter": 15,
+      "custom_font": false,
+      "pages": 81,
+      "phase_ms": {
+        "fontsReady": 1252.4,
+        "imagesReady": 1252.5,
+        "resourcesSettled": 1265.3,
+        "firstLayoutStable": 1277.9,
+        "scanStart": 1278,
+        "scanEnd": 1619.6,
+        "ready": 1628.9
+      },
+      "turn_select_median_ms": 10.1,
+      "metadata_bytes": 93781,
+      "served_resource_bytes": 12909935,
+      "ready_range_ms": [
+        1624.9,
+        1649
+      ],
+      "errors": 0,
+      "loaded_font_count": 1,
+      "scan_duration_median_ms": 345.2,
+      "font_errors": []
+    },
+    {
+      "book": 3,
+      "chapter": 22,
+      "custom_font": false,
+      "pages": 62,
+      "phase_ms": {
+        "fontsReady": 1075.8,
+        "imagesReady": 1075.8,
+        "resourcesSettled": 1088.9,
+        "firstLayoutStable": 1101.2,
+        "scanStart": 1101.2,
+        "scanEnd": 1332.7,
+        "ready": 1337.2
+      },
+      "turn_select_median_ms": 9.9,
+      "metadata_bytes": 77905,
+      "served_resource_bytes": 13076619,
+      "ready_range_ms": [
+        1320.8,
+        1345.4
+      ],
+      "errors": 0,
+      "loaded_font_count": 4,
+      "scan_duration_median_ms": 230,
+      "font_errors": []
+    },
+    {
+      "book": 4,
+      "chapter": 1,
+      "custom_font": false,
+      "pages": 2,
+      "phase_ms": {
+        "fontsReady": 66.6,
+        "imagesReady": 66.6,
+        "resourcesSettled": 68.7,
+        "firstLayoutStable": 79.8,
+        "scanStart": 79.8,
+        "scanEnd": 80.9,
+        "ready": 90.8
+      },
+      "turn_select_median_ms": 8.85,
+      "metadata_bytes": 768,
+      "served_resource_bytes": 47637,
+      "ready_range_ms": [
+        86.4,
+        92.1
+      ],
+      "errors": 0,
+      "loaded_font_count": 0,
+      "scan_duration_median_ms": 1.1,
+      "font_errors": []
+    }
+  ],
+  "parser_cases": [
+    {
+      "book": 0,
+      "chapter": 0,
+      "read_ms": 6.039,
+      "parse_median_ms": 167.63,
+      "hash_median_ms": 145.48,
+      "resource_bytes": 898649
+    },
+    {
+      "book": 0,
+      "chapter": 36,
+      "read_ms": 6.039,
+      "parse_median_ms": 262.99,
+      "hash_median_ms": 149.39,
+      "resource_bytes": 3465216
+    },
+    {
+      "book": 1,
+      "chapter": 11,
+      "read_ms": 7.832,
+      "parse_median_ms": 122.44,
+      "hash_median_ms": 68.74,
+      "resource_bytes": 1333336
+    },
+    {
+      "book": 2,
+      "chapter": 15,
+      "read_ms": 2.957,
+      "parse_median_ms": 82.91,
+      "hash_median_ms": 65.67,
+      "resource_bytes": 22460
+    },
+    {
+      "book": 3,
+      "chapter": 22,
+      "read_ms": 4.11,
+      "parse_median_ms": 96.02,
+      "hash_median_ms": 75.07,
+      "resource_bytes": 184368
+    },
+    {
+      "book": 4,
+      "chapter": 1,
+      "read_ms": 0.635,
+      "parse_median_ms": 0.85,
+      "hash_median_ms": 0.11,
+      "resource_bytes": 0
+    }
+  ],
+  "browser": "155.0.4283.62",
+  "dart": "3.7.2 (stable) (Tue Mar 11 04:27:50 2025 -0700) on \"windows_x64\"",
+  "limits": [
+    "Desktop headless Edge, fresh browser context per run; OS cache unspecified. Sources only instrumented with timestamps. Start excludes bootstrap. Prepared chapter files, fonts and resources already projected to disk. Excludes ZIP/Dart/isolate/MethodChannel/native Android WebView creation/polling/PNG/Flutter decoding. This is not tablet TTFP or an inter-app benchmark.",
+    "Desktop Dart VM; OS file cache unspecified; no isolate transfer, native WebView, or first Flutter frame measured. First call of later cases may reuse JIT code."
+  ],
+  "cpu": "AMD Ryzen 9 7845HX",
+  "sample_counts": {
+    "browser_per_case": 5,
+    "browser_total": 35,
+    "parser_per_case": 7,
+    "phase_detail_per_case": 1
+  },
+  "all_browser_ready": true,
+  "probe_sha256": {
+    "probe-parser.dart": "bf477026a072bd8bab2123fb0e74b502141f7230b59c59eae24dc470fc411171",
+    "probe-browser.cjs": "a455682518c35f1059c3a66fb880f4e96701b8d0404b806f7a742ed36a660abf"
+  },
+  "custom_font": {
+    "bytes": 13356944,
+    "sha256": "d528e82f57023493f82e4fa84192849ff3dd1b50c4015f8a161bd99c2b91f568",
+    "type": "private QA browser copy of supplied YanZhenQingDuoBaoTaBei TTF; source unchanged"
+  }
+}

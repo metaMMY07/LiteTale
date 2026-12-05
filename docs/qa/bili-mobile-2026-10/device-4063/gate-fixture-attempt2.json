@@ -1,0 +1,13 @@
+{
+  "version": "0.1.21",
+  "versionCode": 4063,
+  "controlledFixtures": true,
+  "productionChallengeAutomated": false,
+  "realAdWatched": false,
+  "rawProseSaved": false,
+  "cookiesExported": false,
+  "physicalTabletVerified": false,
+  "hardDeniedDisablesConfirmation": true,
+  "refreshReturnsToNormalPage": true,
+  "error": "Error: Public UI stage 4 failed: 1"
+}

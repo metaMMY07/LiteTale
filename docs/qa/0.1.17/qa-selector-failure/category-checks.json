@@ -1,0 +1,10 @@
+{
+  "version": "0.1.17",
+  "phase": "category",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "pending root review",
+  "categorySeconds": 2.88,
+  "passed": false,
+  "failure": "AssertionError"
+}

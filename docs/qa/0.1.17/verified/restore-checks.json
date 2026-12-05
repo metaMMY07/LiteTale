@@ -1,0 +1,10 @@
+{
+  "version": "0.1.17",
+  "phase": "restore",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "passed: root inspected all referenced public screenshots",
+  "wenku8LoginMarker": true,
+  "homeAfterRestart": true,
+  "passed": true
+}

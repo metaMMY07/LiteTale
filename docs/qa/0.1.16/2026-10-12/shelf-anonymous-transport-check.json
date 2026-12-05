@@ -1,0 +1,10 @@
+[
+  {
+    "systemProxyAllowed": true,
+    "httpStatus": 502
+  },
+  {
+    "systemProxyAllowed": false,
+    "httpStatus": 502
+  }
+]

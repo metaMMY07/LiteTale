@@ -1,0 +1,24 @@
+{
+  "time": "2026-10-12T10:34:06.708869+08:00",
+  "anonymous": true,
+  "requests": [
+    {
+      "target": "api",
+      "url": "https://api.lightnovel.life/",
+      "status": 502,
+      "contentType": "text/html"
+    },
+    {
+      "target": "hub",
+      "url": "https://api.lightnovel.life/hub/api",
+      "status": 502,
+      "contentType": "text/html"
+    },
+    {
+      "target": "website",
+      "url": "https://www.lightnovel.app/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8"
+    }
+  ]
+}

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+73
+version: 1.2.9+170
 
 environment:
   sdk: ^3.7.0-323.0.dev
@@ -51,12 +51,29 @@ dependencies:
   url_launcher: ^6.3.1
   image_picker: ^1.2.0
   file_selector: 1.0.3
+  photo_view: 0.15.0
   event: ^3.1.0
   webview_flutter: ^4.10.0
   webview_flutter_android: 4.10.1
   crypto: ^3.0.6
+  flutter_qjs:
+    path: third_party/flutter_qjs
+  pointycastle: 3.9.1
+  enough_convert: 1.6.0
+  image: 4.3.0
+  uuid: ^4.5.1
   webview_windows: ^0.4.0
   flutter_secure_storage: 9.2.4
+  flutter_edge_tts:
+    git:
+      url: https://github.com/Moosphan/flutter_edge_tts.git
+      # Includes the upstream connection fix and supports Flutter 3.29.
+      ref: a06632a85255916ffacb21543a36c77026a2f950
+  just_audio: 0.10.5
+  # audio_session 0.2.4 requires Android API 24. LiteTale supports API 21.
+  audio_session: 0.2.3
+  path_provider: ^2.1.5
+  scrollable_positioned_list: 0.3.8
   html: 0.15.5
   csslib: 1.0.2
   archive: 3.6.1
@@ -74,7 +91,6 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   integration_test:
     sdk: flutter
-  path_provider: ^2.1.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -89,7 +105,16 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-    - lib/assets/
+    - LICENSES/Venera-GPL-3.0.txt
+    - lib/assets/venera_init.js
+    - LICENSES/tabler-icons-MIT.txt
+    - lib/assets/app_brand.png
+    - lib/assets/icon.png
+    - lib/assets/startup.png
+    - lib/assets/epub_artwork_probe.js
+    - lib/assets/epub_foliate_paginator.js
+    - lib/assets/epub_foliate_LICENSE.txt
+    - lib/assets/epub_page_engine.js
     - lib/assets/encodings/
     - assets/icon_previews/
     - assets/book_sources/

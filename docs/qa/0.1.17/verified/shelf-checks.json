@@ -1,0 +1,16 @@
+{
+  "version": "0.1.17",
+  "phase": "shelf",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "passed: root inspected all referenced public screenshots",
+  "shelfLoginMarkerBefore": true,
+  "errorSettledSeconds": 2.33,
+  "service502": true,
+  "misleadingSignIn": false,
+  "shelfLoginMarkerAfter": true,
+  "wenku8LoginMarker": true,
+  "passed": true,
+  "passedScope": "bounded service error, retained local login markers, and switching back to wenku8",
+  "onlineReadingVerified": false
+}

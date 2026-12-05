@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.18",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": true,
+  "snapshots": {
+    "before": {
+      "file": "sf-reader-before.png",
+      "sha256": "fa88d3d20357ecd9b8aa8138823cb0319fd50b3cb2b68eb9ee0157a94672e52b"
+    },
+    "tap-next": {
+      "file": "sf-reader-tap-next.png",
+      "sha256": "228d827a4d15fa5c3b86ae120b4d21dc856fef3970fa75ee4ffda2214a3fa43f"
+    },
+    "swipe-next": {
+      "file": "sf-reader-swipe-next.png",
+      "sha256": "4e633b61fcb6b3906b6d044f3b7f2c587e1d36cc0b18b77423187eedb67a301a"
+    },
+    "tap-previous": {
+      "file": "sf-reader-tap-previous.png",
+      "sha256": "228d827a4d15fa5c3b86ae120b4d21dc856fef3970fa75ee4ffda2214a3fa43f"
+    }
+  },
+  "visualReview": "pending root review",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

@@ -1,0 +1,17 @@
+{
+  "release": "https://github.com/celia-sh/Novella/releases/tag/v2.6.0",
+  "release_commit": "9fa7f97a1f04e82153bd658685a0df329f4b9c9b",
+  "ipa_sha256": "e138a10f177386de28110061051e5842da3e139eb780e35a225e947f98378cc1",
+  "rea_native_macos_evidence": "ev_d78345c5cb053d8f78acfaef8e12af7c50d1959b26c3bf6b97c9851af37464cc",
+  "confidence": "observed",
+  "workflow_run": 40075238475,
+  "observed_imports": [
+    "UIGlassEffect",
+    "SwiftUI.GlassEffectContainer",
+    "UITabBarController"
+  ],
+  "objc_metadata": [
+    "ExpoGlassEffect"
+  ],
+  "runtime_tested": false
+}

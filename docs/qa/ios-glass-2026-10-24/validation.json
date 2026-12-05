@@ -1,0 +1,22 @@
+{
+  "source_commit": "df5410dc2ae8f0ea2c92d1847433724d0a71d770",
+  "source_file_checks": 18,
+  "working_tree_matches_build_snapshot": true,
+  "flutter_tests": {
+    "passed": 700,
+    "failures": 0,
+    "complete": true
+  },
+  "bili_tests": "includes 12-page chapter, finite ceiling, deadline and same-chapter protection",
+  "ios_native_build": {
+    "status": "success",
+    "workflow_run": 40078393017,
+    "build_number": 6,
+    "ipa": "build\\releases\\1.0.0-ios-glass\\ios\\LiteTale-1.0.0-ios-6-unsigned.ipa",
+    "sha256": "e9c4ca2386f890a32fc2561d3dc46a412fb0de6a0f0c802f88e7d066a1bcf68b",
+    "zip_integrity": "passed",
+    "native_glass_symbols": "present"
+  },
+  "device_tested": false,
+  "static_analysis": "no issues"
+}

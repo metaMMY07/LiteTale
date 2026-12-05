@@ -1,0 +1,8 @@
+{
+  "version": "0.1.18",
+  "versionCode": 4055,
+  "credentialsRecorded": false,
+  "newLoginSubmitted": false,
+  "reason": "Follow up transient marker read during source switch without re-running source requests",
+  "wenku8SavedLoginVisibleOnReopen": true
+}

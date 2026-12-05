@@ -1,0 +1,25 @@
+{
+  "apk_sha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+  "apk": "build\\releases\\1.0.0-fix3\\LiteTale-1.0.0-fix3-x86_64.apk",
+  "version": "1.0.0+71 x86_64 fix3",
+  "members": [
+    {
+      "zip_member": "assets/flutter_assets/lib/assets/epub_page_engine.js",
+      "sha256": "111df423a11c121e3cd80ab679a16a37bd399ae6f38c19153ac60003965d65d7",
+      "bytes": 9400,
+      "matches_workspace": true
+    },
+    {
+      "zip_member": "assets/flutter_assets/lib/assets/epub_foliate_paginator.js",
+      "sha256": "51cec81572d5d182e231fe68ce9c3b5489a0976b36172060516336ba893565ea",
+      "bytes": 44222,
+      "matches_workspace": true
+    },
+    {
+      "zip_member": "assets/flutter_assets/lib/assets/fonts/LXGWNeoZhiSongPlus.ttf",
+      "sha256": "639595c65001872d0da16dacaeb7de3ba396c64c37b70a16feb1536091bb6c1f",
+      "bytes": 12756806,
+      "matches_workspace": true
+    }
+  ]
+}

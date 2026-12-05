@@ -1,0 +1,34 @@
+{
+  "next-top": {
+    "followsFingerBeforeRelease": false,
+    "settledOnExpectedPage": true
+  },
+  "previous-top": {
+    "followsFingerBeforeRelease": true,
+    "settledOnExpectedPage": true
+  },
+  "next-middle": {
+    "followsFingerBeforeRelease": true,
+    "settledOnExpectedPage": true
+  },
+  "previous-middle": {
+    "followsFingerBeforeRelease": true,
+    "settledOnExpectedPage": true
+  },
+  "next-bottom": {
+    "followsFingerBeforeRelease": true,
+    "settledOnExpectedPage": true
+  },
+  "previous-bottom": {
+    "followsFingerBeforeRelease": true,
+    "settledOnExpectedPage": true
+  },
+  "cancel-right": {
+    "followsFingerBeforeRelease": true,
+    "settledOnExpectedPage": true
+  },
+  "cancel-left": {
+    "followsFingerBeforeRelease": true,
+    "settledOnExpectedPage": true
+  }
+}

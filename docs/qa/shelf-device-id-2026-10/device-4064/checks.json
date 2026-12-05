@@ -1,0 +1,30 @@
+{
+  "dataCleared": false,
+  "newLoginSubmitted": false,
+  "deviceIdExported": false,
+  "credentialsRecorded": false,
+  "headerValuesCapturedOnDevice": false,
+  "version": "0.1.22",
+  "versionCode": 4064,
+  "firstInstallTime": "2026-09-27 14:47:16",
+  "defaultDirectNetwork": true,
+  "shelfLoginBeforeReads": true,
+  "homeResults": [
+    true,
+    true,
+    true
+  ],
+  "deviceEntryPersisted": true,
+  "sameEncryptedEntryAfterRestarts": [
+    true,
+    true
+  ],
+  "distinctAppProcesses": true,
+  "shelfLoginAfterReads": true,
+  "identityChecksPassed": true,
+  "originalSourceRestored": true,
+  "savedLoginPreserved": true,
+  "wenku8HomeRestored": true,
+  "installedApkSha256": "f8b5e032b8293d16a63cf851ca629f81fd712294ee6a0438ceeea4190182cdd6",
+  "visualReview": "Root reviewed public shelf-home screenshot: title, six covers, navigation and font display normal. No account screenshots captured; no animation performance claim."
+}
