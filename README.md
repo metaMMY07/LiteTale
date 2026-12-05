@@ -14,7 +14,7 @@
 
 iOS 安装包需要自行签名后安装。
 
-漫画源附件：[baozi.js](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.9/baozi.js)
+漫画源附件：[baozi.js](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.9/baozi.js) · [jm.js](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.9/jm.js)
 
 ### 更新内容
 
