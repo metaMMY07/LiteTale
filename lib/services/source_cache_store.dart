@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wild/comics/domain/comic_models.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 
@@ -85,7 +86,23 @@ class SourceCacheStore extends ChangeNotifier {
   Timer? _touchSaveTimer;
   bool _dirty = false;
   bool _disposed = false;
+  int _detailsClearEpoch = 0;
+  int _chaptersClearEpoch = 0;
+  int _imagesClearEpoch = 0;
   String Function(SourceId source) scopeFor = defaultScopeFor;
+
+  int get detailsClearEpoch => _detailsClearEpoch;
+  int get chaptersClearEpoch => _chaptersClearEpoch;
+  int get imagesClearEpoch => _imagesClearEpoch;
+
+  static String comicSourceKey(String siteId) => 'comic:$siteId';
+  static String comicBookKey(String siteId, String comicId) =>
+      'comic:$siteId:$comicId';
+  static String comicPageImageKey(
+    String comicId,
+    String chapterId,
+    int pageIndex,
+  ) => 'page:$comicId|$chapterId|$pageIndex';
 
   static String defaultScopeFor(SourceId source) =>
       source == SourceId.lightNovelShelf
@@ -182,6 +199,9 @@ class SourceCacheStore extends ChangeNotifier {
     _touchSaveTimer?.cancel();
     _touchSaveTimer = null;
     _dirty = false;
+    _detailsClearEpoch = 0;
+    _chaptersClearEpoch = 0;
+    _imagesClearEpoch = 0;
     _baseDir = null;
     _detailsDir = null;
     _chaptersDir = null;
@@ -226,18 +246,31 @@ class SourceCacheStore extends ChangeNotifier {
   static String _hashKey(String key) =>
       sha256.convert(utf8.encode(key)).toString();
 
+  static String _rawDetailKey(String source, String scope, String bookId) =>
+      '$source|$scope|$bookId';
+
+  static String _rawChapterKey(
+    String source,
+    String scope,
+    String bookId,
+    String chapterId,
+  ) => '$source|$scope|$bookId|$chapterId';
+
+  static String _rawImageKey(String source, String scope, String url) =>
+      '$source|$scope|$url';
+
   static String _detailKey(SourceId source, String scope, String bookId) =>
-      '${source.name}|$scope|$bookId';
+      _rawDetailKey(source.name, scope, bookId);
 
   static String _chapterKey(
     SourceId source,
     String scope,
     String bookId,
     String chapterId,
-  ) => '${source.name}|$scope|$bookId|$chapterId';
+  ) => _rawChapterKey(source.name, scope, bookId, chapterId);
 
   static String _imageKey(SourceId source, String scope, String url) =>
-      '${source.name}|$scope|$url';
+      _rawImageKey(source.name, scope, url);
 
   bool _isDetailExpired(_DetailMeta meta, int nowMs) {
     if (isBookPinned(meta.bookId)) return false;
@@ -291,25 +324,43 @@ class SourceCacheStore extends ChangeNotifier {
     required String scope,
     required String bookId,
     required String chapterId,
-  }) {
+  }) => _hasChapterSyncKey(_chapterKey(source, scope, bookId, chapterId));
+
+  bool hasComicChapterSync({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required String chapterId,
+  }) => _hasChapterSyncKey(
+    _rawChapterKey(
+      comicSourceKey(siteId),
+      scope,
+      comicBookKey(siteId, comicId),
+      chapterId,
+    ),
+  );
+
+  bool _hasChapterSyncKey(String key) {
     if (!isInitialized) return false;
-    final meta = _chapters[_chapterKey(source, scope, bookId, chapterId)];
+    final meta = _chapters[key];
     if (meta == null) return false;
     return !_isChapterExpired(meta, _nowMs());
   }
 
-  /// Synchronously reads a cached book detail when its index metadata and
-  /// actual file contents are present on disk within [maxSyncBytes].
-  /// Returns null without deleting valid oversized entries so the async path
-  /// can still read them.
-  SourceBookDetail? readDetailSync({
-    required SourceId source,
+  bool hasComicImageSync({
+    required String siteId,
     required String scope,
-    required String bookId,
-    int maxSyncBytes = 2 * 1024 * 1024,
+    required String imageKey,
   }) {
+    if (!isInitialized) return false;
+    final key = _rawImageKey(comicSourceKey(siteId), scope, imageKey);
+    final meta = _images[key];
+    if (meta == null) return false;
+    return !_isImageExpired(meta, _protectedImageKeys(), _nowMs());
+  }
+
+  List<int>? _readDetailBytesSync(String key, int maxSyncBytes) {
     if (!isInitialized || maxSyncBytes <= 0) return null;
-    final key = _detailKey(source, scope, bookId);
     final meta = _details[key];
     if (meta == null || meta.bytes > maxSyncBytes) return null;
     final nowMs = _nowMs();
@@ -322,14 +373,13 @@ class SourceCacheStore extends ChangeNotifier {
       unawaited(_bestEffortSerial(() => _removeDetailLocked(key)));
       return null;
     }
-    final List<int> bytes;
     RandomAccessFile? handle;
     try {
       handle = file.openSync(mode: FileMode.read);
       if (handle.lengthSync() > maxSyncBytes) return null;
       final chunk = handle.readSync(maxSyncBytes + 1);
       if (chunk.length > maxSyncBytes) return null;
-      bytes = chunk;
+      return chunk;
     } on FileSystemException {
       if (!file.existsSync()) {
         unawaited(_bestEffortSerial(() => _removeDetailLocked(key)));
@@ -340,13 +390,60 @@ class SourceCacheStore extends ChangeNotifier {
         handle?.closeSync();
       } catch (_) {}
     }
+  }
+
+  /// Synchronously reads a cached book detail when its index metadata and
+  /// actual file contents are present on disk within [maxSyncBytes].
+  /// Returns null without deleting valid oversized entries so the async path
+  /// can still read them.
+  SourceBookDetail? readDetailSync({
+    required SourceId source,
+    required String scope,
+    required String bookId,
+    int maxSyncBytes = 2 * 1024 * 1024,
+  }) {
+    final key = _detailKey(source, scope, bookId);
+    final bytes = _readDetailBytesSync(key, maxSyncBytes);
+    if (bytes == null) return null;
     try {
       final raw = jsonDecode(utf8.decode(bytes));
       if (raw is! Map) throw const FormatException('invalid detail cache');
       final detail = _decodeDetail(Map<String, dynamic>.from(raw));
-      meta.lastAccessedAtMs = nowMs;
+      _details[key]?.lastAccessedAtMs = _nowMs();
       _scheduleTouchSave();
       return detail;
+    } catch (_) {
+      unawaited(_bestEffortSerial(() => _removeDetailLocked(key)));
+      return null;
+    }
+  }
+
+  ComicDetailCacheBundle? readComicDetailBundleSync({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required ComicSite site,
+    int maxSyncBytes = 2 * 1024 * 1024,
+  }) {
+    final key = _rawDetailKey(
+      comicSourceKey(siteId),
+      scope,
+      comicBookKey(siteId, comicId),
+    );
+    final bytes = _readDetailBytesSync(key, maxSyncBytes);
+    if (bytes == null) return null;
+    try {
+      final raw = jsonDecode(utf8.decode(bytes));
+      if (raw is! Map) {
+        throw const FormatException('invalid comic detail cache');
+      }
+      final bundle = ComicDetailCacheBundle.fromCacheJson(
+        Map<String, dynamic>.from(raw),
+        site: site,
+      );
+      _details[key]?.lastAccessedAtMs = _nowMs();
+      _scheduleTouchSave();
+      return bundle;
     } catch (_) {
       unawaited(_bestEffortSerial(() => _removeDetailLocked(key)));
       return null;
@@ -417,6 +514,213 @@ class SourceCacheStore extends ChangeNotifier {
       await _reconcileAndEvictLocked();
       await _writeIndexNow();
       _notify();
+    });
+  }
+
+  Future<ComicDetailCacheBundle?> readComicDetailBundle({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required ComicSite site,
+  }) async {
+    if (!isInitialized) return null;
+    final key = _rawDetailKey(
+      comicSourceKey(siteId),
+      scope,
+      comicBookKey(siteId, comicId),
+    );
+    final meta = _details[key];
+    if (meta == null) return null;
+    final nowMs = _nowMs();
+    if (_isDetailExpired(meta, nowMs)) {
+      await _bestEffortSerial(() => _removeDetailLocked(key));
+      return null;
+    }
+    final file = File('$_detailsDir${Platform.pathSeparator}${meta.file}');
+    try {
+      if (!await file.exists()) {
+        await _bestEffortSerial(() => _removeDetailLocked(key));
+        return null;
+      }
+      final raw = jsonDecode(await file.readAsString());
+      if (raw is! Map) {
+        throw const FormatException('invalid comic detail cache');
+      }
+      final bundle = ComicDetailCacheBundle.fromCacheJson(
+        Map<String, dynamic>.from(raw),
+        site: site,
+      );
+      meta.lastAccessedAtMs = nowMs;
+      _scheduleTouchSave();
+      return bundle;
+    } catch (_) {
+      await _bestEffortSerial(() => _removeDetailLocked(key));
+      return null;
+    }
+  }
+
+  Future<void> writeComicDetail({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required ComicDetail detail,
+  }) async {
+    if (!isInitialized) return;
+    if (detail.comic.pathWord.trim().isEmpty ||
+        detail.comic.title.trim().isEmpty) {
+      return;
+    }
+    final sourceKey = comicSourceKey(siteId);
+    final bookKey = comicBookKey(siteId, comicId);
+    final key = _rawDetailKey(sourceKey, scope, bookKey);
+    final fileName = '${_hashKey(key)}.json';
+
+    await _bestEffortSerial(() async {
+      if (!isInitialized) return;
+      final file = File('$_detailsDir${Platform.pathSeparator}$fileName');
+      var existingPages = const <String, ComicChapterPage>{};
+      final existingMeta = _details[key];
+      if (existingMeta != null) {
+        final existingFile = File(
+          '$_detailsDir${Platform.pathSeparator}${existingMeta.file}',
+        );
+        try {
+          if (await existingFile.exists()) {
+            final raw = jsonDecode(await existingFile.readAsString());
+            if (raw is Map) {
+              existingPages =
+                  ComicDetailCacheBundle.fromCacheJson(
+                    Map<String, dynamic>.from(raw),
+                    site: detail.comic.site,
+                  ).chapterPages;
+            }
+          }
+        } catch (_) {
+          existingPages = const {};
+        }
+      }
+      final bundle = ComicDetailCacheBundle(
+        detail: detail,
+        chapterPages: existingPages,
+      );
+      final bytes = utf8.encode(jsonEncode(bundle.toCacheJson()));
+      if (bytes.length > 16 * 1024 * 1024) return;
+      await _writeFileAtomically(file, bytes);
+      final nowMs = _nowMs();
+      _details[key] = _DetailMeta(
+        file: fileName,
+        source: sourceKey,
+        scope: scope,
+        bookId: bookKey,
+        coverUrl: detail.comic.coverUrl,
+        bytes: bytes.length,
+        cachedAtMs: nowMs,
+        lastAccessedAtMs: nowMs,
+      );
+      await _reconcileAndEvictLocked();
+      await _writeIndexNow();
+      _notify();
+    });
+  }
+
+  Future<void> writeComicChapterPage({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required ComicSite site,
+    required String group,
+    required int page,
+    required int pageSize,
+    required ComicChapterPage chapterPage,
+    ComicDetail? fallbackDetail,
+  }) async {
+    if (!isInitialized) return;
+    final sourceKey = comicSourceKey(siteId);
+    final bookKey = comicBookKey(siteId, comicId);
+    final key = _rawDetailKey(sourceKey, scope, bookKey);
+    final fileName = '${_hashKey(key)}.json';
+
+    await _bestEffortSerial(() async {
+      if (!isInitialized) return;
+      ComicDetailCacheBundle? existing;
+      final existingMeta = _details[key];
+      if (existingMeta != null) {
+        final existingFile = File(
+          '$_detailsDir${Platform.pathSeparator}${existingMeta.file}',
+        );
+        try {
+          if (await existingFile.exists()) {
+            final raw = jsonDecode(await existingFile.readAsString());
+            if (raw is Map) {
+              existing = ComicDetailCacheBundle.fromCacheJson(
+                Map<String, dynamic>.from(raw),
+                site: site,
+              );
+            }
+          }
+        } catch (_) {
+          existing = null;
+        }
+      }
+      final baseDetail = existing?.detail ?? fallbackDetail;
+      if (baseDetail == null ||
+          baseDetail.comic.pathWord.trim().isEmpty ||
+          baseDetail.comic.title.trim().isEmpty) {
+        return;
+      }
+      final nextPages = Map<String, ComicChapterPage>.from(
+        existing?.chapterPages ?? const {},
+      );
+      nextPages[ComicDetailCacheBundle.pageKey(group, page, pageSize)] =
+          chapterPage;
+      final bundle = ComicDetailCacheBundle(
+        detail: baseDetail,
+        chapterPages: nextPages,
+      );
+      final bytes = utf8.encode(jsonEncode(bundle.toCacheJson()));
+      if (bytes.length > 16 * 1024 * 1024) return;
+      final file = File('$_detailsDir${Platform.pathSeparator}$fileName');
+      await _writeFileAtomically(file, bytes);
+      final nowMs = _nowMs();
+      _details[key] = _DetailMeta(
+        file: fileName,
+        source: sourceKey,
+        scope: scope,
+        bookId: bookKey,
+        coverUrl: baseDetail.comic.coverUrl,
+        bytes: bytes.length,
+        cachedAtMs: existingMeta?.cachedAtMs ?? nowMs,
+        lastAccessedAtMs: nowMs,
+      );
+      await _reconcileAndEvictLocked();
+      await _writeIndexNow();
+      _notify();
+    });
+  }
+
+  Future<void> removeComicDetail({
+    required String siteId,
+    required String scope,
+    required String comicId,
+  }) async {
+    if (!isInitialized) return;
+    final key = _rawDetailKey(
+      comicSourceKey(siteId),
+      scope,
+      comicBookKey(siteId, comicId),
+    );
+    final early = _details.remove(key);
+    await _bestEffortSerial(() async {
+      final removed = await _removeDetailLocked(key) || early != null;
+      if (early != null) {
+        await _deleteFile(
+          File('$_detailsDir${Platform.pathSeparator}${early.file}'),
+        );
+      }
+      if (removed) {
+        await _writeIndexNow();
+        _notify();
+      }
     });
   }
 
@@ -518,6 +822,123 @@ class SourceCacheStore extends ChangeNotifier {
     });
   }
 
+  Future<ComicChapterContent?> readComicChapter({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required String chapterId,
+    required ComicSite site,
+  }) async {
+    if (!isInitialized) return null;
+    final key = _rawChapterKey(
+      comicSourceKey(siteId),
+      scope,
+      comicBookKey(siteId, comicId),
+      chapterId,
+    );
+    final meta = _chapters[key];
+    if (meta == null) return null;
+    final nowMs = _nowMs();
+    if (_isChapterExpired(meta, nowMs)) {
+      await _bestEffortSerial(() => _removeChapterLocked(key));
+      return null;
+    }
+    final file = File('$_chaptersDir${Platform.pathSeparator}${meta.file}');
+    try {
+      if (!await file.exists()) {
+        await _bestEffortSerial(() => _removeChapterLocked(key));
+        return null;
+      }
+      final raw = jsonDecode(await file.readAsString());
+      if (raw is! Map) {
+        throw const FormatException('invalid comic chapter cache');
+      }
+      final content = ComicChapterContent.fromCacheJson(
+        Map<String, dynamic>.from(raw),
+        site: site,
+      );
+      if (!content.isComplete || content.pages.isEmpty) {
+        throw const FormatException('incomplete comic chapter cache');
+      }
+      meta.lastAccessedAtMs = nowMs;
+      _scheduleTouchSave();
+      return content;
+    } catch (_) {
+      await _bestEffortSerial(() => _removeChapterLocked(key));
+      return null;
+    }
+  }
+
+  Future<void> writeComicChapter({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required String chapterId,
+    required ComicChapterContent content,
+  }) async {
+    if (!isInitialized) return;
+    if (!content.isComplete || content.pages.isEmpty) return;
+    final bytes = utf8.encode(jsonEncode(content.toCacheJson()));
+    if (bytes.length > 16 * 1024 * 1024) return;
+    final sourceKey = comicSourceKey(siteId);
+    final bookKey = comicBookKey(siteId, comicId);
+    final key = _rawChapterKey(sourceKey, scope, bookKey, chapterId);
+    final fileName = '${_hashKey(key)}.json';
+    final imageKeys = List<String>.unmodifiable([
+      for (final page in content.pages)
+        comicPageImageKey(page.comicId, page.chapterId, page.index),
+    ]);
+
+    await _bestEffortSerial(() async {
+      if (!isInitialized) return;
+      final file = File('$_chaptersDir${Platform.pathSeparator}$fileName');
+      await _writeFileAtomically(file, bytes);
+      final nowMs = _nowMs();
+      _chapters[key] = _ChapterMeta(
+        file: fileName,
+        source: sourceKey,
+        scope: scope,
+        bookId: bookKey,
+        chapterId: chapterId,
+        bytes: bytes.length,
+        cachedAtMs: nowMs,
+        lastAccessedAtMs: nowMs,
+        imageUrls: imageKeys,
+      );
+      await _reconcileAndEvictLocked();
+      await _writeIndexNow();
+      _notify();
+    });
+  }
+
+  Future<void> removeComicChapter({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required String chapterId,
+  }) async {
+    if (!isInitialized) return;
+    final key = _rawChapterKey(
+      comicSourceKey(siteId),
+      scope,
+      comicBookKey(siteId, comicId),
+      chapterId,
+    );
+    final early = _chapters.remove(key);
+    await _bestEffortSerial(() async {
+      final removed = await _removeChapterLocked(key) || early != null;
+      if (early != null) {
+        await _deleteFile(
+          File('$_chaptersDir${Platform.pathSeparator}${early.file}'),
+        );
+      }
+      if (removed) {
+        await _writeIndexNow();
+        _notify();
+      }
+    });
+  }
+
   Future<void> removeChapter({
     required SourceId source,
     required String scope,
@@ -545,9 +966,16 @@ class SourceCacheStore extends ChangeNotifier {
     required SourceId source,
     required String scope,
     required String url,
-  }) async {
+  }) => _readImageByKey(_imageKey(source, scope, url));
+
+  Future<Uint8List?> readComicImage({
+    required String siteId,
+    required String scope,
+    required String imageKey,
+  }) => _readImageByKey(_rawImageKey(comicSourceKey(siteId), scope, imageKey));
+
+  Future<Uint8List?> _readImageByKey(String key) async {
     if (!isInitialized) return null;
-    final key = _imageKey(source, scope, url);
     final meta = _images[key];
     if (meta == null) return null;
     final nowMs = _nowMs();
@@ -580,11 +1008,40 @@ class SourceCacheStore extends ChangeNotifier {
     required String scope,
     required String url,
     required Uint8List bytes,
+  }) => _writeImageByKey(
+    key: _imageKey(source, scope, url),
+    source: source.name,
+    scope: scope,
+    url: url,
+    bytes: bytes,
+  );
+
+  Future<void> writeComicImage({
+    required String siteId,
+    required String scope,
+    required String imageKey,
+    required Uint8List bytes,
+  }) {
+    final sourceKey = comicSourceKey(siteId);
+    return _writeImageByKey(
+      key: _rawImageKey(sourceKey, scope, imageKey),
+      source: sourceKey,
+      scope: scope,
+      url: imageKey,
+      bytes: bytes,
+    );
+  }
+
+  Future<void> _writeImageByKey({
+    required String key,
+    required String source,
+    required String scope,
+    required String url,
+    required Uint8List bytes,
   }) async {
     if (!isInitialized) return;
     if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) return;
     if (bytes.length > _maxImageBytes) return;
-    final key = _imageKey(source, scope, url);
     final fileName = '${_hashKey(key)}.bin';
 
     await _bestEffortSerial(() async {
@@ -594,7 +1051,7 @@ class SourceCacheStore extends ChangeNotifier {
       final nowMs = _nowMs();
       _images[key] = _ImageMeta(
         file: fileName,
-        source: source.name,
+        source: source,
         scope: scope,
         url: url,
         bytes: bytes.length,
@@ -611,9 +1068,16 @@ class SourceCacheStore extends ChangeNotifier {
     required SourceId source,
     required String scope,
     required String url,
-  }) async {
+  }) => _removeImageByKey(_imageKey(source, scope, url));
+
+  Future<void> removeComicImage({
+    required String siteId,
+    required String scope,
+    required String imageKey,
+  }) => _removeImageByKey(_rawImageKey(comicSourceKey(siteId), scope, imageKey));
+
+  Future<void> _removeImageByKey(String key) async {
     if (!isInitialized) return;
-    final key = _imageKey(source, scope, url);
     final early = _images.remove(key);
     await _bestEffortSerial(() async {
       final removed = await _removeImageLocked(key) || early != null;
@@ -621,6 +1085,53 @@ class SourceCacheStore extends ChangeNotifier {
         await _deleteFile(File('$_imagesDir${Platform.pathSeparator}${early.file}'));
       }
       if (removed) {
+        await _writeIndexNow();
+        _notify();
+      }
+    });
+  }
+
+  Future<void> removeComicChapterImages({
+    required String siteId,
+    required String scope,
+    required String comicId,
+    required String chapterId,
+  }) async {
+    if (!isInitialized) return;
+    final sourceKey = comicSourceKey(siteId);
+    final prefix = 'page:$comicId|$chapterId|';
+    final earlyFiles = <String>[];
+    final keys =
+        _images.entries
+            .where(
+              (e) =>
+                  e.value.source == sourceKey &&
+                  e.value.scope == scope &&
+                  e.value.url.startsWith(prefix),
+            )
+            .map((e) => e.key)
+            .toList();
+    for (final key in keys) {
+      final removed = _images.remove(key);
+      if (removed != null) earlyFiles.add(removed.file);
+    }
+    await _bestEffortSerial(() async {
+      var changed = earlyFiles.isNotEmpty;
+      for (final file in earlyFiles) {
+        await _deleteFile(File('$_imagesDir${Platform.pathSeparator}$file'));
+      }
+      for (final key in _images.entries
+          .where(
+            (e) =>
+                e.value.source == sourceKey &&
+                e.value.scope == scope &&
+                e.value.url.startsWith(prefix),
+          )
+          .map((e) => e.key)
+          .toList()) {
+        if (await _removeImageLocked(key)) changed = true;
+      }
+      if (changed) {
         await _writeIndexNow();
         _notify();
       }
@@ -661,6 +1172,25 @@ class SourceCacheStore extends ChangeNotifier {
           return false;
         }
       }).toSet();
+      if (setEquals(before, incoming)) return;
+      _pinnedShelfBooks.removeAll(before);
+      _pinnedShelfBooks.addAll(incoming);
+      await _reconcileAndEvictLocked();
+      await _writeIndexNow();
+      _notify();
+    });
+  }
+
+  Future<void> syncComicShelfBooks(
+    String siteId,
+    Iterable<String> comicIds,
+  ) async {
+    if (!isInitialized) return;
+    final prefix = 'comic:$siteId:';
+    final incoming = {for (final id in comicIds) comicBookKey(siteId, id)};
+    await _bestEffortSerial(() async {
+      final before =
+          _pinnedShelfBooks.where((id) => id.startsWith(prefix)).toSet();
       if (setEquals(before, incoming)) return;
       _pinnedShelfBooks.removeAll(before);
       _pinnedShelfBooks.addAll(incoming);
@@ -730,24 +1260,71 @@ class SourceCacheStore extends ChangeNotifier {
     });
   }
 
-  Future<void> clearSource(SourceId source) async {
+  Future<void> clearSource(SourceId source) =>
+      _clearSourceByKey(source.name);
+
+  Future<void> clearComicSource(String siteId) =>
+      _clearSourceByKey(comicSourceKey(siteId));
+
+  Future<void> clearAllComics() => _clearSourceMatching((s) => s.startsWith('comic:'));
+
+  Future<void> _clearSourceByKey(String sourceKey) =>
+      _clearSourceMatching((s) => s == sourceKey);
+
+  Future<void> _clearSourceMatching(bool Function(String source) matches) async {
     if (!isInitialized) return;
+    final earlyDetailFiles = <String>[];
+    for (final key in _details.entries
+        .where((e) => matches(e.value.source))
+        .map((e) => e.key)
+        .toList()) {
+      final removed = _details.remove(key);
+      if (removed != null) earlyDetailFiles.add(removed.file);
+    }
+    final earlyChapterFiles = <String>[];
+    for (final key in _chapters.entries
+        .where((e) => matches(e.value.source))
+        .map((e) => e.key)
+        .toList()) {
+      final removed = _chapters.remove(key);
+      if (removed != null) earlyChapterFiles.add(removed.file);
+    }
+    final earlyImageFiles = <String>[];
+    for (final key in _images.entries
+        .where((e) => matches(e.value.source))
+        .map((e) => e.key)
+        .toList()) {
+      final removed = _images.remove(key);
+      if (removed != null) earlyImageFiles.add(removed.file);
+    }
     await _bestEffortSerial(() async {
-      var changed = false;
+      var changed =
+          earlyDetailFiles.isNotEmpty ||
+          earlyChapterFiles.isNotEmpty ||
+          earlyImageFiles.isNotEmpty;
+      for (final file in earlyDetailFiles) {
+        await _deleteFile(File('$_detailsDir${Platform.pathSeparator}$file'));
+      }
+      for (final file in earlyChapterFiles) {
+        await _deleteFile(File('$_chaptersDir${Platform.pathSeparator}$file'));
+      }
+      for (final file in earlyImageFiles) {
+        await _deleteFile(File('$_imagesDir${Platform.pathSeparator}$file'));
+      }
       for (final key in _details.entries
-          .where((e) => e.value.source == source.name)
+          .where((e) => matches(e.value.source))
           .map((e) => e.key)
           .toList()) {
         if (await _removeDetailLocked(key)) changed = true;
       }
       for (final key in _chapters.entries
-          .where((e) => e.value.source == source.name)
+          .where((e) => matches(e.value.source))
           .map((e) => e.key)
           .toList()) {
         if (await _removeChapterLocked(key)) changed = true;
       }
       for (final key in _images.entries
-          .where((e) => e.value.source == source.name)
+          .where((e) => matches(e.value.source))
           .map((e) => e.key)
           .toList()) {
         if (await _removeImageLocked(key)) changed = true;
@@ -775,6 +1352,7 @@ class SourceCacheStore extends ChangeNotifier {
   }
 
   Future<void> clearDetails() async {
+    _detailsClearEpoch++;
     if (!isInitialized) return;
     await _serial(() async {
       for (final key in _details.keys.toList()) {
@@ -786,6 +1364,7 @@ class SourceCacheStore extends ChangeNotifier {
   }
 
   Future<void> clearChapters() async {
+    _chaptersClearEpoch++;
     if (!isInitialized) return;
     await _serial(() async {
       for (final key in _chapters.keys.toList()) {
@@ -797,6 +1376,7 @@ class SourceCacheStore extends ChangeNotifier {
   }
 
   Future<void> clearImages() async {
+    _imagesClearEpoch++;
     if (!isInitialized) return;
     await _serial(() async {
       for (final key in _images.keys.toList()) {
@@ -808,6 +1388,9 @@ class SourceCacheStore extends ChangeNotifier {
   }
 
   Future<void> clearAll() async {
+    _detailsClearEpoch++;
+    _chaptersClearEpoch++;
+    _imagesClearEpoch++;
     if (!isInitialized) return;
     await _serial(() async {
       for (final key in _details.keys.toList()) {

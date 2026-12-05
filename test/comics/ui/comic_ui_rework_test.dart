@@ -312,7 +312,7 @@ void main() {
         find.byType(AppleGlassActions),
       );
       final actionIds = glassActions.actions.map((a) => a.id).toList();
-      expect(actionIds, equals(['tags', 'select']));
+      expect(actionIds, equals(['tags', 'refresh', 'select']));
       expect(actionIds, isNot(contains('remote')));
       expect(actionIds, isNot(contains('sort')));
 

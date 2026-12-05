@@ -5,6 +5,7 @@ import 'package:wild/comics/domain/comic_models.dart';
 import 'package:wild/comics/network/comic_http.dart';
 import 'package:wild/services/read_result_cache.dart';
 import 'package:wild/services/source_access.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/services/read_request.dart';
 
 class ComicImageException implements Exception {
@@ -25,7 +26,11 @@ class ComicImageRepository {
     this.accountGeneration,
     this.transform,
     this.loader,
-  }) : _cache = ReadResultCache<String, ComicImageBytes>(
+    this.diskCache,
+    this.diskScope,
+  }) : _lastAccountGeneration = accountGeneration?.call() ?? 0,
+       _lastImagesClearEpoch = diskCache?.imagesClearEpoch ?? 0,
+       _cache = ReadResultCache<String, ComicImageBytes>(
          maxEntries: 48,
          maxWeight: 48 * 1024 * 1024,
          ttl: const Duration(hours: 2),
@@ -42,15 +47,81 @@ class ComicImageRepository {
   final int maxBytes;
   final Future<ComicImageBytes> Function(ComicImageBytes value)? transform;
   final Future<ComicImageBytes> Function(ComicImage page)? loader;
+  final SourceCacheStore? diskCache;
+  final String Function()? diskScope;
   final ReadResultCache<String, ComicImageBytes> _cache;
+  int _lastAccountGeneration;
+  int _lastImagesClearEpoch;
 
   int get _accountGeneration => accountGeneration?.call() ?? 0;
   String _cacheKey(ComicImage page) =>
       '${config.revision}|$_accountGeneration|${page.cacheKey}';
+  String get _resolvedDiskScope =>
+      diskScope?.call() ?? '${config.sourceRevision}|${config.apiBase}|anon';
+  String _diskImageKey(ComicImage page) => SourceCacheStore.comicPageImageKey(
+    page.comicId,
+    page.chapterId,
+    page.index,
+  );
+
+  void _syncCacheState() {
+    final gen = _accountGeneration;
+    if (gen != _lastAccountGeneration) {
+      _lastAccountGeneration = gen;
+      _cache.clear();
+    }
+    final store = diskCache;
+    if (store != null && store.imagesClearEpoch != _lastImagesClearEpoch) {
+      _lastImagesClearEpoch = store.imagesClearEpoch;
+      _cache.clear();
+    }
+  }
+
+  ComicImageBytes? peek(ComicImage page) {
+    _syncCacheState();
+    final cached = _cache.peek(_cacheKey(page));
+    if (cached == null) return null;
+    return ComicImageBytes(
+      page: cached.page,
+      bytes: cached.bytes,
+      mimeType: cached.mimeType,
+      fromCache: true,
+    );
+  }
+
+  bool hasCached(ComicImage page) {
+    _syncCacheState();
+    if (_cache.peek(_cacheKey(page)) != null) return true;
+    final store = diskCache;
+    if (store != null && store.isInitialized) {
+      return store.hasComicImageSync(
+        siteId: config.site.id,
+        scope: _resolvedDiskScope,
+        imageKey: _diskImageKey(page),
+      );
+    }
+    return false;
+  }
 
   Future<ComicImageBytes> load(ComicImage page, {bool forceRefresh = false}) {
+    _syncCacheState();
     final key = _cacheKey(page);
-    if (forceRefresh) _cache.invalidate(key);
+    final gen = _accountGeneration;
+    final scope = _resolvedDiskScope;
+    final diskKey = _diskImageKey(page);
+    final store = diskCache;
+    if (forceRefresh) {
+      _cache.invalidate(key);
+      if (store != null && store.isInitialized) {
+        unawaited(
+          store.removeComicImage(
+            siteId: config.site.id,
+            scope: scope,
+            imageKey: diskKey,
+          ),
+        );
+      }
+    }
     if (!forceRefresh) {
       final cached = _cache.peek(key);
       if (cached != null) {
@@ -65,6 +136,31 @@ class ComicImageRepository {
       }
     }
     return _cache.getOrLoad(key, () async {
+      if (!forceRefresh && store != null && store.isInitialized) {
+        final diskBytes = await store.readComicImage(
+          siteId: config.site.id,
+          scope: scope,
+          imageKey: diskKey,
+        );
+        ReadRequest.current?.check();
+        if (diskBytes != null) {
+          final mime =
+              diskBytes.length <= maxBytes ? imageMime(diskBytes) : null;
+          if (mime != null && _accountGeneration == gen) {
+            return ComicImageBytes(
+              page: page,
+              bytes: diskBytes,
+              mimeType: mime,
+              fromCache: true,
+            );
+          }
+          await store.removeComicImage(
+            siteId: config.site.id,
+            scope: scope,
+            imageKey: diskKey,
+          );
+        }
+      }
       final value =
           loader == null
               ? await _load(page, allowRefresh: true)
@@ -72,7 +168,20 @@ class ComicImageRepository {
       if (value.bytes.length > maxBytes || imageMime(value.bytes) == null) {
         throw const ComicImageException('漫画源未返回有效图像或图片过大');
       }
-      return transform == null ? value : await transform!(value);
+      final result = transform == null ? value : await transform!(value);
+      if (result.bytes.length > maxBytes || imageMime(result.bytes) == null) {
+        throw const ComicImageException('漫画源未返回有效图像或图片过大');
+      }
+      ReadRequest.current?.check();
+      if (store != null && store.isInitialized && _accountGeneration == gen) {
+        await store.writeComicImage(
+          siteId: config.site.id,
+          scope: scope,
+          imageKey: diskKey,
+          bytes: result.bytes,
+        );
+      }
+      return result;
     });
   }
 
@@ -253,7 +362,34 @@ class ComicImageRepository {
     );
   }
 
-  void invalidate(ComicImage page) => _cache.invalidate(_cacheKey(page));
+  void invalidate(ComicImage page) {
+    _cache.invalidate(_cacheKey(page));
+    final store = diskCache;
+    if (store != null && store.isInitialized) {
+      unawaited(
+        store.removeComicImage(
+          siteId: config.site.id,
+          scope: _resolvedDiskScope,
+          imageKey: _diskImageKey(page),
+        ),
+      );
+    }
+  }
+
+  Future<void> invalidateChapter(String comicId, String chapterId) async {
+    _cache.invalidateWhere(
+      (k) => k.contains('|${config.site.name}|$comicId|$chapterId|'),
+    );
+    final store = diskCache;
+    if (store != null && store.isInitialized) {
+      await store.removeComicChapterImages(
+        siteId: config.site.id,
+        scope: _resolvedDiskScope,
+        comicId: comicId,
+        chapterId: chapterId,
+      );
+    }
+  }
 
   void clear() => _cache.clear();
 

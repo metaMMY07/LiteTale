@@ -59,6 +59,10 @@ class ReadResultCache<K, V> {
   /// Returns an unexpired result without starting a load or changing LRU order.
   V? peek(K key) => _find(key)?.value;
 
+  /// Inserts or refreshes [value] in the cache, respecting capacity, weight,
+  /// TTL, and admission predicates.
+  void put(K key, V value) => _retain(key, value, _generation);
+
   Future<V> getOrLoad(K key, Future<V> Function() load) {
     final entry = _find(key);
     if (entry != null) {

@@ -1,9 +1,12 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/comics/network/comic_headers.dart';
 import 'package:wild/comics/network/comic_cover_provider.dart';
+import 'package:wild/cubits/comics/comic_repository_scope.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_book_cover.dart';
@@ -37,6 +40,27 @@ class ComicCoverImage extends StatelessWidget {
   final ui.Image? landingImage;
   final bool preferPaintedSize;
 
+  static Future<Uint8List> _loadDefaultCover(
+    String url,
+    ComicSourceConfig config,
+  ) async {
+    final activeRepo = ComicWorkspaceController.instance.repositoryIfOpen;
+    final shared =
+        activeRepo != null && activeRepo.config.site.id == config.site.id
+            ? activeRepo.transport
+            : null;
+    final transport = shared ?? ComicHttpTransport();
+    final response = await transport.get(
+      Uri.parse(url),
+      headers: comicImageHeaders(config),
+      requestMaxBytes: 20 * 1024 * 1024,
+    );
+    if (response.statusCode != 200) {
+      throw FormatException('封面加载失败（HTTP ${response.statusCode}）');
+    }
+    return response.bytes;
+  }
+
   @override
   Widget build(BuildContext context) {
     final trimmed = url.trim();
@@ -48,9 +72,30 @@ class ComicCoverImage extends StatelessWidget {
       if (sourceProvider is SourceComicCoverProvider) {
         namespace = 'comic:$siteId:${sourceProvider.revision}';
       }
-      final base =
-          sourceProvider ??
-          NetworkImage(trimmed, headers: comicImageHeaders(config));
+      ImageProvider? fallbackProvider;
+      if (sourceProvider == null) {
+        final store = SourceCacheStore.instance;
+        if (store.isInitialized) {
+          final activeRepo = ComicWorkspaceController.instance.repositoryIfOpen;
+          final scope =
+              activeRepo != null && activeRepo.config.site.id == siteId
+                  ? activeRepo.diskCacheScope
+                  : '${config.sourceRevision}|${config.apiBase}|anon';
+          fallbackProvider = SourceComicCoverProvider(
+            siteId,
+            trimmed,
+            config.revision,
+            (u) => _loadDefaultCover(u, config),
+            diskScope: scope,
+          );
+        } else {
+          fallbackProvider = NetworkImage(
+            trimmed,
+            headers: comicImageHeaders(config),
+          );
+        }
+      }
+      final base = sourceProvider ?? fallbackProvider!;
       final w = cacheWidth;
       provider = w != null && w > 0 ? ResizeImage(base, width: w) : base;
     }

@@ -248,6 +248,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
     );
   }
 
+  Future<void> _refreshDetail() async {
+    final error = await _cubit.refreshDetail();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error == null ? '目录已刷新' : '刷新失败: $error'),
+      ),
+    );
+  }
+
   void _showIntroduction(BuildContext context, String text) {
     showModalBottomSheet<void>(
       context: context,
@@ -546,6 +556,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                             onPressed: () => tagsButton.showTags(context),
                           ),
                         AppleGlassAction(
+                          id: 'refresh',
+                          label: '刷新目录',
+                          symbol: 'arrow.clockwise',
+                          fallbackIcon: CupertinoIcons.refresh,
+                          onPressed:
+                              detail == null || state.refreshing
+                                  ? null
+                                  : () => unawaited(_refreshDetail()),
+                        ),
+                        AppleGlassAction(
                           id: 'select',
                           label: state.selectionMode ? '退出多选' : '多选预加载',
                           symbol:
@@ -567,6 +587,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         children: [
                           if (hasTags) tagsButton,
                           AppIconButton(
+                            tooltip: '刷新目录',
+                            color: actionColor,
+                            iconSize: AppleGlassActions.defaultIconSize,
+                            icon: const Icon(CupertinoIcons.refresh),
+                            onPressed:
+                                detail == null || state.refreshing
+                                    ? null
+                                    : () => unawaited(_refreshDetail()),
+                          ),
+                          AppIconButton(
                             tooltip: state.selectionMode ? '退出多选' : '多选预加载',
                             color: actionColor,
                             iconSize: AppleGlassActions.defaultIconSize,
@@ -587,6 +617,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                 )
               else if (detail != null || hasTags) ...[
                 if (hasTags) tagsButton,
+                if (detail != null)
+                  IconButton(
+                    key: const ValueKey('comic-detail-refresh'),
+                    tooltip: '刷新目录',
+                    onPressed:
+                        state.refreshing
+                            ? null
+                            : () => unawaited(_refreshDetail()),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
                 if (detail != null)
                   IconButton(
                     key: const ValueKey('comic-detail-select'),
@@ -879,8 +919,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                     Expanded(
                       child: Text(
                         state.downloadStatus.paused
-                            ? (state.downloadStatus.pauseMessage ?? '内存预加载已暂停')
-                            : '正在预加载到内存缓存：${state.downloadStatus.completedChapters}/${state.downloadStatus.totalChapters} 话',
+                            ? (state.downloadStatus.pauseMessage ?? '缓存已暂停')
+                            : '正在缓存：${state.downloadStatus.completedChapters}/${state.downloadStatus.totalChapters} 话',
                         style: theme.textTheme.bodySmall,
                       ),
                     ),

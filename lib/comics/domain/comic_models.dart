@@ -322,6 +322,12 @@ class ComicGroup {
         name: json['name']?.toString() ?? pathWord,
         count: _int(json['count']),
       );
+
+  Map<String, dynamic> toJson() => {
+    'path_word': pathWord,
+    'name': name,
+    'count': count,
+  };
 }
 
 class ComicDetail {
@@ -380,6 +386,60 @@ class ComicDetail {
       isBanned: _bool(results['is_banned']),
     );
   }
+
+  Map<String, dynamic> toCacheJson() => {
+    'comic': comic.toJson(),
+    'brief': brief,
+    'groups': {
+      for (final entry in groups.entries) entry.key: entry.value.toJson(),
+    },
+    'is_lock': isLocked,
+    'is_login': isLoginRequired,
+    'is_vip': isVip,
+    'is_banned': isBanned,
+  };
+
+  factory ComicDetail.fromCacheJson(
+    Map<String, dynamic> map, {
+    required ComicSite site,
+  }) {
+    final rawComic = map['comic'];
+    if (rawComic is! Map) {
+      throw const FormatException('invalid comic detail cache');
+    }
+    final comic = ComicSummary.fromJson(
+      Map<String, dynamic>.from(rawComic),
+      site: site,
+    );
+    if (comic.pathWord.trim().isEmpty || comic.title.trim().isEmpty) {
+      throw const FormatException('invalid comic detail summary');
+    }
+    final groups = <String, ComicGroup>{};
+    final rawGroups = map['groups'];
+    if (rawGroups is Map) {
+      for (final entry in rawGroups.entries) {
+        if (entry.value is Map) {
+          final key = entry.key.toString();
+          groups[key] = ComicGroup.fromJson(
+            key,
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+        }
+      }
+    }
+    if (groups.isEmpty) {
+      groups['default'] = const ComicGroup(pathWord: 'default', name: '默认');
+    }
+    return ComicDetail(
+      comic: comic,
+      brief: map['brief']?.toString() ?? '',
+      groups: groups,
+      isLocked: _bool(map['is_lock']),
+      isLoginRequired: _bool(map['is_login']),
+      isVip: _bool(map['is_vip']),
+      isBanned: _bool(map['is_banned']),
+    );
+  }
 }
 
 class ComicChapter {
@@ -431,6 +491,42 @@ class ComicChapter {
     nextId: json['next']?.toString() ?? '',
     ordered: _int(json['ordered']),
   );
+
+  Map<String, dynamic> toCacheJson() => {
+    'comic_id': comicId,
+    'id': id,
+    'group_id': groupId,
+    'index': index,
+    'name': name,
+    'size': size,
+    'count': count,
+    'prev_id': prevId,
+    'next_id': nextId,
+    'ordered': ordered,
+  };
+
+  factory ComicChapter.fromCacheJson(
+    Map<String, dynamic> map, {
+    required ComicSite site,
+  }) {
+    final id = map['id']?.toString() ?? '';
+    if (id.isEmpty) {
+      throw const FormatException('invalid comic chapter cache');
+    }
+    return ComicChapter(
+      site: site,
+      comicId: map['comic_id']?.toString() ?? '',
+      id: id,
+      groupId: map['group_id']?.toString() ?? 'default',
+      index: _int(map['index']),
+      name: map['name']?.toString() ?? '',
+      size: _int(map['size']),
+      count: _int(map['count']),
+      prevId: map['prev_id']?.toString() ?? '',
+      nextId: map['next_id']?.toString() ?? '',
+      ordered: _int(map['ordered']),
+    );
+  }
 }
 
 class ComicListPage {
@@ -463,6 +559,91 @@ class ComicChapterPage {
   final int limit;
   final String groupId;
   bool get hasMore => offset + items.length < total;
+
+  Map<String, dynamic> toCacheJson() => {
+    'items': [for (final item in items) item.toCacheJson()],
+    'total': total,
+    'offset': offset,
+    'limit': limit,
+    'group_id': groupId,
+  };
+
+  factory ComicChapterPage.fromCacheJson(
+    Map<String, dynamic> map, {
+    required ComicSite site,
+  }) {
+    final rawItems = map['items'];
+    if (rawItems is! List) {
+      throw const FormatException('invalid comic chapter page cache');
+    }
+    return ComicChapterPage(
+      items: [
+        for (final item in rawItems)
+          if (item is Map)
+            ComicChapter.fromCacheJson(
+              Map<String, dynamic>.from(item),
+              site: site,
+            ),
+      ],
+      total: _int(map['total']),
+      offset: _int(map['offset']),
+      limit: _int(map['limit']),
+      groupId: map['group_id']?.toString() ?? 'default',
+    );
+  }
+}
+
+class ComicDetailCacheBundle {
+  const ComicDetailCacheBundle({
+    required this.detail,
+    this.chapterPages = const {},
+  });
+
+  final ComicDetail detail;
+
+  /// Keyed by `pageKey(group, page, pageSize)`.
+  final Map<String, ComicChapterPage> chapterPages;
+
+  static String pageKey(String group, int page, int pageSize) =>
+      '$group|$page|$pageSize';
+
+  Map<String, dynamic> toCacheJson() => {
+    'v': 1,
+    'kind': 'comic_detail',
+    'detail': detail.toCacheJson(),
+    'chapter_pages': {
+      for (final entry in chapterPages.entries)
+        entry.key: entry.value.toCacheJson(),
+    },
+  };
+
+  factory ComicDetailCacheBundle.fromCacheJson(
+    Map<String, dynamic> map, {
+    required ComicSite site,
+  }) {
+    if (map['v'] != 1 ||
+        map['kind'] != 'comic_detail' ||
+        map['detail'] is! Map) {
+      throw const FormatException('invalid comic detail bundle cache');
+    }
+    final detail = ComicDetail.fromCacheJson(
+      Map<String, dynamic>.from(map['detail'] as Map),
+      site: site,
+    );
+    final pages = <String, ComicChapterPage>{};
+    final rawPages = map['chapter_pages'];
+    if (rawPages is Map) {
+      for (final entry in rawPages.entries) {
+        if (entry.key is String && entry.value is Map) {
+          pages[entry.key as String] = ComicChapterPage.fromCacheJson(
+            Map<String, dynamic>.from(entry.value as Map),
+            site: site,
+          );
+        }
+      }
+    }
+    return ComicDetailCacheBundle(detail: detail, chapterPages: pages);
+  }
 }
 
 class ComicImage {
@@ -496,6 +677,53 @@ class ComicImage {
     url: url ?? this.url,
     headers: headers ?? this.headers,
   );
+
+  static const _sensitiveHeaderNames = {
+    'cookie',
+    'authorization',
+    'x-auth-token',
+    'proxy-authorization',
+  };
+
+  Map<String, dynamic> toCacheJson() => {
+    'comic_id': comicId,
+    'chapter_id': chapterId,
+    'index': index,
+    'url': url,
+    'headers': {
+      for (final entry in headers.entries)
+        if (!_sensitiveHeaderNames.contains(entry.key.toLowerCase()))
+          entry.key: entry.value,
+    },
+  };
+
+  factory ComicImage.fromCacheJson(
+    Map<String, dynamic> map, {
+    required ComicSite site,
+  }) {
+    final url = map['url']?.toString() ?? '';
+    if (url.isEmpty) {
+      throw const FormatException('invalid comic image cache');
+    }
+    final rawHeaders = map['headers'];
+    final sanitizedHeaders = <String, String>{};
+    if (rawHeaders is Map) {
+      for (final entry in rawHeaders.entries) {
+        final key = entry.key.toString();
+        if (!_sensitiveHeaderNames.contains(key.toLowerCase())) {
+          sanitizedHeaders[key] = entry.value.toString();
+        }
+      }
+    }
+    return ComicImage(
+      site: site,
+      comicId: map['comic_id']?.toString() ?? '',
+      chapterId: map['chapter_id']?.toString() ?? '',
+      index: _int(map['index']),
+      url: url,
+      headers: sanitizedHeaders,
+    );
+  }
 }
 
 class ComicChapterContent {
@@ -593,6 +821,47 @@ class ComicChapterContent {
       isLong: json['is_long'] == true,
       prevId: json['prev']?.toString() ?? chapter.prevId,
       nextId: json['next']?.toString() ?? chapter.nextId,
+    );
+  }
+
+  Map<String, dynamic> toCacheJson() => {
+    'v': 1,
+    'kind': 'comic_chapter',
+    'chapter': chapter.toCacheJson(),
+    'pages': [for (final page in pages) page.toCacheJson()],
+    'is_long': isLong,
+    'prev_id': prevId,
+    'next_id': nextId,
+  };
+
+  factory ComicChapterContent.fromCacheJson(
+    Map<String, dynamic> map, {
+    required ComicSite site,
+  }) {
+    if (map['v'] != 1 ||
+        map['kind'] != 'comic_chapter' ||
+        map['chapter'] is! Map ||
+        map['pages'] is! List) {
+      throw const FormatException('invalid comic chapter content cache');
+    }
+    final chapter = ComicChapter.fromCacheJson(
+      Map<String, dynamic>.from(map['chapter'] as Map),
+      site: site,
+    );
+    final pages = <ComicImage>[
+      for (final rawPage in map['pages'] as List)
+        if (rawPage is Map)
+          ComicImage.fromCacheJson(
+            Map<String, dynamic>.from(rawPage),
+            site: site,
+          ),
+    ];
+    return ComicChapterContent(
+      chapter: chapter,
+      pages: pages,
+      isLong: map['is_long'] == true,
+      prevId: map['prev_id']?.toString() ?? '',
+      nextId: map['next_id']?.toString() ?? '',
     );
   }
 }
