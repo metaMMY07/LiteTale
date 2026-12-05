@@ -14,13 +14,13 @@
 
 iOS 安装包需要自行签名后安装。
 
-漫画源附件：[baozi.js](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.9/baozi.js) · [jm.js](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.9/jm.js)
+漫画源附件：[baozi.js](https://github.com/metaMMY07/LiteTale/releases/download/v1.2.9/baozi.js)
 
 ### 更新内容
 
 - 支持漫画阅读
 - 支持部分漫画链接导入
-- 支持附件中的 baozi 漫画以及 jm
+- 支持附件中的 baozi 漫画
 
 ### 界面预览
 
