@@ -1,0 +1,286 @@
+import 'dart:typed_data';
+import 'dart:async';
+
+import 'package:wild/comics/domain/comic_models.dart';
+import 'package:wild/comics/network/comic_http.dart';
+import 'package:wild/services/read_result_cache.dart';
+import 'package:wild/services/source_access.dart';
+import 'package:wild/services/read_request.dart';
+
+class ComicImageException implements Exception {
+  const ComicImageException(this.message, {this.issue, this.cause});
+  final String message;
+  final SourceAccessIssue? issue;
+  final Object? cause;
+  @override
+  String toString() => message;
+}
+
+class ComicImageRepository {
+  ComicImageRepository({
+    required this.config,
+    required this.transport,
+    this.refreshPage,
+    this.maxBytes = 20 * 1024 * 1024,
+    this.accountGeneration,
+    this.transform,
+    this.loader,
+  }) : _cache = ReadResultCache<String, ComicImageBytes>(
+         maxEntries: 48,
+         maxWeight: 48 * 1024 * 1024,
+         ttl: const Duration(hours: 2),
+         weightOf: (bytes) => bytes.bytes.length,
+       );
+
+  final ComicSourceConfig config;
+  final ComicHttpTransport transport;
+
+  /// A chapter reload can mint a new signed image URL. It is called only after
+  /// the first URL failed, never for every page view.
+  final Future<ComicImage> Function(ComicImage page)? refreshPage;
+  final int Function()? accountGeneration;
+  final int maxBytes;
+  final Future<ComicImageBytes> Function(ComicImageBytes value)? transform;
+  final Future<ComicImageBytes> Function(ComicImage page)? loader;
+  final ReadResultCache<String, ComicImageBytes> _cache;
+
+  int get _accountGeneration => accountGeneration?.call() ?? 0;
+  String _cacheKey(ComicImage page) =>
+      '${config.revision}|$_accountGeneration|${page.cacheKey}';
+
+  Future<ComicImageBytes> load(ComicImage page, {bool forceRefresh = false}) {
+    final key = _cacheKey(page);
+    if (forceRefresh) _cache.invalidate(key);
+    if (!forceRefresh) {
+      final cached = _cache.peek(key);
+      if (cached != null) {
+        return Future<ComicImageBytes>.value(
+          ComicImageBytes(
+            page: cached.page,
+            bytes: cached.bytes,
+            mimeType: cached.mimeType,
+            fromCache: true,
+          ),
+        );
+      }
+    }
+    return _cache.getOrLoad(key, () async {
+      final value =
+          loader == null
+              ? await _load(page, allowRefresh: true)
+              : await _loadCustom(page);
+      if (value.bytes.length > maxBytes || imageMime(value.bytes) == null) {
+        throw const ComicImageException('漫画源未返回有效图像或图片过大');
+      }
+      return transform == null ? value : await transform!(value);
+    });
+  }
+
+  Future<ComicImageBytes> _loadCustom(ComicImage page) async {
+    Future<ComicImageBytes> fetch(ComicImage candidate) async {
+      try {
+        return await loader!(candidate);
+      } on SourceAccessException catch (e) {
+        throw ComicImageException(e.issue.message, issue: e.issue, cause: e);
+      }
+    }
+
+    try {
+      return await fetch(page);
+    } on ComicImageException catch (e) {
+      if (refreshPage == null ||
+          !const {401, 403, 410}.contains(e.issue?.statusCode)) {
+        rethrow;
+      }
+      final refreshed = await refreshPage!(page);
+      if (refreshed.url == page.url &&
+          refreshed.headers.toString() == page.headers.toString()) {
+        rethrow;
+      }
+      return fetch(refreshed);
+    }
+  }
+
+  Future<ComicImageBytes> _load(
+    ComicImage page, {
+    required bool allowRefresh,
+  }) async {
+    final first = await _fetch(page);
+    if (first.error == null) return first.value!;
+    final issue = first.issue;
+    final expired =
+        issue?.statusCode == 401 ||
+        issue?.statusCode == 403 ||
+        issue?.statusCode == 410 ||
+        issue?.kind == SourceAccessKind.unexpectedContent;
+    if (allowRefresh && expired && refreshPage != null) {
+      final refreshed = await refreshPage!(page);
+      if (refreshed.url != page.url ||
+          refreshed.headers.toString() != page.headers.toString()) {
+        final second = await _fetch(refreshed);
+        if (second.error == null) {
+          return ComicImageBytes(
+            page: refreshed,
+            bytes: second.value!.bytes,
+            mimeType: second.value!.mimeType,
+            fromCache: false,
+          );
+        }
+        throw ComicImageException(
+          second.error!.message,
+          issue: second.issue,
+          cause: second.error,
+        );
+      }
+    }
+    throw ComicImageException(
+      first.error!.message,
+      issue: issue,
+      cause: first.error,
+    );
+  }
+
+  Future<
+    ({
+      ComicImageBytes? value,
+      SourceAccessIssue? issue,
+      ComicImageException? error,
+    })
+  >
+  _fetch(ComicImage page, {bool retryTransient = true}) async {
+    final uri = Uri.tryParse(page.url);
+    if (uri == null ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.host.isEmpty) {
+      return (
+        value: null,
+        issue: null,
+        error: const ComicImageException('漫画图片地址无效'),
+      );
+    }
+    Future<void> retryDelay() async {
+      final request = ReadRequest.current;
+      request?.check();
+      final delay = Future<void>.delayed(const Duration(milliseconds: 200));
+      if (request == null) {
+        await delay;
+      } else {
+        await request.wait(delay);
+      }
+    }
+
+    late final ComicHttpResponse response;
+    try {
+      response = await transport.get(
+        uri,
+        headers: page.headers,
+        requestMaxBytes: maxBytes,
+      );
+    } catch (e) {
+      if (retryTransient &&
+          (e is ComicHttpException || e is TimeoutException)) {
+        await retryDelay();
+        return _fetch(page, retryTransient: false);
+      }
+      rethrow;
+    }
+    // Kira defaults to one image retry after 200ms. Keep this bounded and do
+    // not automatically replay access challenges or rate limits.
+    if (retryTransient &&
+        response.statusCode >= 500 &&
+        response.statusCode <= 504) {
+      await retryDelay();
+      return _fetch(page, retryTransient: false);
+    }
+    final access = SourceAccessClassifier.classify(
+      statusCode: response.statusCode,
+      headers: response.headers,
+      resource: SourceAccessResource.image,
+      target: response.finalUri,
+      verificationUri: Uri.parse(
+        config.site == ComicSite.copy
+            ? '${config.webBase}/h5/details/comic/${Uri.encodeComponent(page.comicId)}'
+            : config.site.id == 'pixiv_manga'
+            ? 'https://www.pixiv.net/artworks/${Uri.encodeComponent(page.comicId)}'
+            : config.webBase,
+      ),
+      body: response.bytes,
+      sourceId: config.site.id,
+      sourceRevision: config.sourceRevision,
+      expectImage: true,
+    );
+    if (access != null) {
+      final decorated = access.copyWith(
+        accountGeneration: _accountGeneration,
+        allowedOrigins: [
+          config.apiUri,
+          config.webUri,
+          Uri.parse(response.finalUri.origin),
+        ],
+        expectedContent: SourceExpectedContent.image,
+        requestHeaders: sourceProbeRequestHeaders(page.headers),
+      );
+      return (
+        value: null,
+        issue: decorated,
+        error: ComicImageException(decorated.message, issue: decorated),
+      );
+    }
+    if (response.statusCode != 200) {
+      return (
+        value: null,
+        issue: null,
+        error: ComicImageException('图片加载失败（HTTP ${response.statusCode}）'),
+      );
+    }
+    final mime = imageMime(response.bytes);
+    if (mime == null) {
+      return (
+        value: null,
+        issue: null,
+        error: const ComicImageException('返回内容不是受支持的图片'),
+      );
+    }
+    return (
+      value: ComicImageBytes(
+        page: page,
+        bytes: Uint8List.fromList(response.bytes),
+        mimeType: mime,
+        fromCache: false,
+      ),
+      issue: null,
+      error: null,
+    );
+  }
+
+  void invalidate(ComicImage page) => _cache.invalidate(_cacheKey(page));
+
+  void clear() => _cache.clear();
+
+  static String? imageMime(Uint8List bytes) {
+    bool starts(List<int> prefix, [int offset = 0]) {
+      if (bytes.length < offset + prefix.length) return false;
+      for (var i = 0; i < prefix.length; i++) {
+        if (bytes[offset + i] != prefix[i]) return false;
+      }
+      return true;
+    }
+
+    if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+      return 'image/png';
+    }
+    if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg';
+    if (starts([0x47, 0x49, 0x46, 0x38])) return 'image/gif';
+    if (starts([0x52, 0x49, 0x46, 0x46]) &&
+        starts([0x57, 0x45, 0x42, 0x50], 8)) {
+      return 'image/webp';
+    }
+    if (starts([0x42, 0x4d])) return 'image/bmp';
+    if (starts([0x66, 0x74, 0x79, 0x70], 4) &&
+        (starts([0x61, 0x76, 0x69, 0x66], 8) ||
+            starts([0x61, 0x76, 0x69, 0x73], 8))) {
+      return 'image/avif';
+    }
+    return null;
+  }
+}

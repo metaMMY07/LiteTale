@@ -1,0 +1,12 @@
+{
+  "version": "0.1.19",
+  "versionCode": 4061,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "networkMode": "default-direct",
+  "performanceMeasured": false,
+  "timingIncludesHarnessRestartWait": true,
+  "homeReadyAfterProcessRestart": true,
+  "elapsedSeconds": 18.69,
+  "visualReview": "root reviewed public Bili home and loaded covers after process restart"
+}

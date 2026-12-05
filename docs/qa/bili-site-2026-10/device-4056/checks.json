@@ -1,0 +1,10 @@
+{
+  "version": "0.1.19",
+  "versionCode": 4056,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "visualReview": "pending",
+  "errorType": "AssertionError",
+  "error": "Public source operation reached error UI"
+}

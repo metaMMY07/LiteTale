@@ -1,0 +1,91 @@
+{
+  "scope": "Controlled browser replay of released APK modules; not the full Anx app runtime",
+  "hashes": {
+    "epub.js": "9bd9379153d47663860ea9dbd8e1982727419b60b90ea57fa1bb35389b43d61f",
+    "epubcfi.js": "c16f71a2f48f386cb76cfaf0f60eacc19174de6b9e5a30a1988957d394578f27",
+    "paginator.js": "4e0cbab16f76c3c3ad3cdec56c13ddbf47857206a5f0a6f934b0f0832f15ac24",
+    "book.js": "4142c57c7a58133c7e3313f70223a68c7ca51e3fda3811d3b9a34f265c62223e"
+  },
+  "result": {
+    "loaded": [
+      "META-INF/container.xml",
+      "OPS/book.opf",
+      "META-INF/encryption.xml",
+      "META-INF/com.apple.ibooks.display-options.xml",
+      "META-INF/com.kobobooks.display-options.xml",
+      "OPS/Text/chapter.xhtml",
+      "OPS/Styles/main.css",
+      "OPS/Styles/base.css"
+    ],
+    "original": {
+      "title": {
+        "align": "center",
+        "size": "28px",
+        "indent": "0px",
+        "weight": "700",
+        "italic": "normal",
+        "decoration": "none"
+      },
+      "body": {
+        "align": "start",
+        "size": "16px",
+        "indent": "32px",
+        "weight": "400",
+        "italic": "normal",
+        "decoration": "none"
+      },
+      "emphasis": {
+        "align": "start",
+        "size": "16px",
+        "indent": "32px",
+        "weight": "400",
+        "italic": "italic",
+        "decoration": "none"
+      },
+      "underlined": {
+        "align": "start",
+        "size": "16px",
+        "indent": "32px",
+        "weight": "400",
+        "italic": "normal",
+        "decoration": "underline"
+      },
+      "note": {
+        "align": "right",
+        "size": "16px",
+        "indent": "32px",
+        "weight": "400",
+        "italic": "normal",
+        "decoration": "none"
+      }
+    },
+    "overridden": {
+      "title": {
+        "align": "center",
+        "size": "22.75px",
+        "indent": "0px",
+        "weight": "700",
+        "italic": "normal",
+        "decoration": "none"
+      },
+      "body": {
+        "align": "start",
+        "size": "13px",
+        "indent": "26px",
+        "weight": "400",
+        "italic": "normal",
+        "decoration": "none"
+      },
+      "emphasis": {
+        "align": "start",
+        "size": "13px",
+        "indent": "26px",
+        "weight": "400",
+        "italic": "italic",
+        "decoration": "none"
+      }
+    },
+    "linkedCssIsBlob": true
+  },
+  "passed": true
+}

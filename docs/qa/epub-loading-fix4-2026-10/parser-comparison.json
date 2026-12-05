@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "book": 0,
+      "chapter": 0,
+      "before_ms": 167.63,
+      "after_ms": 25.84,
+      "scope": "Desktop Dart chapter projection only; not Android first page",
+      "change_percent": -84.6
+    },
+    {
+      "book": 0,
+      "chapter": 36,
+      "before_ms": 262.99,
+      "after_ms": 125.87,
+      "scope": "Desktop Dart chapter projection only; not Android first page",
+      "change_percent": -52.1
+    },
+    {
+      "book": 1,
+      "chapter": 11,
+      "before_ms": 122.44,
+      "after_ms": 58.98,
+      "scope": "Desktop Dart chapter projection only; not Android first page",
+      "change_percent": -51.8
+    },
+    {
+      "book": 2,
+      "chapter": 15,
+      "before_ms": 82.91,
+      "after_ms": 21.1,
+      "scope": "Desktop Dart chapter projection only; not Android first page",
+      "change_percent": -74.6
+    },
+    {
+      "book": 3,
+      "chapter": 22,
+      "before_ms": 96.02,
+      "after_ms": 21.79,
+      "scope": "Desktop Dart chapter projection only; not Android first page",
+      "change_percent": -77.3
+    },
+    {
+      "book": 4,
+      "chapter": 1,
+      "before_ms": 0.85,
+      "after_ms": 1.13,
+      "scope": "Desktop Dart chapter projection only; not Android first page",
+      "change_percent": 31.7
+    }
+  ],
+  "limitations": "Same probe/inputs/configuration; desktop JIT, OS cache unspecified. Full archive validation still runs in LocalEpubLibrary before cached owned bytes are used. Not Android TTFP."
+}

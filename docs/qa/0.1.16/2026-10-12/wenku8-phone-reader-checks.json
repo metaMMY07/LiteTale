@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.16",
+  "viewportPixels": [
+    1080,
+    2400
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": true,
+  "snapshots": {
+    "before": {
+      "file": "wenku8-phone-reader-before.png",
+      "sha256": "7c14edda2f9f4bfdddbe35307f0514340e4e29529a21e64fa5c77d4454f1193b"
+    },
+    "tap-next": {
+      "file": "wenku8-phone-reader-tap-next.png",
+      "sha256": "f235be8314a40d2e76b950063b18aee5034a9bd1fa3a895f48564db9931afe38"
+    },
+    "swipe-next": {
+      "file": "wenku8-phone-reader-swipe-next.png",
+      "sha256": "e04427fae8d653eb8098c0df7c15ad4b10ca5b4d05405324aa7713bba5191337"
+    },
+    "tap-previous": {
+      "file": "wenku8-phone-reader-tap-previous.png",
+      "sha256": "f235be8314a40d2e76b950063b18aee5034a9bd1fa3a895f48564db9931afe38"
+    }
+  },
+  "visualReview": "Passed root visual review: consecutive portrait pages and a correct return to tap-next; restored tablet layout also checked.",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

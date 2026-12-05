@@ -1,0 +1,73 @@
+[
+  {
+    "check": "version_1_0_0_preserves_install_and_legacy_books",
+    "passed": true
+  },
+  {
+    "check": "system_picker_imports_css_epub_with_chinese_import_paths",
+    "passed": true
+  },
+  {
+    "check": "css_epub_opens_existing_native_reader",
+    "passed": true
+  },
+  {
+    "check": "volume_down_up_and_long_press_turn_exactly_one_spread_without_volume_change",
+    "passed": true
+  },
+  {
+    "check": "modal_does_not_turn_hidden_reader",
+    "passed": true,
+    "musicIndexChanged": false,
+    "limitation": "AVD injected volume keys also leave stream indices unchanged at Home; platform listen/cancel covered by widget tests"
+  },
+  {
+    "check": "final_apk_first_spread_captured_for_alignment_review",
+    "passed": true
+  },
+  {
+    "check": "original_css_raster_is_used_by_native_curl_capture",
+    "passed": true,
+    "scope": "Capture requires visual review; no physical-device frame-rate claim"
+  },
+  {
+    "check": "final_css_visual_review_center_indent_bold_italic_underline_right_align_and_image",
+    "passed": true
+  },
+  {
+    "check": "scroll_reader_preserves_css_and_volume_key_moves_viewport",
+    "passed": true
+  },
+  {
+    "check": "reader_mode_restored_after_scroll_check",
+    "passed": true
+  },
+  {
+    "check": "legacy_epub_reimport_upgrades_styles_and_retains_continue_reading",
+    "passed": true
+  },
+  {
+    "check": "final_apk_reopens_imported_css_document_after_process_restart",
+    "passed": true
+  },
+  {
+    "check": "offline_cold_start_preserves_css_and_volume_preference",
+    "passed": true
+  },
+  {
+    "check": "portrait_volume_turn_and_rotation_restore_rich_image_anchor",
+    "passed": true
+  },
+  {
+    "check": "avd_radios_and_landscape_viewport_restored",
+    "passed": true
+  },
+  {
+    "check": "public_setting_is_present_and_enabled_preference_survives_restart",
+    "passed": true
+  },
+  {
+    "check": "original_volume_disabled_paginated_mode_and_native_curl_restored",
+    "passed": true
+  }
+]

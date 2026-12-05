@@ -1,0 +1,12 @@
+[
+  {
+    "origin": "https://api.lightnovel.life/",
+    "httpStatus": 502,
+    "contentType": "text/html"
+  },
+  {
+    "origin": "https://www.lightnovel.app/",
+    "httpStatus": 200,
+    "contentType": "text/html; charset=utf-8"
+  }
+]

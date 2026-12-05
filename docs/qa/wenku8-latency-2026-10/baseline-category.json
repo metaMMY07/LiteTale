@@ -1,0 +1,526 @@
+{
+  "events": [
+    {
+      "event": "tap",
+      "atMs": 16,
+      "x": 966,
+      "y": 368
+    },
+    {
+      "event": "state",
+      "atMs": 137,
+      "path": "blank",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 17,
+          "interactive": 17,
+          "dom": 18,
+          "load": 18
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 188
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 189
+    },
+    {
+      "event": "request",
+      "pathname": "/",
+      "type": "Document",
+      "atMs": 212
+    },
+    {
+      "event": "response",
+      "pathname": "/",
+      "status": 200,
+      "atMs": 886,
+      "elapsedMs": 674,
+      "fromDiskCache": false
+    },
+    {
+      "event": "state",
+      "atMs": 973,
+      "path": "/",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 665,
+          "body": 0,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "body",
+      "pathname": "/",
+      "atMs": 974,
+      "elapsedMs": 762
+    },
+    {
+      "event": "state",
+      "atMs": 1305,
+      "path": "/",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 665,
+          "body": 683,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 1400
+    },
+    {
+      "event": "state",
+      "atMs": 1641,
+      "path": "/",
+      "ready": "interactive",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 665,
+          "body": 683,
+          "interactive": 1140,
+          "dom": 1143,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "request",
+      "pathname": "/modules/article/tags.php",
+      "type": "Document",
+      "atMs": 2016
+    },
+    {
+      "event": "response",
+      "pathname": "/modules/article/tags.php",
+      "status": 403,
+      "atMs": 2285,
+      "elapsedMs": 269,
+      "fromDiskCache": false
+    },
+    {
+      "event": "body",
+      "pathname": "/modules/article/tags.php",
+      "atMs": 2397,
+      "elapsedMs": 381
+    },
+    {
+      "event": "state",
+      "atMs": 2398,
+      "path": "/modules/article/tags.php",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 236,
+          "body": 240,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 2401
+    },
+    {
+      "event": "state",
+      "atMs": 2661,
+      "path": "/modules/article/tags.php",
+      "ready": "interactive",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 236,
+          "body": 240,
+          "interactive": 380,
+          "dom": 380,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 3985
+    },
+    {
+      "event": "state",
+      "atMs": 4320,
+      "path": "/modules/article/tags.php",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 236,
+          "body": 240,
+          "interactive": 380,
+          "dom": 380,
+          "load": 1773
+        }
+      ]
+    },
+    {
+      "event": "request",
+      "pathname": "/modules/article/tags.php",
+      "type": "Document",
+      "atMs": 15806
+    },
+    {
+      "event": "response",
+      "pathname": "/modules/article/tags.php",
+      "status": 200,
+      "atMs": 16244,
+      "elapsedMs": 438,
+      "fromDiskCache": false
+    },
+    {
+      "event": "state",
+      "atMs": 16310,
+      "path": "/modules/article/tags.php",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 478,
+          "body": 0,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "body",
+      "pathname": "/modules/article/tags.php",
+      "atMs": 16313,
+      "elapsedMs": 507
+    },
+    {
+      "event": "state",
+      "atMs": 16595,
+      "path": "/modules/article/tags.php",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": true,
+      "navigation": [
+        {
+          "response": 478,
+          "body": 483,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 16759
+    },
+    {
+      "event": "state",
+      "atMs": 16901,
+      "path": "/modules/article/tags.php",
+      "ready": "interactive",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": true,
+      "navigation": [
+        {
+          "response": 478,
+          "body": 483,
+          "interactive": 922,
+          "dom": 947,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 17456
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 17456
+    },
+    {
+      "event": "state",
+      "atMs": 17576,
+      "path": "blank",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 35,
+          "interactive": 35,
+          "dom": 36,
+          "load": 39
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 17640
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 17640
+    },
+    {
+      "event": "request",
+      "pathname": "/",
+      "type": "Document",
+      "atMs": 17692
+    },
+    {
+      "event": "response",
+      "pathname": "/",
+      "status": 200,
+      "atMs": 18655,
+      "elapsedMs": 963,
+      "fromDiskCache": false
+    },
+    {
+      "event": "state",
+      "atMs": 18736,
+      "path": "/",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 952,
+          "body": 0,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "body",
+      "pathname": "/",
+      "atMs": 18776,
+      "elapsedMs": 1084
+    },
+    {
+      "event": "state",
+      "atMs": 19129,
+      "path": "/",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 952,
+          "body": 974,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 19132
+    },
+    {
+      "event": "state",
+      "atMs": 19453,
+      "path": "/",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 952,
+          "body": 974,
+          "interactive": 1429,
+          "dom": 1433,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "request",
+      "pathname": "/modules/article/tags.php",
+      "type": "Document",
+      "atMs": 19521
+    },
+    {
+      "event": "response",
+      "pathname": "/modules/article/tags.php",
+      "status": 200,
+      "atMs": 19985,
+      "elapsedMs": 464,
+      "fromDiskCache": false
+    },
+    {
+      "event": "body",
+      "pathname": "/modules/article/tags.php",
+      "atMs": 20086,
+      "elapsedMs": 565
+    },
+    {
+      "event": "state",
+      "atMs": 20120,
+      "path": "/modules/article/tags.php",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 480,
+          "body": 498,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "state",
+      "atMs": 20431,
+      "path": "/modules/article/tags.php",
+      "ready": "loading",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": true,
+      "navigation": [
+        {
+          "response": 480,
+          "body": 498,
+          "interactive": 0,
+          "dom": 0,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 20439
+    },
+    {
+      "event": "state",
+      "atMs": 20758,
+      "path": "/modules/article/tags.php",
+      "ready": "interactive",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": true,
+      "navigation": [
+        {
+          "response": 480,
+          "body": 498,
+          "interactive": 913,
+          "dom": 916,
+          "load": 0
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 21250
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 21250
+    },
+    {
+      "event": "state",
+      "atMs": 21393,
+      "path": "blank",
+      "ready": "complete",
+      "parked": false,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 0,
+          "body": 45,
+          "interactive": 45,
+          "dom": 45,
+          "load": 46
+        }
+      ]
+    }
+  ]
+}

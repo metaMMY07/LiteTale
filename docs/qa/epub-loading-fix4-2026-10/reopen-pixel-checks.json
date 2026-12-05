@@ -1,0 +1,36 @@
+{
+  "installedApkSha256": "47d00efb585144851350effd958593e8603b168f72d2d67b5292982817a66438",
+  "scope": "All RGBA screenshot pixels: cold prepared vs hot reuse within the final build. Cross-build images are not an encoder oracle: route insets and reading offsets were not fixed.",
+  "cases": [
+    {
+      "book": 0,
+      "preparedSha256": "6c9991f2ec8f16e1f3c44bfe8b3722cf6bc2b6513db256b4e68558e78b435950",
+      "reusedSha256": "6c9991f2ec8f16e1f3c44bfe8b3722cf6bc2b6513db256b4e68558e78b435950",
+      "reopenPixelsIdentical": true
+    },
+    {
+      "book": 1,
+      "preparedSha256": "e109263f06ecdc0a39f42b0e424224cdfaf3187f9c453fd448e3399c3312695a",
+      "reusedSha256": "e109263f06ecdc0a39f42b0e424224cdfaf3187f9c453fd448e3399c3312695a",
+      "reopenPixelsIdentical": true
+    },
+    {
+      "book": 2,
+      "preparedSha256": "bc9f01eccdfae5962b3b6905d29789a52ae04faeb3e7eb9dca2d09e21ddd6510",
+      "reusedSha256": "bc9f01eccdfae5962b3b6905d29789a52ae04faeb3e7eb9dca2d09e21ddd6510",
+      "reopenPixelsIdentical": true
+    },
+    {
+      "book": 3,
+      "preparedSha256": "13fcc498596814d946861ce8a483c9bc991a3043cf6d79eeeff8ba6a03389ddb",
+      "reusedSha256": "13fcc498596814d946861ce8a483c9bc991a3043cf6d79eeeff8ba6a03389ddb",
+      "reopenPixelsIdentical": true
+    },
+    {
+      "book": 4,
+      "preparedSha256": "b91245ec821bb533415643de85e0b2a0d59f68e86bda3e0ccd65cfd026b3b218",
+      "reusedSha256": "b91245ec821bb533415643de85e0b2a0d59f68e86bda3e0ccd65cfd026b3b218",
+      "reopenPixelsIdentical": true
+    }
+  ]
+}

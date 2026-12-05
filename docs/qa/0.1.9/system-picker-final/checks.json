@@ -1,0 +1,38 @@
+[
+  {
+    "check": "app: system picker imported LiteTale-UI-Kai.ttf",
+    "passed": true
+  },
+  {
+    "check": "reader: system picker imported LiteTale-Reader-Deng.ttf",
+    "passed": true
+  },
+  {
+    "check": "picker cancellation preserves reader font",
+    "passed": true
+  },
+  {
+    "check": "invalid font is rejected without replacing the active choice",
+    "passed": true
+  },
+  {
+    "check": "reader: system picker imported LiteTale-Reader-Sans.otf",
+    "passed": true
+  },
+  {
+    "check": "reader: system picker imported LiteTale-Reader-Deng.ttf",
+    "passed": true
+  },
+  {
+    "check": "process restart restores both app-private fonts after originals were moved",
+    "passed": true
+  },
+  {
+    "check": "resetting UI font preserves reader font",
+    "passed": true
+  },
+  {
+    "check": "reader reset restores the bundled font",
+    "passed": true
+  }
+]

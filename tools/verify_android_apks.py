@@ -7,6 +7,7 @@ from pathlib import Path
 import struct
 import subprocess
 import zipfile
+from android_plugin_registration import verify_plugin_registration
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--version', default='1.0.0')
@@ -40,6 +41,7 @@ for abi, code, machine in [('arm64-v8a', 2000, 183), ('x86_64', 4000, 62)]:
     assert 'enableOnBackInvokedCallback' not in manifest, 'Experimental back opt-in must be removed'
     signature = run('apksigner.bat', 'verify', '--verbose', '--print-certs', apk)
     run('zipalign.exe', '-c', '-P', '16', '4', apk)
+    verify_plugin_registration(apk)
     with zipfile.ZipFile(apk) as archive:
         assert archive.testzip() is None
         libraries = [n for n in archive.namelist() if n.startswith('lib/') and n.endswith('.so')]
@@ -59,6 +61,7 @@ for abi, code, machine in [('arm64-v8a', 2000, 183), ('x86_64', 4000, 62)]:
                     'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
                     'bytes': apk.stat().st_size, 'experimentalPredictiveBack': False,
                     'zipIntegrity': 'passed', 'alignment16KB': 'passed',
+                    'nativePluginRegistration': 'passed',
                     'certificate': next(line for line in signature.splitlines()
                                         if 'certificate SHA-256 digest' in line)})
 

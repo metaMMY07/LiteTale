@@ -64,3 +64,17 @@ val copyNdkRuntime by tasks.registering(Copy::class) {
 }
 android.sourceSets.getByName("main").jniLibs.srcDir(runtimeLibraries)
 tasks.named("preBuild").configure { dependsOn(copyNdkRuntime) }
+
+// --no-pub can compile an APK without this generated class, but Flutter then
+// cannot register package_info, WebView, storage, or any other native plugin.
+// Stop every Android build before compilation rather than ship a dead launcher.
+val verifyFlutterPluginRegistration by tasks.registering {
+    doLast {
+        val registrant = file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
+        check(registrant.isFile && registrant.readText().contains("class GeneratedPluginRegistrant")) {
+            "Android GeneratedPluginRegistrant is missing. Run flutter pub get successfully before building; " +
+                "a resolved .flutter-plugins-dependencies file alone is not sufficient."
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(verifyFlutterPluginRegistration) }

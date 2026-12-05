@@ -1,0 +1,133 @@
+{
+  "version": "0.1.9+44",
+  "unitAndWidgetTests": {
+    "passed": 116,
+    "optionalNetworkSkipped": 2
+  },
+  "lastPreviewChangeFontTests": {
+    "passed": 8
+  },
+  "coreDartAnalysis": {
+    "files": 14,
+    "issues": 0
+  },
+  "readerDeviceIntegration": {
+    "passed": true,
+    "log": "font-device-verified.log",
+    "usesLocalChapterFixture": true
+  },
+  "systemPickerChecks": {
+    "system-picker-final": [
+      {
+        "check": "app: system picker imported LiteTale-UI-Kai.ttf",
+        "passed": true
+      },
+      {
+        "check": "reader: system picker imported LiteTale-Reader-Deng.ttf",
+        "passed": true
+      },
+      {
+        "check": "picker cancellation preserves reader font",
+        "passed": true
+      },
+      {
+        "check": "invalid font is rejected without replacing the active choice",
+        "passed": true
+      },
+      {
+        "check": "reader: system picker imported LiteTale-Reader-Sans.otf",
+        "passed": true
+      },
+      {
+        "check": "reader: system picker imported LiteTale-Reader-Deng.ttf",
+        "passed": true
+      },
+      {
+        "check": "process restart restores both app-private fonts after originals were moved",
+        "passed": true
+      },
+      {
+        "check": "resetting UI font preserves reader font",
+        "passed": true
+      },
+      {
+        "check": "reader reset restores the bundled font",
+        "passed": true
+      }
+    ],
+    "system-picker-phone-final": [
+      {
+        "check": "app: system picker imported LiteTale-UI-Kai.ttf",
+        "passed": true
+      },
+      {
+        "check": "reader: system picker imported LiteTale-Reader-Deng.ttf",
+        "passed": true
+      },
+      {
+        "check": "picker cancellation preserves reader font",
+        "passed": true
+      },
+      {
+        "check": "invalid font is rejected without replacing the active choice",
+        "passed": true
+      },
+      {
+        "check": "reader: system picker imported LiteTale-Reader-Sans.otf",
+        "passed": true
+      },
+      {
+        "check": "reader: system picker imported LiteTale-Reader-Deng.ttf",
+        "passed": true
+      },
+      {
+        "check": "process restart restores both app-private fonts after originals were moved",
+        "passed": true
+      },
+      {
+        "check": "resetting UI font preserves reader font",
+        "passed": true
+      },
+      {
+        "check": "reader reset restores the bundled font",
+        "passed": true
+      }
+    ]
+  },
+  "copiedApks": [
+    {
+      "abi": "arm64-v8a",
+      "version": "0.1.9",
+      "versionCode": 2044,
+      "sha256": "39860008d81f96732487a68b813a08dcb76ca9b096ddb91c5da52aa435bdf038",
+      "bytes": 29874539,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    },
+    {
+      "abi": "x86_64",
+      "version": "0.1.9",
+      "versionCode": 4044,
+      "sha256": "0105422307f25f94049539555c50637101aa3d7559e8c7174da5946e466daf84",
+      "bytes": 30480046,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    }
+  ],
+  "installedRelease": {
+    "versionName": "0.1.9",
+    "versionCode": 4044,
+    "preservedData": true,
+    "runtimeErrorMatches": 0,
+    "myFontEntryVisible": true
+  },
+  "restoredEmulator": {
+    "size": "1080x2400",
+    "density": 420,
+    "fontScale": 1.0
+  }
+}

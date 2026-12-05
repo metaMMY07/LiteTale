@@ -1,0 +1,16 @@
+{
+  "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+  "version": "1.0.0",
+  "versionCode": 4071,
+  "readerFont": "default",
+  "appFontPreserved": true,
+  "onlineCurlEnabled": true,
+  "volumePreferenceRestoredTo": false,
+  "viewport": "2560x1800",
+  "activity": "localLibrary",
+  "radioState": {
+    "airplane_mode_on": "0",
+    "wifi_on": "1",
+    "mobile_data": "1"
+  }
+}

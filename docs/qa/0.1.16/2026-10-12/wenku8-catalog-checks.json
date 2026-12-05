@@ -1,0 +1,11 @@
+{
+  "ranking": {
+    "passed": true,
+    "visibleBooks": 6,
+    "pollSeconds": 6.48
+  },
+  "completed": {
+    "passed": false,
+    "settledError": true
+  }
+}

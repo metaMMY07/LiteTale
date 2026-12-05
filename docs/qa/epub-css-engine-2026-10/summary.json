@@ -1,0 +1,49 @@
+{
+  "version": "1.0.0+71",
+  "localEpubCurl": false,
+  "flutterTestsPassed": 657,
+  "optionalLiveTestsSkipped": 6,
+  "browserChapters": 132,
+  "browserPages": 1158,
+  "finalApkDeviceChecks": 15,
+  "deliveredApks": [
+    {
+      "abi": "arm64-v8a",
+      "version": "1.0.0",
+      "versionCode": 2071,
+      "sha256": "12be765c49a97bf1586f609a0dd5ef64f1679e61a2ab7ffa44449ee5f11fbaee",
+      "bytes": 31440095,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    },
+    {
+      "abi": "x86_64",
+      "version": "1.0.0",
+      "versionCode": 4071,
+      "sha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+      "bytes": 32058734,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    }
+  ],
+  "finalDeviceState": {
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "version": "1.0.0",
+    "versionCode": 4071,
+    "readerFont": "default",
+    "appFontPreserved": true,
+    "onlineCurlEnabled": true,
+    "volumePreferenceRestoredTo": false,
+    "viewport": "2560x1800",
+    "activity": "localLibrary",
+    "radioState": {
+      "airplane_mode_on": "0",
+      "wifi_on": "1",
+      "mobile_data": "1"
+    }
+  }
+}

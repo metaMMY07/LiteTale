@@ -1,0 +1,14 @@
+{
+  "dataCleared": false,
+  "newLoginSubmitted": false,
+  "deviceIdExported": false,
+  "credentialsRecorded": false,
+  "headerValuesCapturedOnDevice": false,
+  "version": "0.1.21",
+  "versionCode": 4063,
+  "firstInstallTime": "2026-09-27 14:47:16",
+  "defaultDirectNetwork": true,
+  "originalSource": "文库8",
+  "originalSavedLogin": true,
+  "deviceEntryAlreadyPresent": false
+}

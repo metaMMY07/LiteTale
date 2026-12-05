@@ -1,0 +1,12 @@
+{
+  "package": "io.github.metammy07.novels",
+  "versionName": "0.1.10",
+  "versionCode": 4045,
+  "screen": "Physical size: 1080x2400",
+  "density": "Physical density: 420",
+  "font_scale": "1.0",
+  "fatalExceptionCount": 0,
+  "unhandledExceptionCount": 0,
+  "missingPluginCount": 0,
+  "flutterErrorCount": 0
+}

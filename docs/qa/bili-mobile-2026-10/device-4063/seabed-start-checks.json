@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.21",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": true,
+  "snapshots": {
+    "before": {
+      "file": "seabed-start-before.png",
+      "sha256": "f9ae312041318af8fb0eb666ddcef68b9d7b7a1db359b6a4f037b05246344e90"
+    },
+    "tap-next": {
+      "file": "seabed-start-tap-next.png",
+      "sha256": "474a2810b413eddf1890752ae1c3f51643af8c48bc6719dacc89f57377a123cc"
+    },
+    "swipe-next": {
+      "file": "seabed-start-swipe-next.png",
+      "sha256": "b545da1f83c5bc4223e3e0090e0d0e29739d5f974730aa40c1d564eff4d332a0"
+    },
+    "tap-previous": {
+      "file": "seabed-start-tap-previous.png",
+      "sha256": "474a2810b413eddf1890752ae1c3f51643af8c48bc6719dacc89f57377a123cc"
+    }
+  },
+  "visualReview": "Root reviewed returned chapter-start reader, tap-next and swipe-next screenshots; two-column text and title are legible, no footer/status bar or bottom text clipping. Previous snapshot matches tap-next exactly.",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

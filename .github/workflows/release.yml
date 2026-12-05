@@ -187,6 +187,7 @@ jobs:
       - name: Build iOS
         if: matrix.platform == 'ios'
         run: |
+          python3 tools/prepare_ios_assets.py pubspec.yaml
           flutter build ios --release --no-codesign
           mkdir -p Payload
           mv build/ios/iphoneos/Runner.app Payload/

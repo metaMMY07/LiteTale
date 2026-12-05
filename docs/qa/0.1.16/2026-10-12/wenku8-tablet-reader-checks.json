@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.16",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": false,
+  "snapshots": {
+    "before": {
+      "file": "wenku8-tablet-reader-before.png",
+      "sha256": "d9d6a8de63fb5a0e8240a9ad4f541967578330664bb0a63917062f35dd128d38"
+    },
+    "tap-next": {
+      "file": "wenku8-tablet-reader-tap-next.png",
+      "sha256": "c9fafe3d1a9055d9146bee2a7be3921586d3ddb51f997061acb50e5f7a73c5b8"
+    },
+    "swipe-next": {
+      "file": "wenku8-tablet-reader-swipe-next.png",
+      "sha256": "23e9628e3ba355eeb1f4e8e4ce03cc33d58c4a391be2bdf0ee0ccf0dec956418"
+    },
+    "tap-previous": {
+      "file": "wenku8-tablet-reader-tap-previous.png",
+      "sha256": "36e4800a9d5c7ef9d51a8074b5659bd86e394bf9f173f2c3a3d16eafd90a35ac"
+    }
+  },
+  "visualReview": "Forward tap and swipe passed, including entry into the next chapter. The previous tap was at that chapter boundary and showed the existing second-tap confirmation; its unequal hash is expected.",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

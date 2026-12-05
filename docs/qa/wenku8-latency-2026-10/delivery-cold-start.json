@@ -1,0 +1,18 @@
+{
+  "ready": true,
+  "startupUntilBrowserReadyMs": 7245,
+  "parked": true,
+  "navigation": [
+    {
+      "responseMs": 57,
+      "bodyMs": 224,
+      "domMs": 299
+    }
+  ],
+  "homeFetches": [
+    {
+      "durationMs": 1898,
+      "responseEndMs": 2415
+    }
+  ]
+}

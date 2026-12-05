@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.19",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": true,
+  "snapshots": {
+    "before": {
+      "file": "seabed-reader-before.png",
+      "sha256": "6ee35fdaca701d51ec1f2193ae552dc4ad5d565d84f486bf2c71524685199b24"
+    },
+    "tap-next": {
+      "file": "seabed-reader-tap-next.png",
+      "sha256": "b8c4aeb4d09a61a3b17ef80476c7f5d442a20df564c0de51bd1aa2ec02df697f"
+    },
+    "swipe-next": {
+      "file": "seabed-reader-swipe-next.png",
+      "sha256": "a88978a572159ed6c6efc32726fa76a11b2b43bf5d2b4f0f5a005d4eb4df301f"
+    },
+    "tap-previous": {
+      "file": "seabed-reader-tap-previous.png",
+      "sha256": "b8c4aeb4d09a61a3b17ef80476c7f5d442a20df564c0de51bd1aa2ec02df697f"
+    }
+  },
+  "visualReview": "root reviewed readable text, layout and page progression; no bottom clipping in sample",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

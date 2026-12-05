@@ -1,0 +1,96 @@
+{
+  "events": [
+    {
+      "event": "swipe",
+      "atMs": 16
+    },
+    {
+      "event": "state",
+      "atMs": 487,
+      "path": "/",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 63,
+          "body": 228,
+          "interactive": 316,
+          "dom": 316,
+          "load": 318
+        }
+      ]
+    },
+    {
+      "event": "request",
+      "pathname": "/",
+      "type": "Fetch",
+      "atMs": 826
+    },
+    {
+      "event": "state",
+      "atMs": 1031,
+      "path": "/",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": true,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 63,
+          "body": 228,
+          "interactive": 316,
+          "dom": 316,
+          "load": 318
+        }
+      ]
+    },
+    {
+      "event": "response",
+      "pathname": "/",
+      "status": 200,
+      "atMs": 1405,
+      "elapsedMs": 579,
+      "fromDiskCache": false
+    },
+    {
+      "event": "body",
+      "pathname": "/",
+      "atMs": 1453,
+      "elapsedMs": 627
+    },
+    {
+      "event": "state",
+      "atMs": 1561,
+      "path": "/",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 63,
+          "body": 228,
+          "interactive": 316,
+          "dom": 316,
+          "load": 318
+        }
+      ]
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 1571
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 1572
+    }
+  ]
+}

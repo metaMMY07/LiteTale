@@ -1,0 +1,9 @@
+{
+  "version": "0.1.17",
+  "phase": "search",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "pending root review",
+  "passed": false,
+  "failure": "AssertionError"
+}

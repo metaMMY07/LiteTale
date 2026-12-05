@@ -1,0 +1,77 @@
+{
+  "date": "2026-10-20",
+  "runtime": "Android API35 x86_64 emulator-5554",
+  "version": "1.0.0+70",
+  "package": "io.github.metammy07.novels",
+  "installedVersionCode": 4070,
+  "firstInstallTime": "2026-09-27 14:47:16",
+  "installedBaseApkSha256": "a412d503286caa0552b8e294fe03064bc22ef19e6c9085e2dc2640df2d0098db",
+  "apkReports": [
+    {
+      "abi": "arm64-v8a",
+      "version": "1.0.0",
+      "versionCode": 2070,
+      "sha256": "579095cdcc99a65b1c6b3ecb7bed0550f038f72e0a653bff7b053997bea940a6",
+      "bytes": 31321173,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    },
+    {
+      "abi": "x86_64",
+      "version": "1.0.0",
+      "versionCode": 4070,
+      "sha256": "a412d503286caa0552b8e294fe03064bc22ef19e6c9085e2dc2640df2d0098db",
+      "bytes": 31943828,
+      "experimentalPredictiveBack": false,
+      "zipIntegrity": "passed",
+      "alignment16KB": "passed",
+      "certificate": "Signer #1 certificate SHA-256 digest: 583079a20081a1bedaf8c1fbdf93e92bf3cc3544e0f7246fef7b1625d9066a02"
+    }
+  ],
+  "bundledProbeSha256": "2644c441d05c00da09cdd5dd05b058cfeff8e771d03f341f9dbbb68d072de99a",
+  "cachedTitlePages": [
+    {
+      "volume": "8",
+      "dimensions": [
+        720,
+        1600
+      ],
+      "alphaRange": [
+        255,
+        255
+      ],
+      "styleRevision": 7,
+      "warnings": []
+    },
+    {
+      "volume": "11",
+      "dimensions": [
+        720,
+        1600
+      ],
+      "alphaRange": [
+        255,
+        255
+      ],
+      "styleRevision": 7,
+      "warnings": []
+    }
+  ],
+  "androidChecksPassed": 15,
+  "offlineBookAnchorsUnchanged": true,
+  "restoredReaderSwitches": {
+    "curl": true,
+    "volume": false
+  },
+  "radios": {
+    "airplane_mode_on": "0",
+    "wifi_on": "1",
+    "mobile_data": "1"
+  },
+  "viewport": "Physical size: 1080x2400\r\nOverride size: 2560x1800",
+  "adbdRestoredToShellUid": "2000",
+  "physicalArm64Tested": false,
+  "ipaBuilt": false
+}

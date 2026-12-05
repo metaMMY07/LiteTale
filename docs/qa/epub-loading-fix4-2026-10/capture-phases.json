@@ -1,0 +1,111 @@
+{
+  "scope": "Only opt-in native capture timings; excludes UI first frame and automation",
+  "captures": [
+    {
+      "drawMs": 32,
+      "encodeMs": 1562,
+      "bytes": 3053401
+    },
+    {
+      "drawMs": 32,
+      "encodeMs": 1620,
+      "bytes": 3852537
+    },
+    {
+      "drawMs": 41,
+      "encodeMs": 284,
+      "bytes": 842760
+    },
+    {
+      "drawMs": 17,
+      "encodeMs": 518,
+      "bytes": 1326041
+    },
+    {
+      "drawMs": 12,
+      "encodeMs": 204,
+      "bytes": 349178
+    },
+    {
+      "drawMs": 13,
+      "encodeMs": 229,
+      "bytes": 301842
+    },
+    {
+      "drawMs": 15,
+      "encodeMs": 174,
+      "bytes": 322852
+    },
+    {
+      "drawMs": 11,
+      "encodeMs": 207,
+      "bytes": 432710
+    },
+    {
+      "drawMs": 21,
+      "encodeMs": 913,
+      "bytes": 1608363
+    },
+    {
+      "drawMs": 14,
+      "encodeMs": 183,
+      "bytes": 62145
+    },
+    {
+      "drawMs": 14,
+      "encodeMs": 129,
+      "bytes": 131013
+    },
+    {
+      "drawMs": 12,
+      "encodeMs": 117,
+      "bytes": 74043
+    },
+    {
+      "drawMs": 28,
+      "encodeMs": 759,
+      "bytes": 1660761
+    },
+    {
+      "drawMs": 15,
+      "encodeMs": 192,
+      "bytes": 50828
+    },
+    {
+      "drawMs": 13,
+      "encodeMs": 138,
+      "bytes": 150652
+    },
+    {
+      "drawMs": 20,
+      "encodeMs": 161,
+      "bytes": 274908
+    },
+    {
+      "drawMs": 12,
+      "encodeMs": 186,
+      "bytes": 72118
+    },
+    {
+      "drawMs": 29,
+      "encodeMs": 209,
+      "bytes": 248917
+    },
+    {
+      "drawMs": 14,
+      "encodeMs": 154,
+      "bytes": 18704
+    },
+    {
+      "drawMs": 11,
+      "encodeMs": 130,
+      "bytes": 136128
+    },
+    {
+      "drawMs": 16,
+      "encodeMs": 137,
+      "bytes": 41361
+    }
+  ],
+  "purpose": "Historical PNG diagnostic samples used to locate encoding cost. These entries have no per-capture artifact identity; use android/encoding-checks.json for the final controlled same-bitmap comparison."
+}

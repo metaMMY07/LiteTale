@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.19",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": true,
+  "snapshots": {
+    "before": {
+      "file": "seabed-start-chapter-before.png",
+      "sha256": "f9752b0347dd1733c87645644b0629dcb57c466776ef34850be46dc22ec14b69"
+    },
+    "tap-next": {
+      "file": "seabed-start-chapter-tap-next.png",
+      "sha256": "6ee35fdaca701d51ec1f2193ae552dc4ad5d565d84f486bf2c71524685199b24"
+    },
+    "swipe-next": {
+      "file": "seabed-start-chapter-swipe-next.png",
+      "sha256": "b8c4aeb4d09a61a3b17ef80476c7f5d442a20df564c0de51bd1aa2ec02df697f"
+    },
+    "tap-previous": {
+      "file": "seabed-start-chapter-tap-previous.png",
+      "sha256": "6ee35fdaca701d51ec1f2193ae552dc4ad5d565d84f486bf2c71524685199b24"
+    }
+  },
+  "visualReview": "root reviewed first-chapter start, tap next, swipe next and previous return; readable dual pages without bottom clipping",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

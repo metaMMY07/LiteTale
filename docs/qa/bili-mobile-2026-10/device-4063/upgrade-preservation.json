@@ -1,0 +1,18 @@
+{
+  "version": "0.1.21",
+  "versionCode": 4063,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "firstInstallTime": "2026-09-27 14:47:16",
+  "originalNoProxyRestored": true,
+  "retiredBuiltInsAbsent": true,
+  "publicSFBuiltInPresent": true,
+  "importedExamplesPresent": true,
+  "importedSourcePresenceChecked": true,
+  "priorSourcePresenceEvidence": "upgrade-preservation-attempt1.json",
+  "wenku8SavedLoginAfterRestart": true,
+  "wenku8HomeRestored": true,
+  "installedApkSha256": "692dd8a5b8c433c885166458e0fa57ce850e79aa7b1c6867392e09ab9cfd0569",
+  "visualReview": "Root reviewed public restored Wenku8 home screenshot; no account screenshot captured."
+}

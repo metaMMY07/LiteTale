@@ -1,0 +1,9 @@
+{
+  "action": "import-file",
+  "version": "0.1.18",
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "visualReview": "pending",
+  "performanceMeasured": false,
+  "fileImportAndRestartPassed": true
+}

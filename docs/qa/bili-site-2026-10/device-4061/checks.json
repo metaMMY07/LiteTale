@@ -1,0 +1,18 @@
+{
+  "version": "0.1.19",
+  "versionCode": 4061,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "visualReview": "root reviewed search, detail, both chapter layouts and start-of-chapter tap/swipe pages",
+  "networkMode": "default-direct",
+  "homeReadySeconds": 2.39,
+  "searchReadySeconds": 11.34,
+  "seaBedSearchResult": true,
+  "detailReadySeconds": 6.05,
+  "seaBedCatalogLoaded": true,
+  "readerInteractionCheckExecuted": true,
+  "visualReviewLimits": "Sampled SeaBed; no whole-library or physical ARM64/120Hz claim",
+  "contentFidelityReference": "build/bili-site-2026-10/android-desktop-reader-geometry-direct.json",
+  "withinChapterInteractionReport": "seabed-start-chapter-checks.json"
+}

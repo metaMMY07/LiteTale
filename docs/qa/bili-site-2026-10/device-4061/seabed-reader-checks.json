@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.19",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": false,
+  "snapshots": {
+    "before": {
+      "file": "seabed-reader-before.png",
+      "sha256": "b8c4aeb4d09a61a3b17ef80476c7f5d442a20df564c0de51bd1aa2ec02df697f"
+    },
+    "tap-next": {
+      "file": "seabed-reader-tap-next.png",
+      "sha256": "a88978a572159ed6c6efc32726fa76a11b2b43bf5d2b4f0f5a005d4eb4df301f"
+    },
+    "swipe-next": {
+      "file": "seabed-reader-swipe-next.png",
+      "sha256": "626c1e1a0e0d5d8805ceff81c9dddcef6f867ea23ea53e510d02016c7cc1233f"
+    },
+    "tap-previous": {
+      "file": "seabed-reader-tap-previous.png",
+      "sha256": "ed8341281b21cc60d1ba3856a5d122090a95957cf5c4f29b0d0269b892399d75"
+    }
+  },
+  "visualReview": "root observed chapter boundary; previous tap asks for confirmation, so original hash comparison remains false",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

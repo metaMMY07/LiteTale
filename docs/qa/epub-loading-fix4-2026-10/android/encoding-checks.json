@@ -1,0 +1,105 @@
+{
+  "installedApkSha256": "47d00efb585144851350effd958593e8603b168f72d2d67b5292982817a66438",
+  "scope": "Same source bitmap: native lossless decode pixel equality and encoder-only timings",
+  "cases": [
+    {
+      "book": 0,
+      "captures": [
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 323,
+          "bytes": 2348124,
+          "pngMs": 1416,
+          "pngBytes": 3053401,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        },
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 301,
+          "bytes": 2363384,
+          "pngMs": 1446,
+          "pngBytes": 3852537,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        },
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 94,
+          "bytes": 657332,
+          "pngMs": 264,
+          "pngBytes": 842760,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        },
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 151,
+          "bytes": 1615096,
+          "pngMs": 559,
+          "pngBytes": 1326041,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        }
+      ]
+    },
+    {
+      "book": 4,
+      "captures": [
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 54,
+          "bytes": 10724,
+          "pngMs": 204,
+          "pngBytes": 13209,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        },
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 139,
+          "bytes": 341744,
+          "pngMs": 150,
+          "pngBytes": 142863,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        },
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 135,
+          "bytes": 75632,
+          "pngMs": 115,
+          "pngBytes": 34443,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        },
+        {
+          "identical": true,
+          "format": "WEBP_LOSSLESS",
+          "encodeMs": 154,
+          "bytes": 400832,
+          "pngMs": 133,
+          "pngBytes": 192523,
+          "bitmapStorageIdentical": false,
+          "sourceHasAlpha": true,
+          "decodedHasAlpha": false
+        }
+      ]
+    }
+  ],
+  "diagnosticPropertiesRestored": true
+}

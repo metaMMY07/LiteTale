@@ -1,0 +1,12 @@
+{
+  "version": "0.1.18",
+  "phase": "detail",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "pending root review",
+  "detailSeconds": 5.62,
+  "authorSearch": true,
+  "authorSearchSeconds": 5.61,
+  "readerError": false,
+  "passed": true
+}

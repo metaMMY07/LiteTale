@@ -1,0 +1,14 @@
+{
+  "version": "0.1.17",
+  "phase": "search",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "pending root review",
+  "titleSearch": true,
+  "firstResultSeconds": 9.2,
+  "paginationError": true,
+  "cardsAfterScrolling": 8,
+  "distinctCardsAcrossPages": 20,
+  "passed": false,
+  "failure": "AssertionError"
+}

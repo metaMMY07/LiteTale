@@ -1,0 +1,133 @@
+[
+  {
+    "check": "book_0_imported_in_final_apk",
+    "passed": true,
+    "sha256": "279a176748fa2f78be14a2165c302f982bc2ff2446165f960a867438b1b8c978",
+    "elapsedSeconds": 30.56
+  },
+  {
+    "check": "book_1_imported_in_final_apk",
+    "passed": true,
+    "sha256": "4c9555c5cbc7882673e2f6db0ea3531d0b74b2810cb935a37a1213caabbeb8b5",
+    "elapsedSeconds": 18.03
+  },
+  {
+    "check": "book_2_imported_in_final_apk",
+    "passed": true,
+    "sha256": "0de76384717db00960a61a543d31f183a02295fa69db7bd1e5c1b5899d76e517",
+    "elapsedSeconds": 17.2
+  },
+  {
+    "check": "book_3_imported_in_final_apk",
+    "passed": true,
+    "sha256": "750d849ece53ff2a451d38cb411fef7bfd4d733b0470c92143b66452de6640cb",
+    "elapsedSeconds": 17.39
+  },
+  {
+    "check": "book_4_imported_in_final_apk",
+    "passed": true,
+    "sha256": "98800e72ddcce9a31d9996283ca48932b71201c2dab52ebbabe918f40ccadef6",
+    "elapsedSeconds": 14.39
+  },
+  {
+    "check": "book_0_plain_tap_swipe_volume_and_reverse_with_css",
+    "passed": true,
+    "curlSettingAbsent": true
+  },
+  {
+    "check": "custom_yanzhenqing_reader_font_reaches_actual_css_body",
+    "passed": true,
+    "scope": "Installed APK visual comparison plus the exact Dart repair loaded by Chromium"
+  },
+  {
+    "check": "book_3_portrait_landscape_reflow",
+    "passed": true,
+    "initialSemanticDigest": "88b6fade15b7beed5ff462756cc19a08ca96e29600a409fafce1b612692b157f",
+    "scope": "DOM anchor and no failed pages; page cuts may change with insets"
+  },
+  {
+    "check": "book_0_opens_封面",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "scope": "Actual installed x64 APK on API35 AVD"
+  },
+  {
+    "check": "book_2_opens_标题",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "scope": "Actual installed x64 APK on API35 AVD"
+  },
+  {
+    "check": "book_3_opens_标题",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "scope": "Actual installed x64 APK on API35 AVD"
+  },
+  {
+    "check": "book_1_plain_tap_swipe_volume_and_reverse_with_css",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "curlSettingAbsent": true
+  },
+  {
+    "check": "book_4_opens_第一章",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "scope": "Actual installed x64 APK on API35 AVD"
+  },
+  {
+    "check": "book_4_plain_tap_swipe_volume_and_reverse_with_css",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "curlSettingAbsent": true
+  },
+  {
+    "check": "reader_volume_switch_and_viewport_restored",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc"
+  },
+  {
+    "check": "final_five_books_open_and_plain_reading_passed",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "scope": "Actual installed final x64 APK; global online curl remains enabled"
+  },
+  {
+    "check": "reader_font_import_keeps_global_font",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc"
+  },
+  {
+    "check": "book_1_opens_第一章",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "scope": "Actual installed x64 APK on API35 AVD"
+  },
+  {
+    "check": "book_1_portrait_landscape_reflow",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc",
+    "initialSemanticDigest": "901c44755d3274336147649ebe9b4290c755cff28b1b1dd29fbf45fe95d31c31",
+    "scope": "DOM anchor and no failed pages; page cuts may change with insets"
+  },
+  {
+    "check": "final_custom_font_and_rotation_passed",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc"
+  },
+  {
+    "check": "reader_font_reset_keeps_global_font",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc"
+  },
+  {
+    "check": "global_online_curl_true",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc"
+  },
+  {
+    "check": "final_preferences_and_library_restored",
+    "passed": true,
+    "installedApkSha256": "3e0b7a1f6024d4e0d70d3bc7b1c5bcd525256b8f3ee4a94a5e80b20a21764fdc"
+  }
+]

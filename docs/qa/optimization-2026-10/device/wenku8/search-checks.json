@@ -1,0 +1,13 @@
+{
+  "version": "0.1.18",
+  "phase": "search",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "pending root review",
+  "titleSearch": true,
+  "firstResultSeconds": 6.75,
+  "paginationError": false,
+  "cardsAfterScrolling": 6,
+  "distinctCardsAcrossPages": 48,
+  "passed": true
+}

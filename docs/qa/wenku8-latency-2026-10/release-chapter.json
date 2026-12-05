@@ -1,0 +1,98 @@
+{
+  "events": [
+    {
+      "event": "tap",
+      "atMs": 15,
+      "x": 1280,
+      "y": 1392
+    },
+    {
+      "event": "state",
+      "atMs": 112,
+      "path": "/",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 63,
+          "body": 228,
+          "interactive": 316,
+          "dom": 316,
+          "load": 318
+        }
+      ]
+    },
+    {
+      "event": "request",
+      "pathname": "/novel/4/4343/177990.htm",
+      "type": "Fetch",
+      "atMs": 219
+    },
+    {
+      "event": "state",
+      "atMs": 401,
+      "path": "/",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": true,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 63,
+          "body": 228,
+          "interactive": 316,
+          "dom": 316,
+          "load": 318
+        }
+      ]
+    },
+    {
+      "event": "response",
+      "pathname": "/novel/4/4343/177990.htm",
+      "status": 200,
+      "atMs": 679,
+      "elapsedMs": 460,
+      "fromDiskCache": false
+    },
+    {
+      "event": "body",
+      "pathname": "/novel/4/4343/177990.htm",
+      "atMs": 696,
+      "elapsedMs": 477
+    },
+    {
+      "event": "Page.domContentEventFired",
+      "atMs": 826
+    },
+    {
+      "event": "Page.loadEventFired",
+      "atMs": 826
+    },
+    {
+      "event": "state",
+      "atMs": 955,
+      "path": "/",
+      "ready": "complete",
+      "parked": true,
+      "fetchPending": false,
+      "book": false,
+      "catalog": false,
+      "chapter": false,
+      "navigation": [
+        {
+          "response": 63,
+          "body": 228,
+          "interactive": 316,
+          "dom": 316,
+          "load": 318
+        }
+      ]
+    }
+  ]
+}

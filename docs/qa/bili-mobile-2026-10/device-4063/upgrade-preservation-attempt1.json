@@ -1,0 +1,16 @@
+{
+  "version": "0.1.21",
+  "versionCode": 4063,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "performanceMeasured": false,
+  "firstInstallTime": "2026-09-27 14:47:16",
+  "originalNoProxyRestored": true,
+  "retiredBuiltInsAbsent": true,
+  "publicSFBuiltInPresent": true,
+  "importedExamplesPresent": true,
+  "importedSourcePresenceChecked": true,
+  "wenku8SavedLoginAfterRestart": false,
+  "errorType": "AssertionError",
+  "error": ""
+}

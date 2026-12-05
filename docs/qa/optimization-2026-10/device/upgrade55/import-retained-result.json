@@ -1,0 +1,11 @@
+{
+  "action": "import-retained",
+  "version": "0.1.18",
+  "versionCode": 4055,
+  "dataCleared": false,
+  "credentialsRecorded": false,
+  "visualReview": "pending",
+  "performanceMeasured": false,
+  "importSourcesRetainedAfterUpgrade": true,
+  "selectedSourceSurvivesRestart": true
+}

@@ -1,0 +1,19 @@
+{
+  "version": "0.1.21",
+  "versionCode": 4063,
+  "controlledFixtures": true,
+  "productionChallengeAutomated": false,
+  "realAdWatched": false,
+  "rawProseSaved": false,
+  "cookiesExported": false,
+  "physicalTabletVerified": false,
+  "hardDeniedDisablesConfirmation": true,
+  "refreshReturnsToNormalPage": true,
+  "priorFixtureEvidence": "gate-fixture-attempt2.json",
+  "partialContentShowsOriginalReadingFlow": true,
+  "confirmedOriginalContentHash": "d0215a2b01049bfbf527ed50e9949d0c027a807e96ae43af8b024d98f09714fd",
+  "returnedToReader": true,
+  "hiddenChapterReloadsAfterConfirmation": 0,
+  "chapterStartInteractionCheckExecuted": true,
+  "visualReview": "Root reviewed controlled denied and partial-content UI, actual original mobile chapter and returned reader. No production ad or challenge completion was tested."
+}

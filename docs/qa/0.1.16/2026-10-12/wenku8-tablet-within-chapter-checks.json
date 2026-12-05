@@ -1,0 +1,31 @@
+{
+  "installedVersion": "0.1.16",
+  "viewportPixels": [
+    2560,
+    1800
+  ],
+  "tapChangedImage": true,
+  "swipeChangedImage": true,
+  "previousReturnedToTapPage": true,
+  "snapshots": {
+    "before": {
+      "file": "wenku8-tablet-within-chapter-before.png",
+      "sha256": "65be30ef7fcda09e9bda10ef50e18e200e68cbb3728def2e1fd1b9c3e313c6e3"
+    },
+    "tap-next": {
+      "file": "wenku8-tablet-within-chapter-tap-next.png",
+      "sha256": "c194bed35fa540d77246bbac9e42137eefd56cf9f8dc066c30108c83d90d8e56"
+    },
+    "swipe-next": {
+      "file": "wenku8-tablet-within-chapter-swipe-next.png",
+      "sha256": "291e90d7f7514612ae8156f5bc1d35f438ae9ecca2f6ff81de69902da0c0c052"
+    },
+    "tap-previous": {
+      "file": "wenku8-tablet-within-chapter-tap-previous.png",
+      "sha256": "c194bed35fa540d77246bbac9e42137eefd56cf9f8dc066c30108c83d90d8e56"
+    }
+  },
+  "visualReview": "Passed root visual review: distinct consecutive spreads, no overlap or clipping; previous tap returns to the same content and file hash as tap-next.",
+  "performanceMeasurement": false,
+  "credentialsRecorded": false
+}

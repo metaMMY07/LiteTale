@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   dynamic_color
   file_selector_windows
+  flutter_qjs
   flutter_secure_storage_windows
   url_launcher_windows
   webview_windows

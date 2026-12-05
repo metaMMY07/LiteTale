@@ -1,0 +1,13 @@
+{
+  "radio": {
+    "airplane_mode_on": "0",
+    "wifi_on": "1",
+    "mobile_data": "1"
+  },
+  "viewport": "2560x1800",
+  "proxy": "empty",
+  "screen": "本地书籍",
+  "readerFont": "默认 · 霞鹜新致宋",
+  "globalFontUnchanged": true,
+  "curlEnabled": true
+}

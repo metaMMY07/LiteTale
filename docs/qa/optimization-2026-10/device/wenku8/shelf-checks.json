@@ -1,0 +1,14 @@
+{
+  "version": "0.1.18",
+  "phase": "shelf",
+  "newLoginSubmitted": false,
+  "credentialsExported": false,
+  "visualReview": "pending root review",
+  "shelfLoginMarkerBefore": true,
+  "errorSettledSeconds": 2.33,
+  "service502": true,
+  "misleadingSignIn": false,
+  "shelfLoginMarkerAfter": true,
+  "wenku8LoginMarker": true,
+  "passed": true
+}

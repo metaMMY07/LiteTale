@@ -1,0 +1,18 @@
+{
+  "before": {
+    "version": 1,
+    "bookId": "epub:750d849ece53ff2a451d38cb411fef7bfd4d733b0470c92143b66452de6640cb",
+    "chapterId": "epub:750d849ece53ff2a451d38cb411fef7bfd4d733b0470c92143b66452de6640cb:c1",
+    "textOffset": 0,
+    "precedingImages": 0,
+    "onImage": true
+  },
+  "after": {
+    "version": 1,
+    "bookId": "epub:750d849ece53ff2a451d38cb411fef7bfd4d733b0470c92143b66452de6640cb",
+    "chapterId": "epub:750d849ece53ff2a451d38cb411fef7bfd4d733b0470c92143b66452de6640cb:c1",
+    "textOffset": 0,
+    "precedingImages": 0,
+    "onImage": true
+  }
+}
