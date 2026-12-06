@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/comics/data/comic_api.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'venera_runtime.dart';
 import 'venera_comic_api.dart';
 import 'pixiv_comic_api.dart';
@@ -387,6 +388,8 @@ class ComicSourceRegistry extends ChangeNotifier {
         transport: transport,
         accountGeneration: () => account.generation,
         refreshPage: (page) => repo.refreshImagePage(page),
+        diskCache: SourceCacheStore.instance,
+        diskScope: () => repo.diskCacheScope,
         loader:
             rt == null
                 ? null
@@ -414,12 +417,14 @@ class ComicSourceRegistry extends ChangeNotifier {
         images: images,
         verification: verification,
         sessionAuthority: sessions,
+        diskCache: SourceCacheStore.instance,
       );
       await repo.ensureReady();
       if (rt != null) {
         rt.onSettingsChanged = () {
           (api as VeneraComicApi).clearSourceState();
           repo.clearMemoryCaches();
+          unawaited(repo.clearSourceDiskCache());
           repo.sessions.invalidateSource(config.site.id);
         };
       }
@@ -436,6 +441,7 @@ class ComicSourceRegistry extends ChangeNotifier {
       ComicCoverSources.register(
         site.id,
         coverLoader,
+        diskScope: () => repo.diskCacheScope,
         revision:
             () => Object.hash(
               entry.digest,

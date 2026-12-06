@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:wild/comics/comics.dart';
@@ -11,7 +10,7 @@ import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/source_access_recovery.dart';
 
 /// Multi-mode comic viewport supporting vertical webtoon strip, horizontal LTR,
-/// and horizontal RTL single-page modes, pinch/double-tap zoom, and inline
+/// and horizontal RTL single-page modes, pinch/double-tap/hold zoom, and inline
 /// per-page recovery when image fetches fail or hit challenges.
 class ComicReaderView extends StatefulWidget {
   const ComicReaderView({
@@ -59,7 +58,6 @@ class ComicReaderViewState extends State<ComicReaderView> {
   PageController? _pageController;
   bool _pageZoomed = false;
   bool _stripZoomed = false;
-  Offset? _doubleTapPosition;
   bool _syncingPageProgrammatically = false;
   int? _lastReportedPage;
 
@@ -120,6 +118,9 @@ class ComicReaderViewState extends State<ComicReaderView> {
     final target = index.clamp(0, count - 1);
     if (widget.mode == ComicReaderMode.verticalStrip) {
       if (_stripScrollController.isAttached) {
+        if (!_stripZoomController.value.isIdentity()) {
+          _stripZoomController.value = Matrix4.identity();
+        }
         if (animated && !MediaQuery.disableAnimationsOf(context)) {
           unawaited(
             _stripScrollController.scrollTo(
@@ -192,20 +193,6 @@ class ComicReaderViewState extends State<ComicReaderView> {
     if (zoomed != _stripZoomed && mounted) {
       setState(() => _stripZoomed = zoomed);
     }
-  }
-
-  void _toggleStripDoubleTapZoom() {
-    final zoomed = _stripZoomController.value.getMaxScaleOnAxis() > 1.03;
-    if (zoomed) {
-      _stripZoomController.value = Matrix4.identity();
-      return;
-    }
-    final tap = _doubleTapPosition ?? Offset.zero;
-    const scale = 2.0;
-    _stripZoomController.value =
-        Matrix4.identity()
-          ..translate(-tap.dx * (scale - 1), -tap.dy * (scale - 1))
-          ..scale(scale);
   }
 
   void _handlePagedTap(Offset localPosition, double width) {
@@ -281,48 +268,45 @@ class ComicReaderViewState extends State<ComicReaderView> {
 
     if (widget.mode == ComicReaderMode.verticalStrip) {
       final count = pages.length + 1; // +1 chapter footer bar
-      return GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: widget.onToggleMenu,
-        onDoubleTapDown:
-            (details) => _doubleTapPosition = details.localPosition,
-        onDoubleTap: _toggleStripDoubleTapZoom,
-        child: InteractiveViewer(
-          transformationController: _stripZoomController,
-          minScale: 1.0,
-          maxScale: 3.0,
-          panEnabled: _stripZoomed,
-          child: ScrollablePositionedList.builder(
-            itemScrollController: _stripScrollController,
-            itemPositionsListener: _stripPositionsListener,
-            initialScrollIndex: widget.currentPage.clamp(0, pages.length - 1),
-            physics:
-                _stripZoomed
-                    ? const NeverScrollableScrollPhysics()
-                    : const AlwaysScrollableScrollPhysics(),
-            itemCount: count,
-            itemBuilder: (context, index) {
-              if (index == pages.length) {
-                return _ChapterBoundaryFooter(
-                  hasPrevious: widget.hasPreviousChapter,
-                  hasNext: widget.hasNextChapter,
-                  onPrevious: widget.onPreviousChapter,
-                  onNext: widget.onNextChapter,
-                );
-              }
-              return _ComicPageTile(
-                key: ValueKey('strip-${widget.content.chapter.id}-$index'),
-                index: index,
-                total: pages.length,
-                state: widget.pageStates[index],
-                broker: widget.broker,
-                verticalStrip: true,
-                onRetry: () => widget.onRetryPage(index),
-                onLoad: () => widget.onLoadPage?.call(index),
-                onZoomChanged: (_) {},
+      return _ComicZoomViewport(
+        controller: _stripZoomController,
+        maxScale: 3.0,
+        panEnabled: _stripZoomed,
+        zoomEnabled: widget.pageStates.values.any(
+          (state) => state.data != null,
+        ),
+        location: (widget.content.chapter.id, widget.currentPage),
+        onTap: (_) => widget.onToggleMenu(),
+        child: ScrollablePositionedList.builder(
+          itemScrollController: _stripScrollController,
+          itemPositionsListener: _stripPositionsListener,
+          initialScrollIndex: widget.currentPage.clamp(0, pages.length - 1),
+          physics:
+              _stripZoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const AlwaysScrollableScrollPhysics(),
+          itemCount: count,
+          itemBuilder: (context, index) {
+            if (index == pages.length) {
+              return _ChapterBoundaryFooter(
+                hasPrevious: widget.hasPreviousChapter,
+                hasNext: widget.hasNextChapter,
+                onPrevious: widget.onPreviousChapter,
+                onNext: widget.onNextChapter,
               );
-            },
-          ),
+            }
+            return _ComicPageTile(
+              key: ValueKey('strip-${widget.content.chapter.id}-$index'),
+              index: index,
+              total: pages.length,
+              state: widget.pageStates[index],
+              broker: widget.broker,
+              verticalStrip: true,
+              onRetry: () => widget.onRetryPage(index),
+              onLoad: () => widget.onLoadPage?.call(index),
+              onZoomChanged: (_) {},
+            );
+          },
         ),
       );
     }
@@ -395,8 +379,6 @@ class _ZoomableSinglePage extends StatefulWidget {
 
 class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
   final TransformationController _controller = TransformationController();
-  Offset? _doubleTapPos;
-  Timer? _singleTapTimer;
   bool _zoomed = false;
 
   @override
@@ -414,22 +396,8 @@ class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
     }
   }
 
-  void _toggleZoom() {
-    if (_controller.value.getMaxScaleOnAxis() > 1.03) {
-      _controller.value = Matrix4.identity();
-      return;
-    }
-    final tap = _doubleTapPos ?? Offset.zero;
-    const scale = 2.2;
-    _controller.value =
-        Matrix4.identity()
-          ..translate(-tap.dx * (scale - 1), -tap.dy * (scale - 1))
-          ..scale(scale);
-  }
-
   @override
   void dispose() {
-    _singleTapTimer?.cancel();
     _controller.removeListener(_handleTransform);
     _controller.dispose();
     super.dispose();
@@ -457,47 +425,174 @@ class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
         child: tile,
       );
     }
-    return InteractiveViewer(
-      transformationController: _controller,
-      minScale: 1.0,
+    return _ComicZoomViewport(
+      controller: _controller,
       maxScale: 3.5,
       panEnabled: _zoomed,
-      child: SizedBox.expand(
-        child: RawGestureDetector(
-          behavior: HitTestBehavior.opaque,
-          gestures: <Type, GestureRecognizerFactory>{
-            SerialTapGestureRecognizer: GestureRecognizerFactoryWithHandlers<
-              SerialTapGestureRecognizer
-            >(() => SerialTapGestureRecognizer(debugOwner: this), (recognizer) {
-              recognizer.onSerialTapDown = (details) {
-                _doubleTapPos = details.localPosition;
-                if (details.count >= 2) {
-                  _singleTapTimer?.cancel();
-                }
-              };
-              recognizer.onSerialTapCancel = (_) {
-                _singleTapTimer?.cancel();
-              };
-              recognizer.onSerialTapUp = (details) {
-                if (details.count == 2) {
-                  _singleTapTimer?.cancel();
-                  _toggleZoom();
-                  return;
-                }
-                if (details.count == 1) {
-                  final tapPos = _doubleTapPos ?? Offset.zero;
-                  _singleTapTimer?.cancel();
-                  _singleTapTimer = Timer(
-                    const Duration(milliseconds: 220),
-                    () {
-                      if (mounted) widget.onSingleTap(tapPos);
-                    },
-                  );
-                }
-              };
-            }),
-          },
-          child: tile,
+      onTap: widget.onSingleTap,
+      child: SizedBox.expand(child: tile),
+    );
+  }
+}
+
+class _ComicZoomViewport extends StatefulWidget {
+  const _ComicZoomViewport({
+    required this.controller,
+    required this.maxScale,
+    required this.panEnabled,
+    required this.onTap,
+    required this.child,
+    this.zoomEnabled = true,
+    this.location,
+  });
+
+  final TransformationController controller;
+  final double maxScale;
+  final bool panEnabled;
+  final ValueChanged<Offset> onTap;
+  final Widget child;
+  final bool zoomEnabled;
+  final (String, int)? location;
+
+  @override
+  State<_ComicZoomViewport> createState() => _ComicZoomViewportState();
+}
+
+class _ComicZoomViewportState extends State<_ComicZoomViewport>
+    with SingleTickerProviderStateMixin {
+  static const _scale = 2.0;
+  static const _zoomCurve = Curves.easeOutCubic;
+  late final AnimationController _zoom;
+  final _pointers = <int>{};
+  Matrix4Tween? _transition;
+  Offset? _holdPosition;
+  Offset _doubleTapPosition = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _zoom = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    )..addListener(_applyZoomFrame);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ComicZoomViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.location != widget.location) {
+      _holdPosition = null;
+      _zoom.stop();
+    } else if (oldWidget.zoomEnabled && !widget.zoomEnabled) {
+      _endHold();
+    }
+  }
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  Matrix4 _zoomMatrix(Offset translation) {
+    final size = context.size!;
+    return Matrix4.diagonal3Values(_scale, _scale, _scale)..setTranslationRaw(
+      translation.dx.clamp(size.width * (1 - _scale), 0.0),
+      translation.dy.clamp(size.height * (1 - _scale), 0.0),
+      0,
+    );
+  }
+
+  Matrix4 _zoomAt(Offset position) =>
+      _zoomMatrix(position - widget.controller.toScene(position) * _scale);
+
+  void _applyZoomFrame() {
+    widget.controller.value = _transition!.transform(
+      _zoomCurve.transform(_zoom.value),
+    );
+  }
+
+  void _animateTo(Matrix4 transform) {
+    // Both gestures continue from the exact frame currently being displayed.
+    _transition = Matrix4Tween(begin: widget.controller.value, end: transform);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _zoom.value = 1;
+    } else {
+      _zoom.forward(from: 0);
+    }
+  }
+
+  void _toggleZoom() {
+    final target =
+        _zoom.isAnimating ? _transition!.end! : widget.controller.value;
+    _animateTo(
+      target.getMaxScaleOnAxis() > 1.03
+          ? Matrix4.identity()
+          : _zoomAt(_doubleTapPosition),
+    );
+  }
+
+  void _startHold(LongPressStartDetails details) {
+    if (_pointers.length != 1 || widget.panEnabled) return;
+    _holdPosition = details.localPosition;
+    _animateTo(_zoomAt(details.localPosition));
+  }
+
+  void _moveHold(LongPressMoveUpdateDetails details) {
+    final previous = _holdPosition;
+    if (previous == null) return;
+    _holdPosition = details.localPosition;
+    final translation =
+        (_zoom.isAnimating ? _transition!.end! : widget.controller.value)
+            .getTranslation();
+    final next = _zoomMatrix(
+      Offset(translation.x, translation.y) + (details.localPosition - previous),
+    );
+    if (_zoom.isAnimating) {
+      _transition!.end = next;
+      _applyZoomFrame();
+    } else {
+      widget.controller.value = next;
+    }
+  }
+
+  void _endHold() {
+    if (_holdPosition == null) return;
+    _holdPosition = null;
+    _animateTo(Matrix4.identity());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canHold =
+        widget.zoomEnabled && (!widget.panEnabled || _holdPosition != null);
+    return Listener(
+      onPointerDown: (event) {
+        _pointers.add(event.pointer);
+        if (_pointers.length > 1) _endHold();
+      },
+      onPointerUp: (event) => _pointers.remove(event.pointer),
+      onPointerCancel: (event) {
+        _pointers.remove(event.pointer);
+        _endHold();
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) => widget.onTap(details.localPosition),
+        onDoubleTapDown:
+            widget.zoomEnabled
+                ? (details) => _doubleTapPosition = details.localPosition
+                : null,
+        onDoubleTap: widget.zoomEnabled ? _toggleZoom : null,
+        onLongPressStart: canHold ? _startHold : null,
+        onLongPressMoveUpdate: canHold ? _moveHold : null,
+        onLongPressEnd: canHold ? (_) => _endHold() : null,
+        child: InteractiveViewer(
+          transformationController: widget.controller,
+          maxScale: widget.maxScale,
+          panEnabled: widget.panEnabled,
+          onInteractionStart: (_) => _zoom.stop(),
+          child: widget.child,
         ),
       ),
     );

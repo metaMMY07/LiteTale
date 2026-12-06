@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,7 +118,7 @@ class _FakeLoginWebView extends WenkuWebView {
   _FakePresenter presenter,
   void Function(bool locked) setPage2Gate,
 })
-_buildMockEnv() {
+_buildMockEnv({int chapterCount = 2, List<int>? chapterOffsets}) {
   var page2Locked = true;
   final presenter =
       _FakePresenter()
@@ -307,20 +308,34 @@ _buildMockEnv() {
             ],
           },
           'groups': {
-            'default': {'path_word': 'default', 'name': '连载话', 'count': 2},
+            'default': {
+              'path_word': 'default',
+              'name': '连载话',
+              'count': chapterCount,
+            },
             'tankobon': {'path_word': 'tankobon', 'name': '单行本', 'count': 1},
           },
         },
       });
     }
     if (path == '/api/v3/comic/book-1/group/default/chapters') {
+      final offset = int.parse(qp['offset']!);
+      chapterOffsets?.add(offset);
       return _json({
         'code': 200,
         'results': {
-          'total': 2,
+          'total': chapterCount,
+          'offset': offset,
           'list': [
-            {'uuid': 'ch-1', 'name': '第01话 启程'},
-            {'uuid': 'ch-2', 'name': '第02话 航线'},
+            for (var i = offset + 1; i <= chapterCount && i <= offset + 100; i++)
+              {
+                'uuid': 'ch-$i',
+                'name': switch (i) {
+                  1 => '第01话 启程',
+                  2 => '第02话 航线',
+                  _ => '第$i话',
+                },
+              },
           ],
         },
       });
@@ -511,6 +526,57 @@ void main() {
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'ComicDetailPage jumps to a paginated chapter range and selects only that range',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(402, 874);
+      addTearDown(tester.view.reset);
+      final offsets = <int>[];
+      final env = _buildMockEnv(chapterCount: 255, chapterOffsets: offsets);
+      await env.repo.ensureReady();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: defaultTargetPlatform == TargetPlatform.iOS
+              ? iosGlassTheme(Brightness.light)
+              : materialYouTheme(Brightness.light),
+          home: ComicDetailPage(repository: env.repo, comicId: 'book-1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(offsets, [0]);
+      expect(find.text('1-100'), findsOneWidget);
+      expect(find.text('101-200'), findsOneWidget);
+      expect(find.text('201-255'), findsOneWidget);
+      expect(find.text('第01话 启程'), findsOneWidget);
+
+      await tester.tap(find.text('201-255'));
+      await tester.pumpAndSettle();
+      expect(offsets, [0, 100, 200]);
+      expect(find.text('第201话'), findsOneWidget);
+      expect(find.text('第01话 启程'), findsNothing);
+
+      await tester.tap(find.text('正序'));
+      await tester.pumpAndSettle();
+      expect(find.text('第255话'), findsOneWidget);
+      await tester.tap(find.text('101-200'));
+      await tester.pumpAndSettle();
+      expect(find.text('第200话'), findsOneWidget);
+      await tester.longPress(find.text('第200话'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('全选'));
+      await tester.pumpAndSettle();
+      expect(find.text('预加载(100)'), findsOneWidget);
+      expect(offsets, [0, 100, 200]);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
   );
 
   testWidgets(

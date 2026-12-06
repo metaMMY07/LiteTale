@@ -68,6 +68,7 @@ class ComicDetailState {
     this.selectedChapterIds = const {},
     this.selectionMode = false,
     this.downloadStatus = const ComicDownloadStatus(),
+    this.refreshing = false,
     this.error,
   });
 
@@ -81,6 +82,7 @@ class ComicDetailState {
   final Set<String> selectedChapterIds;
   final bool selectionMode;
   final ComicDownloadStatus downloadStatus;
+  final bool refreshing;
   final Object? error;
 
   ComicGroupChaptersState get activeGroup =>
@@ -102,6 +104,7 @@ class ComicDetailState {
     Set<String>? selectedChapterIds,
     bool? selectionMode,
     ComicDownloadStatus? downloadStatus,
+    bool? refreshing,
     Object? Function()? error,
   }) => ComicDetailState(
     loading: loading ?? this.loading,
@@ -115,6 +118,7 @@ class ComicDetailState {
     selectedChapterIds: selectedChapterIds ?? this.selectedChapterIds,
     selectionMode: selectionMode ?? this.selectionMode,
     downloadStatus: downloadStatus ?? this.downloadStatus,
+    refreshing: refreshing ?? this.refreshing,
     error: error != null ? error() : this.error,
   );
 }
@@ -124,7 +128,9 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     required this.repository,
     required this.comicId,
     this.onLibraryChanged,
-  }) : super(_initialState(repository, comicId));
+  }) : super(_initialState(repository, comicId)) {
+    _seededFromCache = state.detail != null;
+  }
 
   final ComicRepository repository;
   final String comicId;
@@ -133,13 +139,15 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   ReadRequest? _active;
   ReadRequest? _downloadRequest;
   int _generation = 0;
+  bool _seededFromCache = false;
 
   static ComicDetailState _initialState(
     ComicRepository repository,
     String comicId,
   ) {
-    final cached = repository.peekDetail(comicId);
-    if (cached == null) return const ComicDetailState(loading: true);
+    final bundle = repository.peekDetailBundle(comicId);
+    if (bundle == null) return const ComicDetailState(loading: true);
+    final cached = bundle.detail;
     ComicProgress? progress;
     for (final entry in repository.history) {
       if (entry.comicId == comicId) {
@@ -155,12 +163,39 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
         progress != null && cached.groups.containsKey(progress.groupId)
             ? progress.groupId
             : (groupKeys.isNotEmpty ? groupKeys.first : 'default');
+    final groups = <String, ComicGroupChaptersState>{};
+    for (final key in groupKeys) {
+      final merged = <ComicChapter>[];
+      final seen = <String>{};
+      var lastPage = -1;
+      var lastTotal = 0;
+      var lastHasMore = false;
+      for (var page = 0; page < 50; page++) {
+        final cachedPage =
+            bundle.chapterPages[ComicDetailCacheBundle.pageKey(key, page, 100)];
+        if (cachedPage == null) break;
+        for (final ch in cachedPage.items) {
+          if (seen.add(ch.id)) merged.add(ch);
+        }
+        lastPage = page;
+        lastTotal = cachedPage.total;
+        lastHasMore = cachedPage.hasMore;
+        if (!cachedPage.hasMore) break;
+      }
+      groups[key] =
+          lastPage >= 0
+              ? ComicGroupChaptersState(
+                items: merged,
+                total: lastTotal,
+                page: lastPage,
+                hasMore: lastHasMore,
+              )
+              : const ComicGroupChaptersState();
+    }
     return ComicDetailState(
       loading: false,
       detail: cached,
-      groups: {
-        for (final key in groupKeys) key: const ComicGroupChaptersState(),
-      },
+      groups: groups,
       activeGroupId: preferredGroup,
       isBookmarked: isBookmarked,
       resumeProgress: progress,
@@ -175,6 +210,24 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   }
 
   Future<void> load({bool refresh = false}) async {
+    if (isClosed) return;
+    if (!refresh && _seededFromCache && state.detail != null) {
+      _seededFromCache = false;
+      final bookmarked = await repository.isBookmarked(comicId);
+      final progress = _findResumeProgress();
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          isBookmarked: bookmarked,
+          resumeProgress: () => progress,
+        ),
+      );
+      if ((state.groups[state.activeGroupId]?.page ?? -1) < 0) {
+        await loadChaptersForGroup(state.activeGroupId, reset: false);
+      }
+      return;
+    }
+    _seededFromCache = false;
     _active?.cancel();
     final request = _active = ReadRequest();
     final generation = ++_generation;
@@ -216,12 +269,96 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
           error: () => null,
         ),
       );
-      await loadChaptersForGroup(preferredGroup, reset: refresh);
+      await loadChaptersForGroup(
+        preferredGroup,
+        reset: refresh,
+        refresh: refresh,
+      );
     } on ReadCancelled {
       // Cancelled cleanly.
     } catch (error) {
       if (isClosed || generation != _generation || request.isCancelled) return;
       emit(state.copyWith(loading: false, error: () => error));
+    }
+  }
+
+  /// Refreshes detail and catalog in place while keeping any cached data
+  /// visible. Returns an error message on failure or null on success.
+  Future<String?> refreshDetail() async {
+    if (isClosed) return null;
+    if (state.detail == null) {
+      await load(refresh: true);
+      return state.error?.toString();
+    }
+    if (state.refreshing) return null;
+    _active?.cancel();
+    final request = _active = ReadRequest();
+    final generation = ++_generation;
+    _seededFromCache = false;
+    emit(state.copyWith(refreshing: true, error: () => null));
+    try {
+      final detail = await ReadRequest.run(
+        request,
+        () => repository.detail(comicId, refresh: true),
+      );
+      final bookmarked = await repository.isBookmarked(comicId);
+      final progress = _findResumeProgress();
+      if (isClosed || generation != _generation || request.isCancelled) {
+        return null;
+      }
+      final groupKeys = detail.groups.keys.toList();
+      final preferredGroup =
+          detail.groups.containsKey(state.activeGroupId)
+              ? state.activeGroupId
+              : (progress != null && detail.groups.containsKey(progress.groupId)
+                  ? progress.groupId
+                  : (groupKeys.isNotEmpty ? groupKeys.first : 'default'));
+      final page0 = await ReadRequest.run(
+        request,
+        () => repository.chapters(
+          comicId,
+          group: preferredGroup,
+          page: 0,
+          refresh: true,
+        ),
+      );
+      if (isClosed || generation != _generation || request.isCancelled) {
+        return null;
+      }
+      final nextGroups = <String, ComicGroupChaptersState>{
+        for (final key in groupKeys) key: const ComicGroupChaptersState(),
+      };
+      nextGroups[preferredGroup] = ComicGroupChaptersState(
+        items: page0.items,
+        total: page0.total,
+        page: 0,
+        hasMore: page0.hasMore,
+      );
+      emit(
+        state.copyWith(
+          loading: false,
+          refreshing: false,
+          detail: detail,
+          groups: nextGroups,
+          activeGroupId: preferredGroup,
+          isBookmarked: bookmarked,
+          resumeProgress: () => progress,
+          selectionMode: false,
+          selectedChapterIds: const {},
+          error: () => null,
+        ),
+      );
+      return null;
+    } on ReadCancelled {
+      if (!isClosed && generation == _generation) {
+        emit(state.copyWith(refreshing: false));
+      }
+      return null;
+    } catch (error) {
+      if (!isClosed && generation == _generation) {
+        emit(state.copyWith(refreshing: false));
+      }
+      return error.toString();
     }
   }
 
@@ -242,6 +379,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   Future<void> loadChaptersForGroup(
     String groupId, {
     bool reset = false,
+    bool refresh = false,
   }) async {
     final current = state.groups[groupId] ?? const ComicGroupChaptersState();
     if (!reset && (current.loading || (current.page >= 0 && !current.hasMore))) {
@@ -257,7 +395,12 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     try {
       final result = await ReadRequest.run(
         request,
-        () => repository.chapters(comicId, group: groupId, page: nextPage),
+        () => repository.chapters(
+          comicId,
+          group: groupId,
+          page: nextPage,
+          refresh: refresh,
+        ),
       );
       if (isClosed || generation != _generation || request.isCancelled) return;
       final existing =
@@ -289,6 +432,20 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     }
   }
 
+  Future<void> loadChaptersThrough(int chapterCount) async {
+    final groupId = state.activeGroupId;
+    final generation = _generation;
+    while (!isClosed &&
+        generation == _generation &&
+        groupId == state.activeGroupId &&
+        state.activeGroup.hasMore &&
+        !state.activeGroup.loading &&
+        state.activeGroup.items.length < chapterCount) {
+      await loadChaptersForGroup(groupId);
+      if (state.groups[groupId]?.error != null) return;
+    }
+  }
+
   void toggleSortOrder() {
     emit(state.copyWith(sortReversed: !state.sortReversed));
   }
@@ -314,14 +471,19 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     );
   }
 
-  void selectAllVisible() {
-    final ids = {for (final ch in state.orderedChapters) ch.id};
-    final allSelected =
-        ids.isNotEmpty && state.selectedChapterIds.containsAll(ids);
+  void selectAllVisible(Iterable<ComicChapter> chapters) {
+    final ids = {for (final chapter in chapters) chapter.id};
+    if (ids.isEmpty) return;
+    final selected = {...state.selectedChapterIds};
+    if (selected.containsAll(ids)) {
+      selected.removeAll(ids);
+    } else {
+      selected.addAll(ids);
+    }
     emit(
       state.copyWith(
         selectionMode: true,
-        selectedChapterIds: allSelected ? const {} : ids,
+        selectedChapterIds: selected,
       ),
     );
   }
@@ -363,6 +525,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     final request = _downloadRequest = ReadRequest();
     final total = chapters.length;
     var done = 0;
+    repository.touchRecentComic(comicId);
     emit(
       state.copyWith(
         downloadStatus: ComicDownloadStatus(
@@ -392,7 +555,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
                       paused: true,
                       completedChapters: done,
                       totalChapters: total,
-                      pauseMessage: '内存预加载已暂停：${error.message}',
+                      pauseMessage: '缓存已暂停：${error.message}',
                       issue: error.issue,
                     ),
                   ),
@@ -409,7 +572,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
                     paused: true,
                     completedChapters: done,
                     totalChapters: total,
-                    pauseMessage: '内存预加载已暂停：${error.issue.message}',
+                    pauseMessage: '缓存已暂停：${error.issue.message}',
                     issue: error.issue,
                   ),
                 ),
@@ -451,7 +614,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
               paused: true,
               completedChapters: done,
               totalChapters: total,
-              pauseMessage: '内存预加载中断：$error',
+              pauseMessage: '缓存中断：$error',
             ),
           ),
         );

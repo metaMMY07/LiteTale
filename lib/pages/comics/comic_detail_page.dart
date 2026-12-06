@@ -49,9 +49,11 @@ class _ComicDetailPageState extends State<ComicDetailPage>
   static const int _kBackdropWidth = 160;
   static const int _kBackdropHeight = 240;
   static const double _kBackdropBlurSigma = 1.2;
+  static const int _chaptersPerRange = 100;
 
   late final ComicDetailCubit _cubit;
   final ScrollController _scrollController = ScrollController();
+  int? _selectedChapterRange;
   late final AnimationController _revealController;
   Animation<double>? _routeAnimation;
   bool _pendingReveal = false;
@@ -246,6 +248,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
     );
   }
 
+  Future<void> _refreshDetail() async {
+    final error = await _cubit.refreshDetail();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error == null ? '目录已刷新' : '刷新失败: $error'),
+      ),
+    );
+  }
+
   void _showIntroduction(BuildContext context, String text) {
     showModalBottomSheet<void>(
       context: context,
@@ -313,7 +325,6 @@ class _ComicDetailPageState extends State<ComicDetailPage>
           final summary = state.detail?.comic ?? widget.initialComic;
           final detail = state.detail;
           final resume = state.resumeProgress;
-          final ordered = state.orderedChapters;
           final firstChapter =
               state.activeGroup.items.isNotEmpty
                   ? state.activeGroup.items.first
@@ -372,7 +383,6 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                   state: state,
                   detail: detail,
                   resume: resume,
-                  ordered: ordered,
                   ctaChapterId: ctaChapterId,
                   ctaPageIndex: ctaPageIndex,
                 ),
@@ -546,6 +556,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                             onPressed: () => tagsButton.showTags(context),
                           ),
                         AppleGlassAction(
+                          id: 'refresh',
+                          label: '刷新目录',
+                          symbol: 'arrow.clockwise',
+                          fallbackIcon: CupertinoIcons.refresh,
+                          onPressed:
+                              detail == null || state.refreshing
+                                  ? null
+                                  : () => unawaited(_refreshDetail()),
+                        ),
+                        AppleGlassAction(
                           id: 'select',
                           label: state.selectionMode ? '退出多选' : '多选预加载',
                           symbol:
@@ -567,6 +587,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         children: [
                           if (hasTags) tagsButton,
                           AppIconButton(
+                            tooltip: '刷新目录',
+                            color: actionColor,
+                            iconSize: AppleGlassActions.defaultIconSize,
+                            icon: const Icon(CupertinoIcons.refresh),
+                            onPressed:
+                                detail == null || state.refreshing
+                                    ? null
+                                    : () => unawaited(_refreshDetail()),
+                          ),
+                          AppIconButton(
                             tooltip: state.selectionMode ? '退出多选' : '多选预加载',
                             color: actionColor,
                             iconSize: AppleGlassActions.defaultIconSize,
@@ -587,6 +617,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                 )
               else if (detail != null || hasTags) ...[
                 if (hasTags) tagsButton,
+                if (detail != null)
+                  IconButton(
+                    key: const ValueKey('comic-detail-refresh'),
+                    tooltip: '刷新目录',
+                    onPressed:
+                        state.refreshing
+                            ? null
+                            : () => unawaited(_refreshDetail()),
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
                 if (detail != null)
                   IconButton(
                     key: const ValueKey('comic-detail-select'),
@@ -623,7 +663,6 @@ class _ComicDetailPageState extends State<ComicDetailPage>
     required ComicDetailState state,
     required ComicDetail detail,
     required ComicProgress? resume,
-    required List<ComicChapter> ordered,
     required String ctaChapterId,
     required int ctaPageIndex,
   }) {
@@ -756,8 +795,25 @@ class _ComicDetailPageState extends State<ComicDetailPage>
               },
             );
 
-    final totalCount =
-        state.activeGroup.total > 0 ? state.activeGroup.total : ordered.length;
+    final group = state.activeGroup;
+    final chapters = group.items;
+    final totalCount = group.total > 0 ? group.total : chapters.length;
+    final catalogCount = group.hasMore ? totalCount : chapters.length;
+    final rangeCount =
+        (catalogCount + _chaptersPerRange - 1) ~/ _chaptersPerRange;
+    final lastRange = math.max(0, rangeCount - 1);
+    final activeRange = math.min(
+      _selectedChapterRange ?? (state.sortReversed ? lastRange : 0),
+      lastRange,
+    );
+    final rangeEnd = math.min(
+      (activeRange + 1) * _chaptersPerRange,
+      catalogCount,
+    );
+    final start = math.min(activeRange * _chaptersPerRange, chapters.length);
+    final end = math.min(rangeEnd, chapters.length);
+    final visibleCount = end - start;
+    final rangeIncomplete = end < rangeEnd;
     final brief = detail.brief.trim();
 
     return [
@@ -863,8 +919,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                     Expanded(
                       child: Text(
                         state.downloadStatus.paused
-                            ? (state.downloadStatus.pauseMessage ?? '内存预加载已暂停')
-                            : '正在预加载到内存缓存：${state.downloadStatus.completedChapters}/${state.downloadStatus.totalChapters} 话',
+                            ? (state.downloadStatus.pauseMessage ?? '缓存已暂停')
+                            : '正在缓存：${state.downloadStatus.completedChapters}/${state.downloadStatus.totalChapters} 话',
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -913,7 +969,9 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                     const SizedBox(width: 8),
                     if (state.selectionMode) ...[
                       TextButton(
-                        onPressed: _cubit.selectAllVisible,
+                        onPressed: () => _cubit.selectAllVisible(
+                          chapters.getRange(start, end),
+                        ),
                         child: const Text('全选'),
                       ),
                       FilledButton.tonal(
@@ -932,7 +990,17 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                                   foregroundColor: colors.onSurface,
                                 )
                                 : null,
-                        onPressed: _cubit.toggleSortOrder,
+                        onPressed: group.loading
+                            ? null
+                            : () {
+                                setState(() => _selectedChapterRange = null);
+                                _cubit.toggleSortOrder();
+                                if (_cubit.state.sortReversed) {
+                                  unawaited(
+                                    _cubit.loadChaptersThrough(catalogCount),
+                                  );
+                                }
+                              },
                         icon: Icon(
                           apple
                               ? CupertinoIcons.arrow_up_arrow_down
@@ -963,8 +1031,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                               'value': group.pathWord,
                             },
                         ],
-                        onSelect:
-                            (groupId) => unawaited(_cubit.selectGroup(groupId)),
+                        onSelect: _selectChapterGroup,
                       ),
                     )
                   else
@@ -978,48 +1045,66 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                               child: ChoiceChip(
                                 label: Text(_groupLabel(group)),
                                 selected: group.pathWord == state.activeGroupId,
-                                onSelected:
-                                    (_) => unawaited(
-                                      _cubit.selectGroup(group.pathWord),
-                                    ),
+                                onSelected: (_) =>
+                                    _selectChapterGroup(group.pathWord),
                               ),
                             ),
                         ],
                       ),
                     ),
                 ],
+                if (rangeCount > 1) ...[
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    key: ValueKey((state.activeGroupId, state.sortReversed)),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (var index = 0; index < rangeCount; index++)
+                          _chapterRangeChip(
+                            range:
+                                state.sortReversed ? lastRange - index : index,
+                            activeRange: activeRange,
+                            chapterCount: catalogCount,
+                            loading: group.loading,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         ),
       ),
-      if (state.activeGroup.loading && ordered.isEmpty)
+      if (group.loading && (visibleCount == 0 || rangeIncomplete))
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: CenteredLoadingIndicator(),
           ),
         )
-      else if (state.activeGroup.error != null && ordered.isEmpty)
+      else if (group.error != null && (visibleCount == 0 || rangeIncomplete))
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SourceAccessRecoveryCard(
               error: state.activeGroup.error,
               broker: widget.repository.verification,
-              onRetry:
-                  () => _cubit.loadChaptersForGroup(
-                    state.activeGroupId,
-                    reset: true,
-                  ),
+              onRetry: group.hasMore
+                  ? () => _cubit.loadChaptersThrough(rangeEnd)
+                  : () => _cubit.loadChaptersForGroup(
+                      state.activeGroupId,
+                      reset: true,
+                    ),
             ),
           ),
         )
       else
         SliverList.builder(
-          itemCount: ordered.length + (state.activeGroup.hasMore ? 1 : 0),
+          itemCount: visibleCount + (group.hasMore && rangeCount <= 1 ? 1 : 0),
           itemBuilder: (context, index) {
-            if (index == ordered.length) {
+            if (index == visibleCount) {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Center(
@@ -1037,7 +1122,9 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                 ),
               );
             }
-            final chapter = ordered[index];
+            final chapterIndex =
+                state.sortReversed ? end - index - 1 : start + index;
+            final chapter = chapters[chapterIndex];
             final isCurrent = resume?.chapterId == chapter.id;
             final isSelected = state.selectedChapterIds.contains(chapter.id);
             final row = _ComicCatalogChapterRow(
@@ -1077,6 +1164,36 @@ class _ComicDetailPageState extends State<ComicDetailPage>
         child: SafeArea(top: false, child: SizedBox(height: 32)),
       ),
     ];
+  }
+
+  void _selectChapterGroup(String groupId) {
+    if (groupId != _cubit.state.activeGroupId) {
+      setState(() => _selectedChapterRange = null);
+    }
+    unawaited(_cubit.selectGroup(groupId));
+  }
+
+  Widget _chapterRangeChip({
+    required int range,
+    required int activeRange,
+    required int chapterCount,
+    required bool loading,
+  }) {
+    final start = range * _chaptersPerRange + 1;
+    final end = math.min((range + 1) * _chaptersPerRange, chapterCount);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: ChoiceChip(
+        label: Text('$start-$end'),
+        selected: range == activeRange,
+        onSelected: loading
+            ? null
+            : (_) {
+                setState(() => _selectedChapterRange = range);
+                unawaited(_cubit.loadChaptersThrough(end));
+              },
+      ),
+    );
   }
 }
 

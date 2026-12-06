@@ -77,6 +77,9 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     int initialPageIndex = 0,
     this.chaptersFallback = const [],
     this.onProgressSaved,
+    this.nextChapterPrefetchDelay = const Duration(milliseconds: 900),
+    this.nextChapterPrefetchStepDelay = const Duration(milliseconds: 250),
+    this.nextChapterPrefetchPages = 2,
   }) : _chapterId = initialChapterId,
        _pendingInitialPage = initialPageIndex,
        _accountGeneration = repository.account.generation,
@@ -86,12 +89,17 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
   final ComicDetail detail;
   final List<ComicChapter> chaptersFallback;
   final void Function()? onProgressSaved;
+  final Duration nextChapterPrefetchDelay;
+  final Duration nextChapterPrefetchStepDelay;
+  final int nextChapterPrefetchPages;
 
   String _chapterId;
   int _pendingInitialPage;
   final int _accountGeneration;
   int _generation = 0;
   ReadRequest? _activeChapterRequest;
+  ReadRequest? _nextChapterPrefetchRequest;
+  Timer? _nextChapterPrefetchTimer;
   final Map<int, ReadRequest> _imageRequests = {};
   bool _prefetchPaused = false;
 
@@ -119,6 +127,14 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
 
     emit(ComicReaderState(loading: true, pageIndex: _pendingInitialPage));
     try {
+      if (refresh) {
+        await repository.invalidateChapterImages(comicId, _chapterId);
+        if (!_sessionValid ||
+            generation != _generation ||
+            request.isCancelled) {
+          return;
+        }
+      }
       final content = await ReadRequest.run(
         request,
         () => repository.chapter(comicId, _chapterId, refresh: refresh),
@@ -130,13 +146,29 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
           content.pages.isEmpty
               ? 0
               : _pendingInitialPage.clamp(0, content.pages.length - 1);
+      final seededPages = <int, ComicPageImageState>{};
+      for (var i = 0; i < content.pages.length; i++) {
+        final cached = repository.images.peek(content.pages[i]);
+        if (cached != null) {
+          seededPages[i] = ComicPageImageState(data: cached);
+        }
+      }
       emit(
-        ComicReaderState(loading: false, content: content, pageIndex: safePage),
+        ComicReaderState(
+          loading: false,
+          content: content,
+          pageIndex: safePage,
+          pages: seededPages,
+        ),
       );
+      _updateReadingWindow(content);
       if (content.pages.isNotEmpty) {
         unawaited(_saveCurrentProgress(content, safePage));
-        unawaited(loadImagePage(safePage));
+        if (!seededPages.containsKey(safePage)) {
+          unawaited(loadImagePage(safePage));
+        }
         _schedulePrefetch(safePage);
+        _scheduleNextChapterPrefetch();
       }
     } on ReadCancelled {
       // Cancelled cleanly.
@@ -217,6 +249,10 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
       final updated = Map<int, ComicPageImageState>.from(state.pages);
       updated[index] = ComicPageImageState(data: bytes);
       emit(state.copyWith(pages: updated));
+      if (forceRefresh) {
+        _schedulePrefetch(state.pageIndex);
+        _scheduleNextChapterPrefetch();
+      }
     } on ReadCancelled {
       // Cancelled cleanly.
     } catch (error) {
@@ -282,7 +318,105 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     return '';
   }
 
+  void _updateReadingWindow(ComicChapterContent content) {
+    final ids = <String>[];
+    void addId(String id) {
+      if (id.isNotEmpty && !ids.contains(id)) ids.add(id);
+    }
+
+    addId(content.prevId.isNotEmpty ? content.prevId : content.chapter.prevId);
+    addId(content.chapter.id);
+    addId(content.nextId.isNotEmpty ? content.nextId : content.chapter.nextId);
+    final idx = chaptersFallback.indexWhere((c) => c.id == content.chapter.id);
+    if (idx >= 0) {
+      if (idx > 0) addId(chaptersFallback[idx - 1].id);
+      for (var offset = 1; offset <= 2; offset++) {
+        if (idx + offset < chaptersFallback.length) {
+          addId(chaptersFallback[idx + offset].id);
+        }
+      }
+    }
+    if (ids.isNotEmpty) {
+      repository.updateReadingWindow(comicId, ids);
+    }
+  }
+
+  void _scheduleNextChapterPrefetch() {
+    if (_prefetchPaused || !_sessionValid || nextChapterPrefetchPages < 0) {
+      return;
+    }
+    final nextId = resolveNextChapterId();
+    if (nextId.isEmpty) return;
+    _nextChapterPrefetchTimer?.cancel();
+    _nextChapterPrefetchTimer = null;
+    _nextChapterPrefetchRequest?.cancel();
+    _nextChapterPrefetchRequest = null;
+    final generation = _generation;
+    _nextChapterPrefetchTimer = Timer(nextChapterPrefetchDelay, () {
+      _nextChapterPrefetchTimer = null;
+      unawaited(_runNextChapterPrefetch(nextId, generation));
+    });
+  }
+
+  Future<void> _runNextChapterPrefetch(String nextId, int generation) async {
+    if (!_sessionValid || _prefetchPaused || generation != _generation) {
+      return;
+    }
+    final req = _nextChapterPrefetchRequest = ReadRequest();
+    bool stillCurrent() =>
+        _sessionValid &&
+        !_prefetchPaused &&
+        generation == _generation &&
+        !req.isCancelled;
+    try {
+      final nextContent = await ReadRequest.run(
+        req,
+        () => repository.chapter(comicId, nextId, isPrefetch: true),
+      );
+      if (!stillCurrent()) return;
+      final pagesToPrefetch =
+          nextContent.pages.take(nextChapterPrefetchPages).toList();
+      for (var i = 0; i < pagesToPrefetch.length; i++) {
+        if (!stillCurrent()) return;
+        final page = pagesToPrefetch[i];
+        if (repository.images.hasCached(page)) continue;
+        await ReadRequest.run(req, () => repository.image(page));
+        if (!stillCurrent()) return;
+        if (i + 1 < pagesToPrefetch.length &&
+            nextChapterPrefetchStepDelay > Duration.zero) {
+          await req.wait(Future<void>.delayed(nextChapterPrefetchStepDelay));
+        }
+      }
+    } on ReadCancelled {
+      // Cancelled cleanly.
+    } on ComicImageException catch (error) {
+      final kind = error.issue?.kind;
+      if (kind == SourceAccessKind.verificationRequired ||
+          kind == SourceAccessKind.loginRequired ||
+          kind == SourceAccessKind.rateLimited) {
+        _prefetchPaused = true;
+      }
+    } on SourceAccessException catch (error) {
+      final kind = error.issue.kind;
+      if (kind == SourceAccessKind.verificationRequired ||
+          kind == SourceAccessKind.loginRequired ||
+          kind == SourceAccessKind.rateLimited) {
+        _prefetchPaused = true;
+      }
+    } catch (_) {
+      // Silent stop on background prefetch failures.
+    } finally {
+      if (identical(_nextChapterPrefetchRequest, req)) {
+        _nextChapterPrefetchRequest = null;
+      }
+    }
+  }
+
   void _cancelAllRequests() {
+    _nextChapterPrefetchTimer?.cancel();
+    _nextChapterPrefetchTimer = null;
+    _nextChapterPrefetchRequest?.cancel();
+    _nextChapterPrefetchRequest = null;
     _activeChapterRequest?.cancel();
     for (final req in _imageRequests.values.toList()) {
       req.cancel();

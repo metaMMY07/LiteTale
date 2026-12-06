@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wild/comics/comics.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/source_access_recovery.dart';
 
@@ -234,6 +235,11 @@ class ComicWorkspaceController {
   void invalidateCopySession() {
     sessionAuthority.invalidateSource(ComicSite.copy.id);
     _repository?.verification.cancelAll();
+    final copyRepo = _copyRepository;
+    if (copyRepo != null) {
+      copyRepo.clearMemoryCaches();
+      unawaited(copyRepo.clearSourceDiskCache());
+    }
   }
 
   void setComicMode(bool active) {
@@ -266,8 +272,19 @@ class ComicWorkspaceController {
 
   Future<void> clearCaches() async {
     final repo = _repository;
-    if (repo == null) return;
-    repo.images.clear();
+    final copyRepo = _copyRepository;
+    repo?.clearMemoryCaches();
+    copyRepo?.clearMemoryCaches();
+    final store = SourceCacheStore.instance;
+    if (store.isInitialized) {
+      final siteIds = <String>{
+        ComicSite.copy.id,
+        if (repo != null) repo.config.site.id,
+      };
+      for (final siteId in siteIds) {
+        await store.clearComicSource(siteId);
+      }
+    }
     notifyLibraryChanged();
   }
 
