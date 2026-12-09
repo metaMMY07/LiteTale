@@ -28,10 +28,18 @@ Codex 主导，AGY 桌面会话 `0320c221-6072-4520-b622-85bf68801b2c` 辅助目
 - `final-regression-suite.log`：漫画、书源、书架、封面、缓存与工具栏 207 项通过，3 项 opt-in 实网测试跳过；不把跳过或 Mock 当作实网成功。
 - `final-history-tests.log`：历史补充及独立选源双平台 9 项通过，包含异常来源记录。与上套件存在重合，不相加作唯一测试数。
 - `zoom-final-tests.log`：9 项阅读缩放通过，覆盖 Android/iOS 共用路径及跳页/布局变化/回弹交接。
-- Android 原生编译、DEX 注册类、启动及设备集成检查与合并 SHA 在完成后补录。
+- Android API35 x86_64：真实调试 APK 编译/安装、实际 DEX 注册类与 ZIP 完整性通过；冷启动四 tab 可见。`android-native-driver-final.log` 为设备集成最终通过，真实 Rust/SQLite 持久化三页选源、真实文件漫画收藏/历史与生产界面混合筛选及第 6/29 页位。小说数据来自确定性 fixture，不冒称实网验收。
+- 设备截图 `pr8-pr10-android-mixed-history.png` 已查看，显示双小说与漫画三项、各自来源及漫画保存页位。主机分页文件限制通过分开编译/模拟器运行解决；QA 的 RichText 文本查找已修正并以 hot restart 复跑通过，生产源码未改变。未制作正式 ARM64 发布包，调试产物不能作为用户安装包交付。
+- 目标分析 0 error / 0 warning，仅 `venera_comic_api.dart:334` 一处原有 info；新增 Android 设备测试单独分析无问题。
 
 ## 工作区与验收边界
 
 在 `C:/Users/30622/.codex/worktrees/pr8-pr10-review/LiteTale` 隔离审查。确认主工程 `lib/` 相对 b171 基线无独立内容偏差后，备份并同步差异；清单见 `local-integration-receipt.json` 与 `local-backup/`。主工程 `D:/Projects/LiteTale` 原 HEAD `7f5cb216a6cb7dce43e4d1ab94787d5c83355321` 和真实空暂存区保持。
 
 `AppleGlassPlugin.swift` SHA-256 保持 `20f33f5c691f6f44e32b37869a5b7f659bd30020f757fcbaea4f82dfa739afe6`。未重设计原生图标、改变小说幻梦零后台网络预读、混用页书签与整书收藏，未改公开版本。Windows Widget/Mock 不代表 UIKit 真机合成或真实移动网络验收。
+
+## 最终合并
+
+#10 经 expected-head-SHA 保护合并为 `6e5681f79bd77cf8e466d9d0722c71750dfbd6bf`；复核修复提交 `ab50fdf4439ab3743c2dbe6e1bcbc0f5169c4a6b` 与 PR 合并记录一并整合为 `d08421d24126f32fadc4ca2ec591620bd198048d`，已非 force 推送原目标分支。两个 PR 原 head 的祖先检查均通过。后续文档/QA 查找器记录提交不改变生产 lib 树。
+
+自动 iOS CI 已触发：Preview Run `48330688968`、reader acceptance Run `48330689202`，归档时仍在运行；本轮不把它们视作已通过或实体 iOS 验收。

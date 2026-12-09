@@ -182,7 +182,7 @@ void main() {
         () => find.text('PR Android Comic').evaluate().isNotEmpty,
         'comic history',
       );
-      expect(find.textContaining('第 6 / 29 页'), findsWidgets);
+      expect(find.textContaining('第 6 / 29 页', findRichText: true), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('history-source-switch')));
       await option('全部书源');
       await waitFor(
