@@ -50,6 +50,9 @@ class ComicImageRepository {
   final SourceCacheStore? diskCache;
   final String Function()? diskScope;
   final ReadResultCache<String, ComicImageBytes> _cache;
+  final _loads = SharedReadPool<(String, int), ComicImageBytes>();
+  int _cacheEpoch = 0;
+  int _refreshSequence = 0;
   int _lastAccountGeneration;
   int _lastImagesClearEpoch;
 
@@ -68,12 +71,12 @@ class ComicImageRepository {
     final gen = _accountGeneration;
     if (gen != _lastAccountGeneration) {
       _lastAccountGeneration = gen;
-      _cache.clear();
+      clear();
     }
     final store = diskCache;
     if (store != null && store.imagesClearEpoch != _lastImagesClearEpoch) {
       _lastImagesClearEpoch = store.imagesClearEpoch;
-      _cache.clear();
+      clear();
     }
   }
 
@@ -111,6 +114,7 @@ class ComicImageRepository {
     final diskKey = _diskImageKey(page);
     final store = diskCache;
     if (forceRefresh) {
+      _cacheEpoch++;
       _cache.invalidate(key);
       if (store != null && store.isInitialized) {
         unawaited(
@@ -135,7 +139,10 @@ class ComicImageRepository {
         );
       }
     }
-    return _cache.getOrLoad(key, () async {
+    final epoch = _cacheEpoch;
+    // Each physical load owns its cancellation scope. A departing reader must
+    // not cancel another reader or a user-requested cache operation.
+    return _loads.run((key, forceRefresh ? ++_refreshSequence : 0), () async {
       if (!forceRefresh && store != null && store.isInitialized) {
         final diskBytes = await store.readComicImage(
           siteId: config.site.id,
@@ -147,12 +154,14 @@ class ComicImageRepository {
           final mime =
               diskBytes.length <= maxBytes ? imageMime(diskBytes) : null;
           if (mime != null && _accountGeneration == gen) {
-            return ComicImageBytes(
+            final value = ComicImageBytes(
               page: page,
               bytes: diskBytes,
               mimeType: mime,
               fromCache: true,
             );
+            if (epoch == _cacheEpoch) _cache.put(key, value);
+            return value;
           }
           await store.removeComicImage(
             siteId: config.site.id,
@@ -173,7 +182,10 @@ class ComicImageRepository {
         throw const ComicImageException('漫画源未返回有效图像或图片过大');
       }
       ReadRequest.current?.check();
-      if (store != null && store.isInitialized && _accountGeneration == gen) {
+      if (store != null &&
+          store.isInitialized &&
+          _accountGeneration == gen &&
+          epoch == _cacheEpoch) {
         await store.writeComicImage(
           siteId: config.site.id,
           scope: scope,
@@ -181,6 +193,7 @@ class ComicImageRepository {
           bytes: result.bytes,
         );
       }
+      if (epoch == _cacheEpoch) _cache.put(key, result);
       return result;
     });
   }
@@ -391,7 +404,11 @@ class ComicImageRepository {
     }
   }
 
-  void clear() => _cache.clear();
+  void clear() {
+    _cacheEpoch++;
+    _cache.clear();
+    _loads.clear();
+  }
 
   static String? imageMime(Uint8List bytes) {
     bool starts(List<int> prefix, [int offset = 0]) {

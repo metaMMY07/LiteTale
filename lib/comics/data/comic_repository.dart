@@ -340,6 +340,27 @@ class ComicRepository {
   /// This never performs I/O or extends the cache lifetime.
   ComicDetail? peekDetail(String comicId) => peekDetailBundle(comicId)?.detail;
 
+  void _hydrateCatalogPages(
+    String comicId,
+    Map<String, ComicChapterPage> pages, {
+    int? generation,
+  }) {
+    for (final entry in pages.entries) {
+      final request = ComicDetailCacheBundle.parsePageKey(entry.key);
+      if (request == null) continue;
+      _chapterPages.put(
+        _chapterPageKey(
+          comicId,
+          request.group,
+          request.page,
+          request.pageSize,
+          generation: generation,
+        ),
+        entry.value,
+      );
+    }
+  }
+
   /// Synchronously hydrates detail and any already-cached catalog pages from
   /// RAM or disk for the current session scope.
   ComicDetailCacheBundle? peekDetailBundle(String comicId) {
@@ -367,21 +388,8 @@ class ComicRepository {
           site: config.site,
         );
         if (diskBundle != null) {
-          for (final entry in diskBundle.chapterPages.entries) {
-            final page = entry.value;
-            final pageIndex =
-                page.limit > 0 ? page.offset ~/ page.limit : 0;
-            _chapterPages.put(
-              _chapterPageKey(
-                comicId,
-                page.groupId,
-                pageIndex,
-                page.limit > 0 ? page.limit : 100,
-              ),
-              page,
-            );
-            pages[entry.key] = page;
-          }
+          _hydrateCatalogPages(comicId, diskBundle.chapterPages);
+          pages.addAll(diskBundle.chapterPages);
         }
       }
       return ComicDetailCacheBundle(detail: ramDetail, chapterPages: pages);
@@ -395,18 +403,7 @@ class ComicRepository {
       );
       if (diskBundle != null) {
         _details.put(key, diskBundle.detail);
-        for (final page in diskBundle.chapterPages.values) {
-          final pageIndex = page.limit > 0 ? page.offset ~/ page.limit : 0;
-          _chapterPages.put(
-            _chapterPageKey(
-              comicId,
-              page.groupId,
-              pageIndex,
-              page.limit > 0 ? page.limit : 100,
-            ),
-            page,
-          );
-        }
+        _hydrateCatalogPages(comicId, diskBundle.chapterPages);
         return diskBundle;
       }
     }
@@ -422,7 +419,9 @@ class ComicRepository {
     if (refresh) {
       _details.invalidate(key);
       _chapterPages.invalidateWhere(
-        (k) => k.startsWith('${config.site.name}|${config.revision}|$gen|$comicId|'),
+        (k) => k.startsWith(
+          '${config.site.name}|${config.revision}|$gen|$comicId|',
+        ),
       );
       if (store != null && store.isInitialized) {
         unawaited(
@@ -444,19 +443,7 @@ class ComicRepository {
         );
         ReadRequest.current?.check();
         if (bundle != null && account.generation == gen) {
-          for (final page in bundle.chapterPages.values) {
-            final pageIndex = page.limit > 0 ? page.offset ~/ page.limit : 0;
-            _chapterPages.put(
-              _chapterPageKey(
-                comicId,
-                page.groupId,
-                pageIndex,
-                page.limit > 0 ? page.limit : 100,
-                generation: gen,
-              ),
-              page,
-            );
-          }
+          _hydrateCatalogPages(comicId, bundle.chapterPages, generation: gen);
           return bundle.detail;
         }
       }
@@ -537,6 +524,31 @@ class ComicRepository {
       }
       return loaded;
     });
+  }
+
+  /// Restore enough catalog for the saved chapter and its next neighbour,
+  /// including sources that cap their own page size below the requested size.
+  Future<List<ComicChapter>> catalogForResume(
+    String comicId, {
+    required String chapterId,
+    String group = 'default',
+    bool Function()? isStillCurrent,
+  }) async {
+    final items = <ComicChapter>[];
+    final seen = <String>{};
+    for (var page = 0; ; page++) {
+      final batch = await chapters(comicId, group: group, page: page);
+      ReadRequest.current?.check();
+      if (isStillCurrent?.call() == false) throw const ReadCancelled();
+      final before = items.length;
+      items.addAll(batch.items.where((chapter) => seen.add(chapter.id)));
+      final index = items.indexWhere((chapter) => chapter.id == chapterId);
+      if (!batch.hasMore ||
+          (index >= 0 && index + 1 < items.length) ||
+          items.length == before) {
+        return items;
+      }
+    }
   }
 
   ComicChapterContent? peekChapter(String comicId, String chapterId) {

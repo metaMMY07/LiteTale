@@ -348,6 +348,11 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
           error: () => null,
         ),
       );
+      if (state.sortReversed &&
+          page0.hasMore &&
+          page0.total > page0.items.length) {
+        await loadChaptersThrough(page0.total, refresh: true);
+      }
       return null;
     } on ReadCancelled {
       if (!isClosed && generation == _generation) {
@@ -374,6 +379,15 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     if ((state.groups[groupId]?.page ?? -1) < 0) {
       await loadChaptersForGroup(groupId, reset: true);
     }
+    if (!isClosed && state.activeGroupId == groupId && state.sortReversed) {
+      final active = state.activeGroup;
+      if (active.hasMore) {
+        final target = active.total > 0 ? active.total : active.items.length;
+        if (active.items.length < target) {
+          await loadChaptersThrough(target);
+        }
+      }
+    }
   }
 
   Future<void> loadChaptersForGroup(
@@ -382,7 +396,8 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     bool refresh = false,
   }) async {
     final current = state.groups[groupId] ?? const ComicGroupChaptersState();
-    if (!reset && (current.loading || (current.page >= 0 && !current.hasMore))) {
+    if (!reset &&
+        (current.loading || (current.page >= 0 && !current.hasMore))) {
       return;
     }
     final request = _active ??= ReadRequest();
@@ -432,7 +447,10 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     }
   }
 
-  Future<void> loadChaptersThrough(int chapterCount) async {
+  Future<void> loadChaptersThrough(
+    int chapterCount, {
+    bool refresh = false,
+  }) async {
     final groupId = state.activeGroupId;
     final generation = _generation;
     while (!isClosed &&
@@ -441,8 +459,10 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
         state.activeGroup.hasMore &&
         !state.activeGroup.loading &&
         state.activeGroup.items.length < chapterCount) {
-      await loadChaptersForGroup(groupId);
+      final beforeCount = state.activeGroup.items.length;
+      await loadChaptersForGroup(groupId, refresh: refresh);
       if (state.groups[groupId]?.error != null) return;
+      if ((state.groups[groupId]?.items.length ?? 0) <= beforeCount) return;
     }
   }
 
@@ -463,12 +483,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   void toggleChapterSelected(String chapterId) {
     final next = Set<String>.from(state.selectedChapterIds);
     if (!next.add(chapterId)) next.remove(chapterId);
-    emit(
-      state.copyWith(
-        selectionMode: true,
-        selectedChapterIds: next,
-      ),
-    );
+    emit(state.copyWith(selectionMode: true, selectedChapterIds: next));
   }
 
   void selectAllVisible(Iterable<ComicChapter> chapters) {
@@ -480,12 +495,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     } else {
       selected.addAll(ids);
     }
-    emit(
-      state.copyWith(
-        selectionMode: true,
-        selectedChapterIds: selected,
-      ),
-    );
+    emit(state.copyWith(selectionMode: true, selectedChapterIds: selected));
   }
 
   Future<bool> toggleBookmark() async {
@@ -528,10 +538,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     repository.touchRecentComic(comicId);
     emit(
       state.copyWith(
-        downloadStatus: ComicDownloadStatus(
-          active: true,
-          totalChapters: total,
-        ),
+        downloadStatus: ComicDownloadStatus(active: true, totalChapters: total),
       ),
     );
 
@@ -596,10 +603,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
       }
       if (!isClosed) {
         emit(
-          state.copyWith(
-            selectionMode: false,
-            selectedChapterIds: const {},
-          ),
+          state.copyWith(selectionMode: false, selectedChapterIds: const {}),
         );
       }
     } on ReadCancelled {

@@ -96,9 +96,8 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Future<ComicRepository?> _resolveComicRepo(AllComicHistoryEntry entry) async {
     if (entry.repository case final repo?) return repo;
-    final opened = await ComicWorkspaceController.instance.openRepositoryForSource(
-      entry.sourceValue,
-    );
+    final opened = await ComicWorkspaceController.instance
+        .openRepositoryForSource(entry.sourceValue);
     if (opened != null) return opened;
     if (!mounted) return null;
     return openComicRepositoryForSource(context, entry.sourceValue);
@@ -229,10 +228,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
               return IosTopBarScaffold(
                 appBar: AppBar(
-                  title: Text(
-                    '阅读历史',
-                    style: apple ? iosHomeTitleStyle : null,
-                  ),
+                  title: Text('阅读历史', style: apple ? iosHomeTitleStyle : null),
                   centerTitle: apple,
                   automaticallyImplyLeading: false,
                   leadingWidth: apple ? iosLeadingWidth : androidLeadingWidth,
@@ -279,7 +275,8 @@ class _HistoryPageState extends State<HistoryPage> {
                                           };
                                           final currentIndex = entries
                                               .indexWhere(
-                                                (e) => e.value == effectiveValue,
+                                                (e) =>
+                                                    e.value == effectiveValue,
                                               );
                                           final index = await chooseSetting(
                                             context,
@@ -486,8 +483,7 @@ class _HistoryPageState extends State<HistoryPage> {
           padding: apple ? listPadding : null,
           itemCount: filtered.length,
           findChildIndexCallback:
-              (key) =>
-                  key is ValueKey<String> ? indexes[key.value] : null,
+              (key) => key is ValueKey<String> ? indexes[key.value] : null,
           itemBuilder: (context, index) {
             final history = filtered[index];
             return _HistoryItem(
@@ -511,20 +507,17 @@ class _HistoryPageState extends State<HistoryPage> {
     if (historyState is HistoryError && _allComicHistories.isEmpty) {
       return Center(child: Text('加载失败: ${historyState.message}'));
     }
-    final combined = <({
-      int ts,
-      w8.ReadingHistory? novel,
-      AllComicHistoryEntry? comic,
-    })>[
-      for (final h in allNovels)
-        (ts: _historyTimestampMs(h.lastReadAt), novel: h, comic: null),
-      for (final c in _allComicHistories)
-        (
-          ts: c.progress.updatedAt.millisecondsSinceEpoch,
-          novel: null,
-          comic: c,
-        ),
-    ]..sort((a, b) => b.ts.compareTo(a.ts));
+    final combined =
+        <({int ts, w8.ReadingHistory? novel, AllComicHistoryEntry? comic})>[
+          for (final h in allNovels)
+            (ts: _historyTimestampMs(h.lastReadAt), novel: h, comic: null),
+          for (final c in _allComicHistories)
+            (
+              ts: c.progress.updatedAt.millisecondsSinceEpoch,
+              novel: null,
+              comic: c,
+            ),
+        ]..sort((a, b) => b.ts.compareTo(a.ts));
 
     if (combined.isEmpty) {
       if (loadingNovels || !_comicHistoryLoaded) {
@@ -602,11 +595,7 @@ List<_HistorySourceEntry> _historySourceEntries(
   }
   for (final source in novelSources) {
     if (seen.add(source.name)) {
-      entries.add((
-        value: source.name,
-        label: source.label,
-        isComic: false,
-      ));
+      entries.add((value: source.name, label: source.label, isComic: false));
     }
   }
   final copyEntry =
@@ -687,8 +676,15 @@ class _HistoryItem extends StatelessWidget {
     );
     final colorScheme = Theme.of(context).colorScheme;
     final historyCubit = context.read<HistoryCubit>();
+    final source = w8.trySourceOf(history.novelId);
     Future<void> open(Future<void> Function() navigate) async {
       if (ModalRoute.of(context)?.isCurrent == false) return;
+      if (source == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('此书源已移除或记录无效，请重新导入后查看')));
+        return;
+      }
       final scope = bookNavigationScope(history.novelId);
       final selection = w8.historySelectedSource.value;
       final local = historyCubit.localOnly;
@@ -775,8 +771,8 @@ class _HistoryItem extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (sourceOf(history.novelId) == SourceId.localEpub &&
-                  history.cover.isEmpty)
+              if (source == null ||
+                  (source == SourceId.localEpub && history.cover.isEmpty))
                 Container(
                   width: 80,
                   height: 120,
@@ -792,7 +788,7 @@ class _HistoryItem extends StatelessWidget {
               else
                 BookCoverImage(
                   url: history.cover,
-                  source: sourceOf(history.novelId),
+                  source: source,
                   width: 80,
                   height: 120,
                   fit: BoxFit.cover,
@@ -817,7 +813,7 @@ class _HistoryItem extends StatelessWidget {
                     if (showSource) ...[
                       const SizedBox(height: 2),
                       Text(
-                        '来源：${(w8.trySourceOf(history.novelId) ?? SourceId.wenku8).label}',
+                        '来源：${source?.label ?? '已移除书源'}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),

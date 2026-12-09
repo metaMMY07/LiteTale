@@ -54,6 +54,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
   late final ComicDetailCubit _cubit;
   final ScrollController _scrollController = ScrollController();
   int? _selectedChapterRange;
+  (String, int, int, int)? _scheduledRangeLoadKey;
   late final AnimationController _revealController;
   Animation<double>? _routeAnimation;
   bool _pendingReveal = false;
@@ -174,10 +175,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
         sourceImage.height.toDouble(),
       );
       final fitted = applyBoxFit(BoxFit.cover, sourceSize, bleedRect.size);
-      final srcRect = const Alignment(0, -0.2).inscribe(
-        fitted.source,
-        Offset.zero & sourceSize,
-      );
+      final srcRect = const Alignment(
+        0,
+        -0.2,
+      ).inscribe(fitted.source, Offset.zero & sourceSize);
       canvas.clipRect(Offset.zero & targetSize);
       canvas.saveLayer(
         bleedRect,
@@ -249,13 +250,36 @@ class _ComicDetailPageState extends State<ComicDetailPage>
   }
 
   Future<void> _refreshDetail() async {
+    _scheduledRangeLoadKey = null;
     final error = await _cubit.refreshDetail();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(error == null ? '目录已刷新' : '刷新失败: $error'),
-      ),
+      SnackBar(content: Text(error == null ? '目录已刷新' : '刷新失败: $error')),
     );
+  }
+
+  void _scheduleEnsureActiveRange({
+    required String groupId,
+    required int activeRange,
+    required int itemCount,
+    required int targetCount,
+  }) {
+    final key = (groupId, activeRange, itemCount, targetCount);
+    if (_scheduledRangeLoadKey == key) return;
+    _scheduledRangeLoadKey = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = _cubit.state;
+      final group = state.activeGroup;
+      if (state.activeGroupId != groupId ||
+          group.loading ||
+          group.error != null ||
+          !group.hasMore ||
+          group.items.length >= targetCount) {
+        return;
+      }
+      unawaited(_cubit.loadChaptersThrough(targetCount));
+    });
   }
 
   void _showIntroduction(BuildContext context, String text) {
@@ -352,7 +376,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                     revealAnimation: detail == null ? null : _revealController,
                     onCoverImage:
                         mobile
-                            ? (img) => unawaited(_handleCoverImage(img, coverUrl))
+                            ? (img) =>
+                                unawaited(_handleCoverImage(img, coverUrl))
                             : null,
                   ),
                 ),
@@ -371,7 +396,12 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         error: state.error,
                         broker: widget.repository.verification,
                         fallbackWebsiteUrl:
-                            widget.repository.api.verificationPage(resource:SourceAccessResource.detail,comicId:widget.comicId).toString(),
+                            widget.repository.api
+                                .verificationPage(
+                                  resource: SourceAccessResource.detail,
+                                  comicId: widget.comicId,
+                                )
+                                .toString(),
                         onRetry: () => _cubit.load(refresh: true),
                       ),
                     ),
@@ -479,7 +509,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
             );
           }
 
-          final themes = detail?.comic.themes ?? summary?.themes ?? const <ComicTheme>[];
+          final themes =
+              detail?.comic.themes ?? summary?.themes ?? const <ComicTheme>[];
           final validThemes = [
             for (final themeItem in themes)
               if (themeItem.name.trim().isNotEmpty) themeItem,
@@ -814,6 +845,18 @@ class _ComicDetailPageState extends State<ComicDetailPage>
     final end = math.min(rangeEnd, chapters.length);
     final visibleCount = end - start;
     final rangeIncomplete = end < rangeEnd;
+    if (group.page >= 0 &&
+        group.hasMore &&
+        !group.loading &&
+        group.error == null &&
+        rangeIncomplete) {
+      _scheduleEnsureActiveRange(
+        groupId: state.activeGroupId,
+        activeRange: activeRange,
+        itemCount: chapters.length,
+        targetCount: rangeEnd,
+      );
+    }
     final brief = detail.brief.trim();
 
     return [
@@ -959,7 +1002,9 @@ class _ComicDetailPageState extends State<ComicDetailPage>
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text('目录', style: theme.textTheme.titleLarge)),
+                    Expanded(
+                      child: Text('目录', style: theme.textTheme.titleLarge),
+                    ),
                     Text(
                       '共 $totalCount 话',
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -969,16 +1014,18 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                     const SizedBox(width: 8),
                     if (state.selectionMode) ...[
                       TextButton(
-                        onPressed: () => _cubit.selectAllVisible(
-                          chapters.getRange(start, end),
-                        ),
+                        onPressed:
+                            () => _cubit.selectAllVisible(
+                              chapters.getRange(start, end),
+                            ),
                         child: const Text('全选'),
                       ),
                       FilledButton.tonal(
                         onPressed:
                             state.selectedChapterIds.isEmpty
                                 ? null
-                                : () => unawaited(_cubit.cacheSelectedChapters()),
+                                : () =>
+                                    unawaited(_cubit.cacheSelectedChapters()),
                         child: Text('预加载(${state.selectedChapterIds.length})'),
                       ),
                     ] else
@@ -990,17 +1037,19 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                                   foregroundColor: colors.onSurface,
                                 )
                                 : null,
-                        onPressed: group.loading
-                            ? null
-                            : () {
-                                setState(() => _selectedChapterRange = null);
-                                _cubit.toggleSortOrder();
-                                if (_cubit.state.sortReversed) {
-                                  unawaited(
-                                    _cubit.loadChaptersThrough(catalogCount),
-                                  );
-                                }
-                              },
+                        onPressed:
+                            group.loading
+                                ? null
+                                : () {
+                                  _scheduledRangeLoadKey = null;
+                                  setState(() => _selectedChapterRange = null);
+                                  _cubit.toggleSortOrder();
+                                  if (_cubit.state.sortReversed) {
+                                    unawaited(
+                                      _cubit.loadChaptersThrough(catalogCount),
+                                    );
+                                  }
+                                },
                         icon: Icon(
                           apple
                               ? CupertinoIcons.arrow_up_arrow_down
@@ -1045,8 +1094,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                               child: ChoiceChip(
                                 label: Text(_groupLabel(group)),
                                 selected: group.pathWord == state.activeGroupId,
-                                onSelected: (_) =>
-                                    _selectChapterGroup(group.pathWord),
+                                onSelected:
+                                    (_) => _selectChapterGroup(group.pathWord),
                               ),
                             ),
                         ],
@@ -1091,18 +1140,23 @@ class _ComicDetailPageState extends State<ComicDetailPage>
             child: SourceAccessRecoveryCard(
               error: state.activeGroup.error,
               broker: widget.repository.verification,
-              onRetry: group.hasMore
-                  ? () => _cubit.loadChaptersThrough(rangeEnd)
-                  : () => _cubit.loadChaptersForGroup(
+              onRetry: () {
+                _scheduledRangeLoadKey = null;
+                return group.hasMore
+                    ? _cubit.loadChaptersThrough(rangeEnd)
+                    : _cubit.loadChaptersForGroup(
                       state.activeGroupId,
                       reset: true,
-                    ),
+                    );
+              },
             ),
           ),
         )
       else
         SliverList.builder(
-          itemCount: visibleCount + (group.hasMore && rangeCount <= 1 ? 1 : 0),
+          itemCount:
+              visibleCount +
+              (group.hasMore && (rangeCount <= 1 || rangeIncomplete) ? 1 : 0),
           itemBuilder: (context, index) {
             if (index == visibleCount) {
               return Padding(
@@ -1113,7 +1167,11 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         state.activeGroup.loading
                             ? null
                             : () => unawaited(
-                              _cubit.loadChaptersForGroup(state.activeGroupId),
+                              rangeIncomplete
+                                  ? _cubit.loadChaptersThrough(rangeEnd)
+                                  : _cubit.loadChaptersForGroup(
+                                    state.activeGroupId,
+                                  ),
                             ),
                     child: Text(
                       state.activeGroup.loading ? '加载中...' : '加载更多章节',
@@ -1167,6 +1225,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
   }
 
   void _selectChapterGroup(String groupId) {
+    _scheduledRangeLoadKey = null;
     if (groupId != _cubit.state.activeGroupId) {
       setState(() => _selectedChapterRange = null);
     }
@@ -1186,12 +1245,14 @@ class _ComicDetailPageState extends State<ComicDetailPage>
       child: ChoiceChip(
         label: Text('$start-$end'),
         selected: range == activeRange,
-        onSelected: loading
-            ? null
-            : (_) {
-                setState(() => _selectedChapterRange = range);
-                unawaited(_cubit.loadChaptersThrough(end));
-              },
+        onSelected:
+            loading
+                ? null
+                : (_) {
+                  _scheduledRangeLoadKey = null;
+                  setState(() => _selectedChapterRange = range);
+                  unawaited(_cubit.loadChaptersThrough(end));
+                },
       ),
     );
   }
@@ -1234,7 +1295,9 @@ class _ComicCatalogChapterRow extends StatelessWidget {
           curve: DetailProgressMotion.progressCurve,
           color:
               current && !selectionMode
-                  ? colors.primaryContainer.withValues(alpha: apple ? 0.36 : 0.45)
+                  ? colors.primaryContainer.withValues(
+                    alpha: apple ? 0.36 : 0.45,
+                  )
                   : Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
@@ -1257,7 +1320,9 @@ class _ComicCatalogChapterRow extends StatelessWidget {
               const SizedBox(width: 12),
               if (current)
                 Icon(
-                  apple ? CupertinoIcons.bookmark_fill : Icons.menu_book_rounded,
+                  apple
+                      ? CupertinoIcons.bookmark_fill
+                      : Icons.menu_book_rounded,
                   color: colors.primary,
                   size: 18,
                 )
@@ -1332,7 +1397,8 @@ class _ComicDetailsHeader extends StatelessWidget {
           child:
               flight != null
                   ? flight!.wrap(poster, borderRadius: coverRadius)
-                  : (heroTag != null && !MediaQuery.disableAnimationsOf(context))
+                  : (heroTag != null &&
+                      !MediaQuery.disableAnimationsOf(context))
                   ? Hero(
                     tag: heroTag!,
                     transitionOnUserGestures: true,

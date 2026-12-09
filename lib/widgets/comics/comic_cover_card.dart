@@ -44,11 +44,9 @@ class ComicCoverImage extends StatelessWidget {
     String url,
     ComicSourceConfig config,
   ) async {
-    final activeRepo = ComicWorkspaceController.instance.repositoryIfOpen;
-    final shared =
-        activeRepo != null && activeRepo.config.site.id == config.site.id
-            ? activeRepo.transport
-            : null;
+    final activeRepo = ComicWorkspaceController.instance
+        .repositoryForSiteIfOpen(config.site.id);
+    final shared = activeRepo?.transport;
     final transport = shared ?? ComicHttpTransport();
     final response = await transport.get(
       Uri.parse(url),
@@ -76,7 +74,8 @@ class ComicCoverImage extends StatelessWidget {
       if (sourceProvider == null) {
         final store = SourceCacheStore.instance;
         if (store.isInitialized) {
-          final activeRepo = ComicWorkspaceController.instance.repositoryIfOpen;
+          final activeRepo = ComicWorkspaceController.instance
+              .repositoryForSiteIfOpen(siteId);
           final scope =
               activeRepo != null && activeRepo.config.site.id == siteId
                   ? activeRepo.diskCacheScope
@@ -88,6 +87,7 @@ class ComicCoverImage extends StatelessWidget {
             (u) => _loadDefaultCover(u, config),
             diskScope: scope,
           );
+          namespace = 'comic:$siteId:$scope';
         } else {
           fallbackProvider = NetworkImage(
             trimmed,

@@ -101,7 +101,8 @@ class ComicBookshelfView extends StatelessWidget {
                       );
                       if (confirm == true) {
                         await repository.removeBookmark(item.pathWord);
-                        ComicWorkspaceController.instance.notifyLibraryChanged();
+                        ComicWorkspaceController.instance
+                            .notifyLibraryChanged();
                       }
                     },
                   );
@@ -206,11 +207,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
         ).showSnackBar(const SnackBar(content: Text('该漫画源已移除，请重新导入后查看')));
         return;
       }
-      await openComicDetail(
-        context,
-        repository: repository,
-        comic: summary,
-      );
+      await openComicDetail(context, repository: repository, comic: summary);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -238,12 +235,15 @@ class ComicHistoryEntryCard extends StatelessWidget {
       final groupId =
           detail.groups.containsKey(entry.groupId)
               ? entry.groupId
-              : (detail.groups.isNotEmpty ? detail.groups.keys.first : 'default');
-      final chapterPage = await repository.chapters(
+              : (detail.groups.isNotEmpty
+                  ? detail.groups.keys.first
+                  : 'default');
+      final chapters = await repository.catalogForResume(
         entry.comicId,
+        chapterId: entry.chapterId,
         group: groupId,
-        page: 0,
-        pageSize: 100,
+        isStillCurrent:
+            () => context.mounted && ModalRoute.of(context)?.isCurrent != false,
       );
       if (!context.mounted) return;
       await openComicReader(
@@ -252,7 +252,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
         detail: detail,
         chapterId: entry.chapterId,
         initialPageIndex: entry.safePageIndex,
-        chapters: chapterPage.items,
+        chapters: chapters,
       );
     } catch (e) {
       if (!context.mounted) return;

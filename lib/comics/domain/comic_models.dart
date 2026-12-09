@@ -607,6 +607,19 @@ class ComicDetailCacheBundle {
   static String pageKey(String group, int page, int pageSize) =>
       '$group|$page|$pageSize';
 
+  /// Restore the request dimensions; API offsets/limits need not match them
+  /// (Pixiv has a short first page and always returns at most 12 entries).
+  static ({String group, int page, int pageSize})? parsePageKey(String key) {
+    final sizeSeparator = key.lastIndexOf('|');
+    if (sizeSeparator < 0) return null;
+    final pageSeparator = key.lastIndexOf('|', sizeSeparator - 1);
+    if (pageSeparator < 0) return null;
+    final page = int.tryParse(key.substring(pageSeparator + 1, sizeSeparator));
+    final size = int.tryParse(key.substring(sizeSeparator + 1));
+    if (page == null || page < 0 || size == null || size <= 0) return null;
+    return (group: key.substring(0, pageSeparator), page: page, pageSize: size);
+  }
+
   Map<String, dynamic> toCacheJson() => {
     'v': 1,
     'kind': 'comic_detail',

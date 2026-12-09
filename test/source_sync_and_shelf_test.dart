@@ -17,6 +17,8 @@ import 'package:wild/pages/comics/comic_library_tabs.dart';
 import 'package:wild/pages/comics/comic_source_manager_page.dart';
 import 'package:wild/pages/home/bookshelf_cubit.dart';
 import 'package:wild/pages/home/bookshelf_page.dart';
+import 'package:wild/pages/home/history_cubit.dart';
+import 'package:wild/pages/home/history_page.dart';
 import 'package:wild/pages/home_page.dart';
 import 'package:wild/pages/novel/theme_cubit.dart';
 import 'package:wild/pages/update_cubit.dart';
@@ -75,11 +77,12 @@ class _InMemorySourceRustApi extends Fake implements RustLibApi {
 class _StubAuthCubit extends AuthCubit {
   _StubAuthCubit()
     : super(
-        login: ({
-          required username,
-          required password,
-          required checkcode,
-        }) async {},
+        login:
+            ({
+              required username,
+              required password,
+              required checkcode,
+            }) async {},
         preLoginState: () async => false,
         downloadCheckcode: () async => Uint8List(0),
       ) {
@@ -176,11 +179,7 @@ Future<ComicRepository> _buildMockComicRepo({
                   'theme': <dynamic>[],
                 },
                 'groups': {
-                  'default': {
-                    'path_word': 'default',
-                    'name': '默认',
-                    'count': 0,
-                  },
+                  'default': {'path_word': 'default', 'name': '默认', 'count': 0},
                 },
               },
             });
@@ -337,6 +336,79 @@ void main() {
     }
   });
 
+  test(
+    'history includes recorded sources beyond the first 200 books',
+    () async {
+      rustApi.allHistories.addAll([
+        for (var i = 0; i < 251; i++)
+          ReadingHistory(
+            novelId: i == 250 ? 'hm:250' : 'bili:$i',
+            novelName: 'Book $i',
+            volumeId: 'v',
+            volumeName: 'Volume',
+            chapterId: 'c',
+            chapterTitle: 'Chapter',
+            lastReadAt: 1733188310000 - i,
+            progressPage: 1,
+            progress: 0,
+            cover: '',
+            author: '',
+          ),
+      ]);
+      final cubit = HistoryCubit();
+      addTearDown(cubit.close);
+      await cubit.load();
+      final histories = (cubit.state as HistoryLoaded).histories;
+      expect(histories, hasLength(251));
+      expect(histories.last.novelId, 'hm:250');
+      expect(sourceOf(histories.last.novelId), SourceId.huanmeng);
+    },
+  );
+
+  testWidgets(
+    'all-sources history safely renders records with an invalid source ID',
+    (tester) async {
+      rustApi.allHistories.add(
+        const ReadingHistory(
+          novelId: 'missing:old-book',
+          novelName: 'Old retained history',
+          volumeId: 'v',
+          volumeName: 'Volume',
+          chapterId: 'c',
+          chapterTitle: 'Chapter',
+          lastReadAt: 1733188310000,
+          progressPage: 1,
+          progress: 0,
+          cover: '',
+          author: '',
+        ),
+      );
+      final repo = (await tester.runAsync(() => _buildMockComicRepo()))!;
+      ComicWorkspaceController.instance.attachRepository(
+        repo,
+        attachDefaultPresenter: false,
+      );
+      api.historySelectedSource.value = 'all';
+      final cubit = HistoryCubit();
+      await cubit.load();
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: cubit,
+          child: const MaterialApp(home: HistoryPage()),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Old retained history'), findsOneWidget);
+      expect(find.text('来源：已移除书源'), findsOneWidget);
+      await tester.tap(find.text('Old retained history'));
+      await tester.pump();
+      expect(find.text('此书源已移除或记录无效，请重新导入后查看'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(cubit.close);
+    },
+  );
+
   group('active source persistence across novel and comic sources', () {
     test(
       'loadSourceSelection independently restores Discover, Bookshelf, and History across novel, comic, and removed sources',
@@ -358,7 +430,10 @@ void main() {
         rustApi.properties['litetale.bookshelf_source'] = 'comics:copy';
         rustApi.properties['litetale.history_source'] = pixivValue;
         await api.loadSourceSelection();
-        expect(ComicWorkspaceController.instance.comicModeActive.value, isFalse);
+        expect(
+          ComicWorkspaceController.instance.comicModeActive.value,
+          isFalse,
+        );
         expect(activeSource.value, SourceId.huanmeng);
         expect(api.bookshelfSelectedSource.value, 'comics:copy');
         expect(api.historySelectedSource.value, pixivValue);
@@ -621,7 +696,8 @@ void main() {
 
           // Select 拷贝漫画 in Bookshelf: Discover remains 幻梦轻小说 & non-comicMode!
           final popupCopy = find.byWidgetPredicate(
-            (w) => w is CheckedPopupMenuItem<String> && w.value == 'comics:copy',
+            (w) =>
+                w is CheckedPopupMenuItem<String> && w.value == 'comics:copy',
           );
           if (popupCopy.evaluate().isNotEmpty) {
             await tester.tap(popupCopy);
@@ -653,10 +729,7 @@ void main() {
           );
           expect(historySwitch, findsOneWidget);
           expect(
-            find.descendant(
-              of: historySwitch,
-              matching: find.text('全部书源'),
-            ),
+            find.descendant(of: historySwitch, matching: find.text('全部书源')),
             findsOneWidget,
           );
           expect(find.text('无职转生'), findsOneWidget);
@@ -675,7 +748,8 @@ void main() {
           expect(find.text('轻小说百科'), findsNothing);
           expect(find.text('幻梦轻小说'), findsNothing);
           final popupHistoryCopy = find.byWidgetPredicate(
-            (w) => w is CheckedPopupMenuItem<String> && w.value == 'comics:copy',
+            (w) =>
+                w is CheckedPopupMenuItem<String> && w.value == 'comics:copy',
           );
           if (popupHistoryCopy.evaluate().isNotEmpty) {
             await tester.tap(popupHistoryCopy);
@@ -688,10 +762,7 @@ void main() {
 
           expect(rustApi.properties['litetale.history_source'], 'comics:copy');
           expect(
-            find.descendant(
-              of: historySwitch,
-              matching: find.text('拷贝漫画'),
-            ),
+            find.descendant(of: historySwitch, matching: find.text('拷贝漫画')),
             findsOneWidget,
           );
           expect(find.text('蓝箱'), findsOneWidget);
@@ -797,10 +868,7 @@ void main() {
         if (platform == TargetPlatform.iOS) {
           final novelTile = find.widgetWithText(BookshelfTile, '无职转生');
           final comicTile = find.widgetWithText(BookshelfTile, '蓝箱');
-          expect(
-            tester.widget<BookshelfTile>(novelTile).showTypeBadge,
-            isTrue,
-          );
+          expect(tester.widget<BookshelfTile>(novelTile).showTypeBadge, isTrue);
           expect(
             tester.widget<BookshelfTile>(comicTile).showTypeBadge,
             isFalse,

@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wild/comics/comics.dart';
-import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/source_access_recovery.dart';
 
@@ -53,7 +52,8 @@ class AllComicShelfEntry {
   final ComicBookmark bookmark;
   final ComicRepository? repository;
 
-  String get key => 'comic:${bookmark.comic.site.id}:${bookmark.comic.pathWord}';
+  String get key =>
+      'comic:${bookmark.comic.site.id}:${bookmark.comic.pathWord}';
 }
 
 class AllComicHistoryEntry {
@@ -82,7 +82,9 @@ class ComicWorkspaceController {
 
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
   final ValueNotifier<bool> comicModeActive = ValueNotifier<bool>(false);
-  final ValueNotifier<String> selectedSource = ValueNotifier<String>('comics:copy');
+  final ValueNotifier<String> selectedSource = ValueNotifier<String>(
+    'comics:copy',
+  );
   final ValueNotifier<int> repositoryRevision = ValueNotifier<int>(0);
   int sourceSelectionGeneration = 0;
   final ValueNotifier<int> libraryRevision = ValueNotifier<int>(0);
@@ -107,6 +109,14 @@ class ComicWorkspaceController {
   bool Function(SourceAccessIssue issue)? _customValidity;
 
   ComicRepository? get repositoryIfOpen => _repository;
+
+  /// Mixed library views must keep using Copy's own session even when another
+  /// comic source is active. Imported covers use ComicCoverSources instead.
+  ComicRepository? repositoryForSiteIfOpen(String siteId) {
+    if (_repository?.config.site.id == siteId) return _repository;
+    if (_copyRepository?.config.site.id == siteId) return _copyRepository;
+    return null;
+  }
 
   Future<File> _settingsFile() async {
     final dir = await getApplicationSupportDirectory();
@@ -440,8 +450,7 @@ class ComicWorkspaceController {
     }
     try {
       final imported =
-          await importedHistoryLoader?.call() ??
-          const <AllComicHistoryEntry>[];
+          await importedHistoryLoader?.call() ?? const <AllComicHistoryEntry>[];
       for (final entry in imported) {
         if (!byKey.containsKey(entry.key) &&
             !seenSites.contains(entry.progress.site.id)) {
@@ -637,16 +646,6 @@ class ComicWorkspaceController {
     final copyRepo = _copyRepository;
     repo?.clearMemoryCaches();
     copyRepo?.clearMemoryCaches();
-    final store = SourceCacheStore.instance;
-    if (store.isInitialized) {
-      final siteIds = <String>{
-        ComicSite.copy.id,
-        if (repo != null) repo.config.site.id,
-      };
-      for (final siteId in siteIds) {
-        await store.clearComicSource(siteId);
-      }
-    }
     notifyLibraryChanged();
   }
 
@@ -694,13 +693,17 @@ class _ComicRepositoryBuilderState extends State<ComicRepositoryBuilder> {
   @override
   void initState() {
     super.initState();
-    ComicWorkspaceController.instance.repositoryRevision.addListener(_repositoryChanged);
+    ComicWorkspaceController.instance.repositoryRevision.addListener(
+      _repositoryChanged,
+    );
     _ensureFuture();
   }
 
   @override
   void dispose() {
-    ComicWorkspaceController.instance.repositoryRevision.removeListener(_repositoryChanged);
+    ComicWorkspaceController.instance.repositoryRevision.removeListener(
+      _repositoryChanged,
+    );
     super.dispose();
   }
 
@@ -709,7 +712,10 @@ class _ComicRepositoryBuilderState extends State<ComicRepositoryBuilder> {
     final controller = ComicWorkspaceController.instance;
     final openRepo = controller.repositoryIfOpen;
     if (openRepo != null) {
-      return KeyedSubtree(key:ObjectKey(openRepo),child:widget.builder(context, openRepo));
+      return KeyedSubtree(
+        key: ObjectKey(openRepo),
+        child: widget.builder(context, openRepo),
+      );
     }
     _ensureFuture();
     return FutureBuilder<ComicRepository>(
@@ -717,7 +723,10 @@ class _ComicRepositoryBuilderState extends State<ComicRepositoryBuilder> {
       builder: (context, snapshot) {
         final repo = snapshot.data ?? controller.repositoryIfOpen;
         if (repo != null) {
-          return KeyedSubtree(key:ObjectKey(repo),child:widget.builder(context, repo));
+          return KeyedSubtree(
+            key: ObjectKey(repo),
+            child: widget.builder(context, repo),
+          );
         }
         if (snapshot.hasError) {
           return Center(

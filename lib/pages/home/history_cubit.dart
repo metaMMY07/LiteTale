@@ -71,9 +71,7 @@ class HistoryCubit extends Cubit<HistoryState> {
     final revision = sourceRevision.value;
     final existing = state;
     final previous =
-        keepContent &&
-                existing is HistoryLoaded &&
-                _loadedRevision == revision
+        keepContent && existing is HistoryLoaded && _loadedRevision == revision
             ? existing
             : null;
     if (previous == null) emit(HistoryLoading());
@@ -83,7 +81,9 @@ class HistoryCubit extends Cubit<HistoryState> {
         revision == sourceRevision.value &&
         (previous == null || identical(previous, state));
     try {
-      final histories = await w8.listAllReadingHistory(offset: 0, limit: 200);
+      // Source pickers derive their options from this list, so a global cap
+      // would also hide sources whose most recent book is outside that cap.
+      final histories = await w8.listAllReadingHistory(limit: null);
       if (!current() || listEquals(previous?.histories, histories)) return;
       _loadedRevision = revision;
       emit(HistoryLoaded(histories));

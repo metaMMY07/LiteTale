@@ -57,8 +57,13 @@ class ComicReaderViewState extends State<ComicReaderView> {
 
   PageController? _pageController;
   bool _pageZoomed = false;
+  bool _pagedRebounding = false;
   bool _stripZoomed = false;
+  bool _stripRebounding = false;
   bool _syncingPageProgrammatically = false;
+  int _stripResetGeneration = 0;
+  int _pagedResetGeneration = 0;
+  int _programmaticSyncId = 0;
   int? _lastReportedPage;
 
   @override
@@ -81,7 +86,11 @@ class ComicReaderViewState extends State<ComicReaderView> {
         oldWidget.mode != widget.mode) {
       _lastReportedPage = null;
       _pageZoomed = false;
+      _pagedRebounding = false;
       _stripZoomed = false;
+      _stripRebounding = false;
+      _stripResetGeneration++;
+      _pagedResetGeneration++;
       _stripZoomController.value = Matrix4.identity();
       _initPageController();
       if (widget.mode == ComicReaderMode.verticalStrip &&
@@ -106,20 +115,49 @@ class ComicReaderViewState extends State<ComicReaderView> {
       // They acknowledge a scroll; seeking back to that item's leading edge
       // here cancels the drag and makes a strip snap one page at a time.
       if (widget.currentPage != _lastReportedPage) {
-        jumpToPage(widget.currentPage, animated: false);
+        _jumpToPage(
+          widget.currentPage,
+          animated: false,
+          fromDidUpdateWidget: true,
+        );
       }
       _lastReportedPage = null;
     }
   }
 
-  void jumpToPage(int index, {bool animated = false}) {
+  void jumpToPage(int index, {bool animated = false}) =>
+      _jumpToPage(index, animated: animated, fromDidUpdateWidget: false);
+
+  void _jumpToPage(
+    int index, {
+    required bool animated,
+    required bool fromDidUpdateWidget,
+  }) {
     final count = widget.content.pages.length;
     if (count == 0) return;
     final target = index.clamp(0, count - 1);
     if (widget.mode == ComicReaderMode.verticalStrip) {
       if (_stripScrollController.isAttached) {
-        if (!_stripZoomController.value.isIdentity()) {
-          _stripZoomController.value = Matrix4.identity();
+        _stripResetGeneration++;
+        if (fromDidUpdateWidget) {
+          _stripZoomed = false;
+          _stripRebounding = false;
+          if (!_stripZoomController.value.isIdentity()) {
+            _stripZoomController.value = Matrix4.identity();
+          }
+        } else {
+          if (mounted) {
+            setState(() {
+              _stripZoomed = false;
+              _stripRebounding = false;
+            });
+          } else {
+            _stripZoomed = false;
+            _stripRebounding = false;
+          }
+          if (!_stripZoomController.value.isIdentity()) {
+            _stripZoomController.value = Matrix4.identity();
+          }
         }
         if (animated && !MediaQuery.disableAnimationsOf(context)) {
           unawaited(
@@ -139,6 +177,22 @@ class ComicReaderViewState extends State<ComicReaderView> {
     if (controller != null && controller.hasClients) {
       final current = controller.page?.round();
       if (current != target) {
+        if (fromDidUpdateWidget) {
+          _pageZoomed = false;
+          _pagedRebounding = false;
+          _pagedResetGeneration++;
+        } else if (mounted) {
+          setState(() {
+            _pageZoomed = false;
+            _pagedRebounding = false;
+            _pagedResetGeneration++;
+          });
+        } else {
+          _pageZoomed = false;
+          _pagedRebounding = false;
+          _pagedResetGeneration++;
+        }
+        final syncId = ++_programmaticSyncId;
         _syncingPageProgrammatically = true;
         if (animated && !MediaQuery.disableAnimationsOf(context)) {
           unawaited(
@@ -148,11 +202,17 @@ class ComicReaderViewState extends State<ComicReaderView> {
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
                 )
-                .whenComplete(() => _syncingPageProgrammatically = false),
+                .whenComplete(() {
+                  if (_programmaticSyncId == syncId) {
+                    _syncingPageProgrammatically = false;
+                  }
+                }),
           );
         } else {
           controller.jumpToPage(target);
-          _syncingPageProgrammatically = false;
+          if (_programmaticSyncId == syncId) {
+            _syncingPageProgrammatically = false;
+          }
         }
       }
     }
@@ -268,21 +328,27 @@ class ComicReaderViewState extends State<ComicReaderView> {
 
     if (widget.mode == ComicReaderMode.verticalStrip) {
       final count = pages.length + 1; // +1 chapter footer bar
+      final lockStripScroll = _stripZoomed && !_stripRebounding;
       return _ComicZoomViewport(
         controller: _stripZoomController,
         maxScale: 3.0,
-        panEnabled: _stripZoomed,
+        panEnabled: lockStripScroll,
         zoomEnabled: widget.pageStates.values.any(
           (state) => state.data != null,
         ),
-        location: (widget.content.chapter.id, widget.currentPage),
+        location: (widget.content.chapter.id, _stripResetGeneration),
+        onReboundingChanged: (rebounding) {
+          if (rebounding != _stripRebounding && mounted) {
+            setState(() => _stripRebounding = rebounding);
+          }
+        },
         onTap: (_) => widget.onToggleMenu(),
         child: ScrollablePositionedList.builder(
           itemScrollController: _stripScrollController,
           itemPositionsListener: _stripPositionsListener,
           initialScrollIndex: widget.currentPage.clamp(0, pages.length - 1),
           physics:
-              _stripZoomed
+              lockStripScroll
                   ? const NeverScrollableScrollPhysics()
                   : const AlwaysScrollableScrollPhysics(),
           itemCount: count,
@@ -312,19 +378,25 @@ class ComicReaderViewState extends State<ComicReaderView> {
     }
 
     final reverse = widget.mode == ComicReaderMode.singlePageRtl;
+    final lockPagedScroll = _pageZoomed && !_pagedRebounding;
     return LayoutBuilder(
       builder: (context, constraints) {
         return PageView.builder(
           controller: _pageController,
           reverse: reverse,
           physics:
-              _pageZoomed
+              lockPagedScroll
                   ? const NeverScrollableScrollPhysics()
                   : const PageScrollPhysics(),
           itemCount: pages.length,
           onPageChanged: (index) {
             if (_syncingPageProgrammatically) return;
-            if (_pageZoomed) setState(() => _pageZoomed = false);
+            if (_pageZoomed || _pagedRebounding) {
+              setState(() {
+                _pageZoomed = false;
+                _pagedRebounding = false;
+              });
+            }
             _reportPage(index);
           },
           itemBuilder: (context, index) {
@@ -334,6 +406,7 @@ class ComicReaderViewState extends State<ComicReaderView> {
               total: pages.length,
               state: widget.pageStates[index],
               broker: widget.broker,
+              resetGeneration: _pagedResetGeneration,
               onRetry: () => widget.onRetryPage(index),
               onLoad: () => widget.onLoadPage?.call(index),
               onSingleTap:
@@ -341,6 +414,11 @@ class ComicReaderViewState extends State<ComicReaderView> {
               onZoomChanged: (zoomed) {
                 if (zoomed != _pageZoomed && mounted) {
                   setState(() => _pageZoomed = zoomed);
+                }
+              },
+              onReboundingChanged: (rebounding) {
+                if (rebounding != _pagedRebounding && mounted) {
+                  setState(() => _pagedRebounding = rebounding);
                 }
               },
             );
@@ -361,6 +439,8 @@ class _ZoomableSinglePage extends StatefulWidget {
     required this.onRetry,
     required this.onSingleTap,
     required this.onZoomChanged,
+    this.onReboundingChanged,
+    this.resetGeneration = 0,
     this.onLoad,
   });
 
@@ -371,6 +451,8 @@ class _ZoomableSinglePage extends StatefulWidget {
   final Future<void> Function() onRetry;
   final ValueChanged<Offset> onSingleTap;
   final ValueChanged<bool> onZoomChanged;
+  final ValueChanged<bool>? onReboundingChanged;
+  final int resetGeneration;
   final Future<void>? Function()? onLoad;
 
   @override
@@ -380,11 +462,24 @@ class _ZoomableSinglePage extends StatefulWidget {
 class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
   final TransformationController _controller = TransformationController();
   bool _zoomed = false;
+  bool _rebounding = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_handleTransform);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZoomableSinglePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resetGeneration != widget.resetGeneration) {
+      _zoomed = false;
+      _rebounding = false;
+      if (!_controller.value.isIdentity()) {
+        _controller.value = Matrix4.identity();
+      }
+    }
   }
 
   void _handleTransform() {
@@ -428,7 +523,14 @@ class _ZoomableSinglePageState extends State<_ZoomableSinglePage> {
     return _ComicZoomViewport(
       controller: _controller,
       maxScale: 3.5,
-      panEnabled: _zoomed,
+      panEnabled: _zoomed && !_rebounding,
+      location: (widget.index.toString(), widget.resetGeneration),
+      onReboundingChanged: (rebounding) {
+        if (rebounding != _rebounding && mounted) {
+          setState(() => _rebounding = rebounding);
+        }
+        widget.onReboundingChanged?.call(rebounding);
+      },
       onTap: widget.onSingleTap,
       child: SizedBox.expand(child: tile),
     );
@@ -444,6 +546,7 @@ class _ComicZoomViewport extends StatefulWidget {
     required this.child,
     this.zoomEnabled = true,
     this.location,
+    this.onReboundingChanged,
   });
 
   final TransformationController controller;
@@ -453,6 +556,7 @@ class _ComicZoomViewport extends StatefulWidget {
   final Widget child;
   final bool zoomEnabled;
   final (String, int)? location;
+  final ValueChanged<bool>? onReboundingChanged;
 
   @override
   State<_ComicZoomViewport> createState() => _ComicZoomViewportState();
@@ -467,14 +571,30 @@ class _ComicZoomViewportState extends State<_ComicZoomViewport>
   Matrix4Tween? _transition;
   Offset? _holdPosition;
   Offset _doubleTapPosition = Offset.zero;
+  bool _reboundingFromHold = false;
+
+  void _setReboundingFromHold(bool value) {
+    if (_reboundingFromHold == value) return;
+    _reboundingFromHold = value;
+    widget.onReboundingChanged?.call(value);
+  }
 
   @override
   void initState() {
     super.initState();
-    _zoom = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    )..addListener(_applyZoomFrame);
+    _zoom =
+        AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 200),
+          )
+          ..addListener(_applyZoomFrame)
+          ..addStatusListener((status) {
+            // forward(from: 0) reports dismissed before starting the rebound.
+            // Only its completed frame releases matrix ownership.
+            if (status == AnimationStatus.completed && _reboundingFromHold) {
+              _setReboundingFromHold(false);
+            }
+          });
   }
 
   @override
@@ -482,6 +602,7 @@ class _ComicZoomViewportState extends State<_ComicZoomViewport>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.location != widget.location) {
       _holdPosition = null;
+      _reboundingFromHold = false;
       _zoom.stop();
     } else if (oldWidget.zoomEnabled && !widget.zoomEnabled) {
       _endHold();
@@ -512,17 +633,20 @@ class _ComicZoomViewportState extends State<_ComicZoomViewport>
     );
   }
 
-  void _animateTo(Matrix4 transform) {
+  void _animateTo(Matrix4 transform, {bool fromHoldRelease = false}) {
     // Both gestures continue from the exact frame currently being displayed.
+    _setReboundingFromHold(fromHoldRelease);
     _transition = Matrix4Tween(begin: widget.controller.value, end: transform);
     if (MediaQuery.disableAnimationsOf(context)) {
       _zoom.value = 1;
+      _setReboundingFromHold(false);
     } else {
       _zoom.forward(from: 0);
     }
   }
 
   void _toggleZoom() {
+    _setReboundingFromHold(false);
     final target =
         _zoom.isAnimating ? _transition!.end! : widget.controller.value;
     _animateTo(
@@ -534,6 +658,7 @@ class _ComicZoomViewportState extends State<_ComicZoomViewport>
 
   void _startHold(LongPressStartDetails details) {
     if (_pointers.length != 1 || widget.panEnabled) return;
+    _setReboundingFromHold(false);
     _holdPosition = details.localPosition;
     _animateTo(_zoomAt(details.localPosition));
   }
@@ -559,7 +684,7 @@ class _ComicZoomViewportState extends State<_ComicZoomViewport>
   void _endHold() {
     if (_holdPosition == null) return;
     _holdPosition = null;
-    _animateTo(Matrix4.identity());
+    _animateTo(Matrix4.identity(), fromHoldRelease: true);
   }
 
   @override
@@ -590,8 +715,16 @@ class _ComicZoomViewportState extends State<_ComicZoomViewport>
         child: InteractiveViewer(
           transformationController: widget.controller,
           maxScale: widget.maxScale,
-          panEnabled: widget.panEnabled,
-          onInteractionStart: (_) => _zoom.stop(),
+          panEnabled: widget.panEnabled && !_reboundingFromHold,
+          // InteractiveViewer also preserves its gesture's starting scale on
+          // single-pointer updates. Let the release animation own that matrix;
+          // a second pointer explicitly takes over in onInteractionStart.
+          scaleEnabled: !_reboundingFromHold,
+          onInteractionStart: (details) {
+            if (_reboundingFromHold && details.pointerCount <= 1) return;
+            _setReboundingFromHold(false);
+            _zoom.stop();
+          },
           child: widget.child,
         ),
       ),

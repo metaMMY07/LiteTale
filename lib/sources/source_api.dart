@@ -1309,22 +1309,28 @@ SourceId? trySourceOf(String id) {
 
 Future<List<w8.ReadingHistory>> listAllReadingHistory({
   int offset = 0,
-  int limit = 200,
+  int? limit = 200,
 }) async {
   await ReadingProgressQueue.instance.flushBounded();
   final selected = <w8.ReadingHistory>[];
-  for (var start = 0; selected.length < offset + limit; start += 100) {
+  for (
+    var start = 0;
+    limit == null || selected.length < offset + limit;
+    start += 100
+  ) {
     final chunk = await w8.listReadingHistory(offset: start, limit: 100);
     selected.addAll(
       chunk.where((h) {
         final source = trySourceOf(h.novelId);
         return source != SourceId.localEpub ||
-            (supportsLocalEpub && LocalEpubLibrary.instance.contains(h.novelId));
+            (supportsLocalEpub &&
+                LocalEpubLibrary.instance.contains(h.novelId));
       }),
     );
     if (chunk.length < 100) break;
   }
-  return selected.skip(offset).take(limit).toList();
+  final remaining = selected.skip(offset);
+  return (limit == null ? remaining : remaining.take(limit)).toList();
 }
 
 Future<void> deleteAllHistory({SourceId? source}) async {
@@ -1340,7 +1346,7 @@ Future<void> deleteAllHistory({SourceId? source}) async {
 }
 
 Future<void> deleteAllReadingHistoryAllSources() async {
-  final entries = await listAllReadingHistory(offset: 0, limit: 1000000);
+  final entries = await listAllReadingHistory(limit: null);
   for (final entry in entries) {
     await deleteHistoryByNovelId(novelId: entry.novelId);
   }
@@ -1362,9 +1368,7 @@ Future<List<Map<String, dynamic>>> _jsonList(String key) async {
 Future<void> _serial(Future<void> Function() work) {
   final previous = _writes;
   final next =
-      previous == null
-          ? Future<void>.sync(work)
-          : previous.then((_) => work());
+      previous == null ? Future<void>.sync(work) : previous.then((_) => work());
   late final Future<void> tail;
   tail = next.catchError((Object _) {}).whenComplete(() {
     if (identical(_writes, tail)) _writes = null;
