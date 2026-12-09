@@ -42,4 +42,4 @@ Codex 主导，AGY 桌面会话 `0320c221-6072-4520-b622-85bf68801b2c` 辅助目
 
 #10 经 expected-head-SHA 保护合并为 `6e5681f79bd77cf8e466d9d0722c71750dfbd6bf`；复核修复提交 `ab50fdf4439ab3743c2dbe6e1bcbc0f5169c4a6b` 与 PR 合并记录一并整合为 `d08421d24126f32fadc4ca2ec591620bd198048d`，已非 force 推送原目标分支。两个 PR 原 head 的祖先检查均通过。后续文档/QA 查找器记录提交不改变生产 lib 树。
 
-自动 iOS CI 已触发：Preview Run `48330688968`、reader acceptance Run `48330689202`，归档时仍在运行；本轮不把它们视作已通过或实体 iOS 验收。
+自动 iOS CI：Preview Run `48330688968` 仍运行；reader acceptance Run `48330689202` 在原生编译前发现五处旧集成测试 API 错误。经 b171 基线比对确认这些旧调用早于两个 PR；三份测试把 `setEnabled(true/false)` 换为 `setEffect(nativeCurl/slide)`，不改生产翻页代码。CI 同命令 `dart analyze --no-fatal-warnings lib integration_test` 已退出 0（0 error，4 处既有 warning 及 info 保留）；`reader_curl_and_accent_test.dart` 3 项通过。修复推送后单独重启 iOS 验收工作流；原生测试结果另录，不冒称已通过或实体 iOS 验收。
