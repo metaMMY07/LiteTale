@@ -129,8 +129,12 @@ List<Map<String, String>> sourcePickerMenuItems({
     entry.toMenuItem(),
 ];
 
-Future<void> selectDiscoverySource(BuildContext context, SourceId value) async {
-  if (value == activeSource.value) return;
+Future<void> selectDiscoverySource(
+  BuildContext context,
+  SourceId value, {
+  bool force = false,
+}) async {
+  if (!force && value == activeSource.value) return;
   try {
     await api.selectSource(value);
   } catch (_) {
@@ -144,11 +148,12 @@ Future<void> selectDiscoverySource(BuildContext context, SourceId value) async {
 
 Future<void> selectDiscoverySourceByName(
   BuildContext context,
-  String name,
-) async {
+  String name, {
+  bool force = false,
+}) async {
   for (final item in api.availableSources) {
     if (item.name == name) {
-      await selectDiscoverySource(context, item);
+      await selectDiscoverySource(context, item, force: force);
       return;
     }
   }
@@ -159,18 +164,25 @@ Future<void> selectDiscoverySourceEntry(
   String value,
 ) async {
   if (isComicDiscoverySourceValue(value)) {
+    final controller = ComicWorkspaceController.instance;
     final handler = comicDiscoverySourceHandler;
     if (handler != null) {
       final handled = await handler(context, value);
-      if (handled) return;
+      if (!handled && value == comicDiscoverySourceValue) {
+        await controller.selectCopySource();
+      }
+    } else if (value == comicDiscoverySourceValue) {
+      await controller.selectCopySource();
     }
-    if (value == comicDiscoverySourceValue) {
-      ComicWorkspaceController.instance.setComicMode(true);
+    if (controller.comicModeActive.value &&
+        controller.selectedSource.value == value) {
+      await api.persistActiveSourceValue(value);
     }
     return;
   }
+  final wasComic = ComicWorkspaceController.instance.comicModeActive.value;
   ComicWorkspaceController.instance.setComicMode(false);
-  await selectDiscoverySourceByName(context, value);
+  await selectDiscoverySourceByName(context, value, force: wasComic);
 }
 
 Future<String?> showDiscoverySourcePickerSheet(
@@ -246,8 +258,11 @@ class SourceSettings extends StatelessWidget {
   final List<Widget> extraIosRows;
   final List<Widget> extraMaterialRows;
 
-  Future<void> _selectSource(BuildContext context, SourceId value) =>
-      selectDiscoverySource(context, value);
+  Future<void> _selectSource(BuildContext context, SourceId value) async {
+    final wasComic = ComicWorkspaceController.instance.comicModeActive.value;
+    ComicWorkspaceController.instance.setComicMode(false);
+    await selectDiscoverySource(context, value, force: wasComic);
+  }
 
   Future<void> _openAccount(
     BuildContext context,
@@ -337,9 +352,14 @@ class SourceSettings extends StatelessWidget {
               width: math.min(200, constraints.maxWidth * .47),
               textOnly: true,
               items: items,
-              onSelect:
-                  (name) =>
-                      unawaited(selectDiscoverySourceByName(context, name)),
+              onSelect: (name) {
+                final wasComic =
+                    ComicWorkspaceController.instance.comicModeActive.value;
+                ComicWorkspaceController.instance.setComicMode(false);
+                unawaited(
+                  selectDiscoverySourceByName(context, name, force: wasComic),
+                );
+              },
             ),
           ),
     );
@@ -354,8 +374,11 @@ class SourceSettings extends StatelessWidget {
       value: source,
       sources: api.availableSources,
     );
-    if (context.mounted && selected != null && selected != source) {
-      await _selectSource(context, selected);
+    if (context.mounted && selected != null) {
+      final wasComic = ComicWorkspaceController.instance.comicModeActive.value;
+      if (wasComic || selected != source) {
+        await _selectSource(context, selected);
+      }
     }
   }
 

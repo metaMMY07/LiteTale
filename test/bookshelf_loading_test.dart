@@ -8,6 +8,7 @@ import 'package:wild/pages/home/bookshelf_page.dart';
 import 'package:wild/pages/home/history_cubit.dart';
 import 'package:wild/pages/home/history_page.dart';
 import 'package:wild/pages/novel/reader_route.dart';
+import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/services/bookshelf_organization.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart' show LocalShelfEntry;
@@ -63,6 +64,12 @@ class _ShelfStorage extends Fake implements RustLibApi {
           ? '[{"id":"lnv:98700","title":"旧收藏","cover":"cover"},'
               '{"id":"lns:98700","title":"错源记录"}]'
           : '';
+
+  @override
+  Future<void> crateApiDatabaseSaveProperty({
+    required String key,
+    required String value,
+  }) async {}
 
   @override
   Future<ReadingHistory?> crateApiWenku8NovelHistoryById({
@@ -121,13 +128,59 @@ class _ShelfCatalogSource extends Fake implements BookSource {
   }
 }
 
+Future<void> _pickShelfSource(
+  WidgetTester tester, {
+  required String currentLabel,
+  required String targetValue,
+  required String targetLabel,
+}) async {
+  await tester.tap(find.text(currentLabel));
+  await tester.pumpAndSettle();
+  final popupItem = find.byWidgetPredicate(
+    (w) => w is CheckedPopupMenuItem<String> && w.value == targetValue,
+  );
+  if (popupItem.evaluate().isNotEmpty) {
+    await tester.tap(popupItem);
+  } else {
+    await tester.tap(find.widgetWithText(AppRadioListTile<int>, targetLabel));
+  }
+  await tester.pumpAndSettle();
+}
+
+class _DelegatingRustApi extends Fake implements RustLibApi {
+  RustLibApi? delegate;
+
+  @override
+  Future<String> crateApiDatabaseLoadProperty({required String key}) =>
+      delegate != null
+          ? delegate!.crateApiDatabaseLoadProperty(key: key)
+          : Future.value('');
+
+  @override
+  Future<void> crateApiDatabaseSaveProperty({
+    required String key,
+    required String value,
+  }) async {}
+
+  @override
+  Future<ReadingHistory?> crateApiWenku8NovelHistoryById({
+    required String novelId,
+  }) =>
+      delegate != null
+          ? delegate!.crateApiWenku8NovelHistoryById(novelId: novelId)
+          : Future.value(null);
+}
+
 void main() {
+  final rustBridge = _DelegatingRustApi();
+  setUpAll(() => RustLib.initMock(api: rustBridge));
+
   test(
     'old favorites and counts reuse disk and the existing detail cache',
     () async {
       final storage = _ShelfStorage();
-      RustLib.initMock(api: storage);
-      addTearDown(RustLib.dispose);
+      rustBridge.delegate = storage;
+      addTearDown(() => rustBridge.delegate = null);
       final source = _ShelfCatalogSource();
       final original = api.bookSources[source.id]!;
       api.bookSources[source.id] = source;
@@ -153,6 +206,18 @@ void main() {
   testWidgets(
     'combined shelf opens the original identity and shows only known counts',
     (tester) async {
+      final prevSource = activeSource.value;
+      final prevShelf = api.bookshelfSelectedSource.value;
+      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      addTearDown(() {
+        activeSource.value = prevSource;
+        api.bookshelfSelectedSource.value = prevShelf;
+        ComicWorkspaceController.instance.setComicMode(prevComicMode);
+      });
+      activeSource.value = SourceId.wenku8;
+      api.bookshelfSelectedSource.value = 'all';
+      ComicWorkspaceController.instance.setComicMode(false);
+
       final cubit = BookshelfCubit(
         localSources: () => [SourceId.lnovel, SourceId.huanmeng],
         loadLocal:
@@ -165,7 +230,6 @@ void main() {
       addTearDown(cubit.close);
       await cubit.loadLocalShelves();
       await cubit.refreshUnreadCounts();
-      final discoverySource = activeSource.value;
       await tester.pumpWidget(
         BlocProvider.value(
           value: cubit,
@@ -200,14 +264,16 @@ void main() {
         findsNothing,
       );
 
-      await tester.tap(find.text('全部书源'));
-      await tester.pumpAndSettle();
-      expect(find.text('书架筛选'), findsOneWidget);
-      await tester.tap(find.widgetWithText(AppRadioListTile<int>, '轻小说百科'));
-      await tester.pumpAndSettle();
+      await _pickShelfSource(
+        tester,
+        currentLabel: '全部书源',
+        targetValue: SourceId.lnovel.name,
+        targetLabel: '轻小说百科',
+      );
       expect(first, findsOneWidget);
       expect(second, findsNothing);
-      expect(activeSource.value, discoverySource);
+      expect(api.bookshelfSelectedSource.value, SourceId.lnovel.name);
+      expect(activeSource.value, SourceId.wenku8);
       await tester.tap(first);
       await tester.pumpAndSettle();
       expect(find.text('lnv:1'), findsOneWidget);
@@ -221,6 +287,18 @@ void main() {
   testWidgets(
     'shelf scopes can create folders, move books, reorder and remove folders',
     (tester) async {
+      final prevSource = activeSource.value;
+      final prevShelf = api.bookshelfSelectedSource.value;
+      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      addTearDown(() {
+        activeSource.value = prevSource;
+        api.bookshelfSelectedSource.value = prevShelf;
+        ComicWorkspaceController.instance.setComicMode(prevComicMode);
+      });
+      activeSource.value = SourceId.wenku8;
+      api.bookshelfSelectedSource.value = 'all';
+      ComicWorkspaceController.instance.setComicMode(false);
+
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -313,8 +391,12 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await tester.pumpAndSettle();
 
-      await press(find.text('全部书源'));
-      await press(find.widgetWithText(AppRadioListTile<int>, '轻小说百科'));
+      await _pickShelfSource(
+        tester,
+        currentLabel: '全部书源',
+        targetValue: SourceId.lnovel.name,
+        targetLabel: '轻小说百科',
+      );
       await folder('百科分组');
       await button('编辑书架');
       await button('切换到拖动排序');
@@ -349,6 +431,17 @@ void main() {
   testWidgets(
     'Android shelf scrolls beside the capsule and lifts the last row above it',
     (tester) async {
+      final prevSource = activeSource.value;
+      final prevShelf = api.bookshelfSelectedSource.value;
+      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      addTearDown(() {
+        activeSource.value = prevSource;
+        api.bookshelfSelectedSource.value = prevShelf;
+        ComicWorkspaceController.instance.setComicMode(prevComicMode);
+      });
+      activeSource.value = SourceId.lnovel;
+      api.bookshelfSelectedSource.value = SourceId.lnovel.name;
+      ComicWorkspaceController.instance.setComicMode(false);
       tester.view.physicalSize = const Size(960, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);

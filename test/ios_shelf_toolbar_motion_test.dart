@@ -5,9 +5,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/pages/home/bookshelf_cubit.dart';
 import 'package:wild/pages/home/bookshelf_page.dart';
+import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/services/bookshelf_organization.dart';
 import 'package:wild/sources/book_source.dart';
-import 'package:wild/sources/source_api.dart' show LocalShelfEntry;
+import 'package:wild/sources/source_api.dart'
+    show LocalShelfEntry, bookshelfSelectedSource;
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/theme/ios_glass_theme.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
@@ -453,6 +455,17 @@ void main() {
   testWidgets(
     'BookshelfPage preserves browse/edit functionality with right-anchored expanding toolbar and rapid exit cancellation',
     (tester) async {
+      final prevSource = activeSource.value;
+      final prevShelf = bookshelfSelectedSource.value;
+      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      addTearDown(() {
+        activeSource.value = prevSource;
+        bookshelfSelectedSource.value = prevShelf;
+        ComicWorkspaceController.instance.setComicMode(prevComicMode);
+      });
+      activeSource.value = SourceId.lnovel;
+      bookshelfSelectedSource.value = SourceId.lnovel.name;
+      ComicWorkspaceController.instance.setComicMode(false);
       final prevPlatformViews = appleGlassPlatformViews;
       appleGlassPlatformViews = false;
       addTearDown(() => appleGlassPlatformViews = prevPlatformViews);

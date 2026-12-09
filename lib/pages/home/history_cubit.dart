@@ -24,7 +24,6 @@ class HistoryError extends HistoryState {
 
 class HistoryCubit extends Cubit<HistoryState> {
   int _request = 0;
-  SourceId? _loadedSource;
   int? _loadedRevision;
   ReadRequest? _opening;
   bool _localOnly = false;
@@ -43,7 +42,8 @@ class HistoryCubit extends Cubit<HistoryState> {
   Future<SourceBookDetail> loadDetail(String aid) async {
     _opening?.cancel();
     final request = _opening = ReadRequest();
-    final source = historySource;
+    final historySelection = w8.historySelectedSource.value;
+    final local = localOnly;
     final revision = sourceRevision.value;
     final detail = await ReadRequest.run(
       request,
@@ -51,7 +51,8 @@ class HistoryCubit extends Cubit<HistoryState> {
     );
     request.check();
     if (isClosed ||
-        historySource != source ||
+        w8.historySelectedSource.value != historySelection ||
+        localOnly != local ||
         sourceRevision.value != revision) {
       throw const ReadCancelled();
     }
@@ -67,13 +68,11 @@ class HistoryCubit extends Cubit<HistoryState> {
   Future<void> load({bool keepContent = false}) async {
     if (isClosed) return;
     final request = ++_request;
-    final source = historySource;
     final revision = sourceRevision.value;
     final existing = state;
     final previous =
         keepContent &&
                 existing is HistoryLoaded &&
-                _loadedSource == source &&
                 _loadedRevision == revision
             ? existing
             : null;
@@ -81,17 +80,11 @@ class HistoryCubit extends Cubit<HistoryState> {
     bool current() =>
         !isClosed &&
         request == _request &&
-        source == historySource &&
         revision == sourceRevision.value &&
         (previous == null || identical(previous, state));
     try {
-      final histories = await w8.listReadingHistory(
-        offset: 0,
-        limit: 100,
-        source: source,
-      );
+      final histories = await w8.listAllReadingHistory(offset: 0, limit: 200);
       if (!current() || listEquals(previous?.histories, histories)) return;
-      _loadedSource = source;
       _loadedRevision = revision;
       emit(HistoryLoaded(histories));
     } catch (e) {

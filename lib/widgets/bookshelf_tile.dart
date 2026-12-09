@@ -15,6 +15,7 @@ class BookshelfTile extends StatelessWidget {
     required this.cover,
     this.folder = false,
     this.showSource = false,
+    this.showTypeBadge = true,
     this.sourceLabel,
     this.unreadCount,
     this.selected = false,
@@ -24,7 +25,7 @@ class BookshelfTile extends StatelessWidget {
 
   final String title;
   final Widget cover;
-  final bool folder, showSource, selected;
+  final bool folder, showSource, showTypeBadge, selected;
   final String? sourceLabel;
   final int? unreadCount;
   final VoidCallback? onTap, onLongPress;
@@ -60,24 +61,25 @@ class BookshelfTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       cover,
-                      PositionedDirectional(
-                        bottom: 1,
-                        end: 1,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: SizedBox.square(
-                            dimension: 23,
-                            child: ShelfIcon(
-                              folder ? ShelfSymbol.folder : ShelfSymbol.book,
-                              size: 15,
-                              color: colors.onPrimary,
+                      if (showTypeBadge)
+                        PositionedDirectional(
+                          bottom: 1,
+                          end: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: SizedBox.square(
+                              dimension: 23,
+                              child: ShelfIcon(
+                                folder ? ShelfSymbol.folder : ShelfSymbol.book,
+                                size: 15,
+                                color: colors.onPrimary,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                       if (count > 0)
                         Positioned(
                           top: 0,

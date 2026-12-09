@@ -220,8 +220,10 @@ class ComicLibraryService {
   final _bookmarks = <String, ComicBookmark>{};
   final _history = <String, ComicProgress>{};
   final _pageBookmarks = <String, ComicPageBookmark>{};
-  Future<void> _queue = Future<void>.value();
+  Future<void>? _queue;
   Future<void>? _loading;
+  bool _loaded = false;
+  Object? _loadError;
 
   List<ComicBookmark> get bookmarks {
     final result =
@@ -266,71 +268,95 @@ class ComicLibraryService {
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
       );
 
-  Future<void> ensureLoaded() => _loading ??= _load();
+  Future<void> ensureLoaded() {
+    if (_loaded) return Future<void>.value();
+    if (_loadError != null) return Future<void>.error(_loadError!);
+    return _loading ??= _load();
+  }
 
   Future<void> _load() async {
-    final raw = await _store.read();
-    if (raw == null || raw.trim().isEmpty) return;
     try {
-      final data = jsonDecode(raw);
-      if (data is! Map) {
-        throw const FormatException('library root is not an object');
-      }
-      final bookmarks = data['bookmarks'];
-      if (bookmarks is Map) {
-        for (final entry in bookmarks.entries) {
-          final value = entry.value;
-          if (value is Map) {
-            final bookmark = ComicBookmark.fromJson(
-              Map<String, dynamic>.from(value),
-            );
-            _bookmarks[entry.key.toString()] = bookmark;
+      final raw = await _store.read();
+      if (raw != null && raw.trim().isNotEmpty) {
+        try {
+          final data = jsonDecode(raw);
+          if (data is! Map) {
+            throw const FormatException('library root is not an object');
           }
-        }
-      }
-      final history = data['history'];
-      if (history is Map) {
-        for (final entry in history.entries) {
-          final value = entry.value;
-          if (value is Map) {
-            final progress = ComicProgress.fromJson(
-              Map<String, dynamic>.from(value),
-            );
-            if (progress.comicId.isNotEmpty) {
-              _history[progress.comicId] = progress;
+          final bookmarks = data['bookmarks'];
+          if (bookmarks is Map) {
+            for (final entry in bookmarks.entries) {
+              final value = entry.value;
+              if (value is Map) {
+                final bookmark = ComicBookmark.fromJson(
+                  Map<String, dynamic>.from(value),
+                );
+                _bookmarks[entry.key.toString()] = bookmark;
+              }
             }
           }
-        }
-      }
-      final pageBookmarks = data['page_bookmarks'];
-      if (pageBookmarks is Map) {
-        for (final value in pageBookmarks.values) {
-          if (value is! Map || value['location'] is! Map) continue;
-          final bookmark = ComicPageBookmark.fromJson(
-            Map<String, dynamic>.from(value),
-          );
-          final loc = bookmark.location;
-          if (loc.comicId.isEmpty ||
-              loc.chapterId.isEmpty ||
-              loc.pageIndex < 0 ||
-              (loc.pageCount > 0 && loc.pageIndex >= loc.pageCount)) {
-            continue;
+          final history = data['history'];
+          if (history is Map) {
+            for (final entry in history.entries) {
+              final value = entry.value;
+              if (value is Map) {
+                final progress = ComicProgress.fromJson(
+                  Map<String, dynamic>.from(value),
+                );
+                if (progress.comicId.isNotEmpty) {
+                  _history[progress.comicId] = progress;
+                }
+              }
+            }
           }
-          _pageBookmarks[bookmark.key] = bookmark;
+          final pageBookmarks = data['page_bookmarks'];
+          if (pageBookmarks is Map) {
+            for (final value in pageBookmarks.values) {
+              if (value is! Map || value['location'] is! Map) continue;
+              final bookmark = ComicPageBookmark.fromJson(
+                Map<String, dynamic>.from(value),
+              );
+              final loc = bookmark.location;
+              if (loc.comicId.isEmpty ||
+                  loc.chapterId.isEmpty ||
+                  loc.pageIndex < 0 ||
+                  (loc.pageCount > 0 && loc.pageIndex >= loc.pageCount)) {
+                continue;
+              }
+              _pageBookmarks[bookmark.key] = bookmark;
+            }
+          }
+        } catch (error) {
+          throw ComicException(
+            '本机漫画书架数据无法读取，未覆盖原文件。',
+            kind: ComicFailureKind.storage,
+            cause: error,
+          );
         }
       }
+      _loaded = true;
     } catch (error) {
-      throw ComicException(
-        '本机漫画书架数据无法读取，未覆盖原文件。',
-        kind: ComicFailureKind.storage,
-        cause: error,
-      );
+      _loadError = error;
+      rethrow;
+    } finally {
+      _loading = null;
     }
   }
 
   Future<void> _mutate(Future<void> Function() action) {
-    final next = _queue.then((_) => ensureLoaded()).then((_) => action());
-    _queue = next.catchError((Object _) {});
+    final previous = _queue;
+    final next =
+        previous == null
+            ? Future<void>.sync(() async {
+              await ensureLoaded();
+              await action();
+            })
+            : previous.then((_) => ensureLoaded()).then((_) => action());
+    late final Future<void> tail;
+    tail = next.catchError((Object _) {}).whenComplete(() {
+      if (identical(_queue, tail)) _queue = null;
+    });
+    _queue = tail;
     return next;
   }
 
@@ -440,8 +466,10 @@ class ComicLibraryService {
 
   Future<void> close() async {
     try {
-      await _queue;
-      await _loading;
+      final pending = _queue;
+      if (pending != null) await pending;
+      final loading = _loading;
+      if (loading != null) await loading;
     } catch (_) {
       // The caller still owns the object; a failed load must not hang teardown.
     }

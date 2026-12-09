@@ -20,9 +20,14 @@ import 'comic_routes.dart';
 /// Remote cloud shelf remains accessible from [ComicAccountPage] rather than a
 /// split bookshelf toggle.
 class ComicBookshelfView extends StatelessWidget {
-  const ComicBookshelfView({super.key, required this.repository});
+  const ComicBookshelfView({
+    super.key,
+    required this.repository,
+    this.showSource = false,
+  });
 
   final ComicRepository repository;
+  final bool showSource;
 
   @override
   Widget build(BuildContext context) {
@@ -53,8 +58,13 @@ class ComicBookshelfView extends StatelessWidget {
               sliver: SliverGrid(
                 delegate: SliverChildBuilderDelegate((context, index) {
                   final item = local[index].comic;
+                  final sourceLabel =
+                      repository.config.site.displayName.isNotEmpty
+                          ? repository.config.site.displayName
+                          : item.site.displayName;
                   return ComicCoverCard(
                     comic: item,
+                    subtitle: showSource ? sourceLabel : '',
                     onTap:
                         (heroTag) => openComicDetail(
                           context,
@@ -145,10 +155,18 @@ class ComicHistoryView extends StatelessWidget {
                   ),
           itemCount: history.length,
           itemBuilder: (context, index) {
-            return _ComicHistoryItem(
+            return ComicHistoryEntryCard(
               key: ValueKey('comic-history-${history[index].comicId}'),
-              repository: repository,
               entry: history[index],
+              sourceLabel:
+                  repository.config.site.displayName.isNotEmpty
+                      ? repository.config.site.displayName
+                      : history[index].site.displayName,
+              resolveRepository: () async => repository,
+              onDelete: () async {
+                await repository.removeHistory(history[index].comicId);
+                ComicWorkspaceController.instance.notifyLibraryChanged();
+              },
             );
           },
         );
@@ -157,15 +175,19 @@ class ComicHistoryView extends StatelessWidget {
   }
 }
 
-class _ComicHistoryItem extends StatelessWidget {
-  const _ComicHistoryItem({
+class ComicHistoryEntryCard extends StatelessWidget {
+  const ComicHistoryEntryCard({
     super.key,
-    required this.repository,
     required this.entry,
+    required this.resolveRepository,
+    required this.onDelete,
+    this.sourceLabel,
   });
 
-  final ComicRepository repository;
   final ComicProgress entry;
+  final String? sourceLabel;
+  final Future<ComicRepository?> Function() resolveRepository;
+  final Future<void> Function() onDelete;
 
   String get _capsuleLabel {
     final chapter = entry.chapterName.trim();
@@ -174,8 +196,44 @@ class _ComicHistoryItem extends StatelessWidget {
     return chapter.isEmpty ? pagePart : '$chapter · $pagePart';
   }
 
+  Future<void> _openDetail(BuildContext context, ComicSummary summary) async {
+    try {
+      final repository = await resolveRepository();
+      if (!context.mounted) return;
+      if (repository == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('该漫画源已移除，请重新导入后查看')));
+        return;
+      }
+      await openComicDetail(
+        context,
+        repository: repository,
+        comic: summary,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('加载失败: $e'),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.only(bottom: 16),
+        ),
+      );
+    }
+  }
+
   Future<void> _resumeChapter(BuildContext context) async {
     try {
+      final repository = await resolveRepository();
+      if (!context.mounted) return;
+      if (repository == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('该漫画源已移除，请重新导入后查看')));
+        return;
+      }
       final detail = await repository.detail(entry.comicId);
       final groupId =
           detail.groups.containsKey(entry.groupId)
@@ -215,6 +273,10 @@ class _ComicHistoryItem extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
     final capsuleLabel = _capsuleLabel;
+    final resolvedSourceLabel =
+        (sourceLabel != null && sourceLabel!.isNotEmpty)
+            ? sourceLabel!
+            : entry.site.displayName;
     final summary = ComicSummary(
       site: entry.site,
       pathWord: entry.comicId,
@@ -227,12 +289,7 @@ class _ComicHistoryItem extends StatelessWidget {
       clipBehavior: usesMaterialYou ? Clip.antiAlias : Clip.none,
       pressFeedback: true,
       child: InkWell(
-        onTap:
-            () => openComicDetail(
-              context,
-              repository: repository,
-              comic: summary,
-            ),
+        onTap: () => unawaited(_openDetail(context, summary)),
         onLongPress: () {
           showAdaptiveDialog<void>(
             context: context,
@@ -248,8 +305,7 @@ class _ComicHistoryItem extends StatelessWidget {
                     AppButton.text(
                       onPressed: () async {
                         Navigator.pop(dialogContext);
-                        await repository.removeHistory(entry.comicId);
-                        ComicWorkspaceController.instance.notifyLibraryChanged();
+                        await onDelete();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -292,7 +348,7 @@ class _ComicHistoryItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '来源：${entry.site.displayName}',
+                      '来源：$resolvedSourceLabel',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 4),

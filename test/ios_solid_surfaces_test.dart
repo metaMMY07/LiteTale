@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/cubits/api_host_cubit.dart';
+import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/pages/auth_cubit.dart';
 import 'package:wild/pages/home/about_page.dart';
 import 'package:wild/pages/home/bookshelf_cubit.dart';
@@ -23,7 +24,10 @@ import 'package:wild/settings/settings_preferences.dart';
 import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/settings/source_settings_page.dart';
 import 'package:wild/sources/book_source.dart';
+import 'package:wild/sources/source_api.dart'
+    show bookshelfSelectedSource, historySelectedSource;
 import 'package:wild/src/rust/api/wenku8.dart' show ReadingHistory;
+import 'package:wild/src/rust/frb_generated.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
 import 'package:wild/theme/ios_glass_theme.dart';
@@ -1758,6 +1762,20 @@ void main() {
   testWidgets(
     'bookshelf source filter matches the neutral Discover glass capsule and still filters sources',
     (tester) async {
+      final prevSource = activeSource.value;
+      final prevShelf = bookshelfSelectedSource.value;
+      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      addTearDown(() {
+        activeSource.value = prevSource;
+        bookshelfSelectedSource.value = prevShelf;
+        ComicWorkspaceController.instance.setComicMode(prevComicMode);
+      });
+      activeSource.value = SourceId.wenku8;
+      bookshelfSelectedSource.value = SourceId.wenku8.name;
+      ComicWorkspaceController.instance.setComicMode(false);
+      RustLib.initMock(api: _FakeSourceDb());
+      addTearDown(RustLib.dispose);
+
       final semantics = tester.ensureSemantics();
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1775,6 +1793,7 @@ void main() {
             accent: const Color(0xFF5E5CE6),
           ),
         ]) {
+          bookshelfSelectedSource.value = SourceId.wenku8.name;
           final shelf = BookshelfCubit(
             scope: () => 0,
             localSources: () => const [SourceId.lnovel],
@@ -1843,7 +1862,7 @@ void main() {
             Size(AppleGlassSourceGeometry.widthFor(390), 44),
           );
           expect(tester.getTopLeft(capsuleFinder).dx, 8);
-          expect(menu.selected, 'all');
+          expect(menu.selected, SourceId.wenku8.name);
           expect(
             find.descendant(of: find.byType(AppBar), matching: capsuleFinder),
             findsOneWidget,
@@ -1889,7 +1908,7 @@ void main() {
           );
           final filterLabel = find.descendant(
             of: capsuleFinder,
-            matching: find.text('全部书源'),
+            matching: find.text(SourceId.wenku8.label),
           );
           final line = tester.renderObject<RenderParagraph>(filterLabel);
           expect(line.didExceedMaxLines, isFalse);
@@ -1907,12 +1926,41 @@ void main() {
             isTrue,
             reason: config.name,
           );
-          expect(semNode.label, '书架筛选，当前全部书源', reason: config.name);
+          expect(
+            semNode.label,
+            '书架筛选，当前${SourceId.wenku8.label}',
+            reason: config.name,
+          );
 
           // The native menu has a checked-popup fallback on non-iOS test hosts.
           await tester.tap(capsuleFinder);
           await tester.pumpAndSettle();
-          expect(find.text(SourceId.wenku8.label), findsWidgets);
+          expect(find.text('全部书源'), findsWidgets);
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is CheckedPopupMenuItem<String> &&
+                  widget.value == 'all',
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.descendant(
+              of: capsuleFinder,
+              matching: find.text('全部书源'),
+            ),
+            findsOneWidget,
+            reason: config.name,
+          );
+          expect(
+            tester.getSemantics(fallbackPill).label,
+            '书架筛选，当前全部书源',
+            reason: config.name,
+          );
+
+          await tester.tap(capsuleFinder);
+          await tester.pumpAndSettle();
           await tester.tap(
             find.byWidgetPredicate(
               (widget) =>
@@ -2319,7 +2367,11 @@ void main() {
     'iOS HistoryPage omits the single-segment source slider and its height across online sources',
     (tester) async {
       final previousSource = activeSource.value;
-      addTearDown(() => activeSource.value = previousSource);
+      final prevHistory = historySelectedSource.value;
+      addTearDown(() {
+        activeSource.value = previousSource;
+        historySelectedSource.value = prevHistory;
+      });
 
       final items = [
         const ReadingHistory(
@@ -2335,16 +2387,75 @@ void main() {
           cover: '',
           author: '羽田宇佐',
         ),
+        const ReadingHistory(
+          novelId: 'bili:1',
+          novelName: '无职转生',
+          volumeId: 'v-1',
+          volumeName: '第一卷',
+          chapterId: 'c-1',
+          chapterTitle: '第1话',
+          lastReadAt: 1733188310000,
+          progressPage: 1,
+          progress: 0,
+          cover: '',
+          author: '作者乙',
+        ),
+        const ReadingHistory(
+          novelId: 'lnv:1',
+          novelName: '轻小说百科测试',
+          volumeId: 'v-1',
+          volumeName: '第一卷',
+          chapterId: 'c-2',
+          chapterTitle: '第2话',
+          lastReadAt: 1733188300000,
+          progressPage: 1,
+          progress: 0,
+          cover: '',
+          author: '作者丙',
+        ),
+        const ReadingHistory(
+          novelId: '1',
+          novelName: '文库8测试',
+          volumeId: 'v-1',
+          volumeName: '第一卷',
+          chapterId: 'c-3',
+          chapterTitle: '第3话',
+          lastReadAt: 1733188290000,
+          progressPage: 1,
+          progress: 0,
+          cover: '',
+          author: '作者丁',
+        ),
+        const ReadingHistory(
+          novelId: 'src:sfacg_public:1',
+          novelName: 'SF测试',
+          volumeId: 'v-1',
+          volumeName: '第一卷',
+          chapterId: 'c-4',
+          chapterTitle: '第4话',
+          lastReadAt: 1733188280000,
+          progressPage: 1,
+          progress: 0,
+          cover: '',
+          author: '作者戊',
+        ),
       ];
 
-      for (final source in [
-        SourceId.huanmeng,
-        SourceId.bili,
-        SourceId.lnovel,
-        SourceId.wenku8,
-        SourceId.rule('sfacg_public', label: 'SF轻小说（公开目录）'),
-      ]) {
-        activeSource.value = source;
+      final sfRule = SourceId.rule('sfacg_public', label: 'SF轻小说（公开目录）');
+      SourceId.registerRules([sfRule]);
+      addTearDown(() => SourceId.registerRules(const []));
+
+      final cases = [
+        (source: SourceId.huanmeng, novelId: 'hm:1'),
+        (source: SourceId.bili, novelId: 'bili:1'),
+        (source: SourceId.lnovel, novelId: 'lnv:1'),
+        (source: SourceId.wenku8, novelId: '1'),
+        (source: sfRule, novelId: 'src:sfacg_public:1'),
+      ];
+
+      for (final testCase in cases) {
+        final source = testCase.source;
+        historySelectedSource.value = source.name;
         final historyCubit = _SeededHistoryCubit(items);
         addTearDown(historyCubit.close);
 
@@ -2361,7 +2472,20 @@ void main() {
         await tester.pump();
 
         expect(find.text('阅读历史'), findsOneWidget, reason: source.name);
-        expect(find.text(source.label), findsNothing, reason: source.name);
+        final historySwitch = find.byKey(const ValueKey('history-source-switch'));
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: historySwitch),
+          findsOneWidget,
+          reason: source.name,
+        );
+        expect(
+          find.descendant(
+            of: historySwitch,
+            matching: find.text(source.label),
+          ),
+          findsOneWidget,
+          reason: source.name,
+        );
         expect(
           find.byType(CupertinoSlidingSegmentedControl<dynamic>),
           findsNothing,
@@ -2375,7 +2499,7 @@ void main() {
         final appBar = tester.widget<AppBar>(find.byType(AppBar));
         expect(appBar.bottom, isNull, reason: source.name);
         expect(
-          find.byKey(const ValueKey('history-chapter-capsule-hm:1')),
+          find.byKey(ValueKey('history-chapter-capsule-${testCase.novelId}')),
           findsOneWidget,
           reason: source.name,
         );
@@ -2384,4 +2508,12 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
+}
+
+class _FakeSourceDb extends Fake implements RustLibApi {
+  @override
+  Future<void> crateApiDatabaseSaveProperty({
+    required String key,
+    required String value,
+  }) async {}
 }

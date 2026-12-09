@@ -96,27 +96,38 @@ class ComicSourceRegistry extends ChangeNotifier {
   final RuleSourceRegistry _novelRegistry;
   final _entries = <ImportedComicSource>[];
   Future<void>? _loading;
+  bool _loaded = false;
   Future<void> _writes = Future.value();
   List<ImportedComicSource> get entries => List.unmodifiable(_entries);
   Future<Directory> get directory async =>
       _directory ??= Directory(
         '${(await getApplicationSupportDirectory()).path}/litetale_comics/sources',
       );
-  Future<void> ensureLoaded() => _loading ??= _load();
+  Future<void> ensureLoaded() {
+    if (_loaded) return Future<void>.value();
+    return _loading ??= _load();
+  }
+
   Future<void> _load() async {
-    final file = File('${(await directory).path}/index.json');
-    if (!await file.exists()) return;
-    final values = jsonDecode(await file.readAsString());
-    if (values is! List) throw const FormatException('漫画源索引格式错误');
-    for (final value in values.whereType<Map>()) {
-      final entry = ImportedComicSource.fromJson(value);
-      if (_validKey(entry.key) &&
-          {'venera', 'pixiv'}.contains(entry.kind) &&
-          !_entries.any((e) => e.identity == entry.identity)) {
-        _entries.add(entry);
+    try {
+      final file = File('${(await directory).path}/index.json');
+      if (await file.exists()) {
+        final values = jsonDecode(await file.readAsString());
+        if (values is! List) throw const FormatException('漫画源索引格式错误');
+        for (final value in values.whereType<Map>()) {
+          final entry = ImportedComicSource.fromJson(value);
+          if (_validKey(entry.key) &&
+              {'venera', 'pixiv'}.contains(entry.kind) &&
+              !_entries.any((e) => e.identity == entry.identity)) {
+            _entries.add(entry);
+          }
+        }
+        notifyListeners();
       }
+      _loaded = true;
+    } finally {
+      _loading = null;
     }
-    notifyListeners();
   }
 
   bool _validKey(String key) => RegExp(r'^[A-Za-z0-9_-]{1,80}$').hasMatch(key);
