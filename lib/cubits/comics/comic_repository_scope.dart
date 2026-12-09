@@ -40,6 +40,38 @@ class ComicReaderSettings {
   );
 }
 
+class AllComicShelfEntry {
+  const AllComicShelfEntry({
+    required this.sourceValue,
+    required this.sourceLabel,
+    required this.bookmark,
+    this.repository,
+  });
+
+  final String sourceValue;
+  final String sourceLabel;
+  final ComicBookmark bookmark;
+  final ComicRepository? repository;
+
+  String get key => 'comic:${bookmark.comic.site.id}:${bookmark.comic.pathWord}';
+}
+
+class AllComicHistoryEntry {
+  const AllComicHistoryEntry({
+    required this.sourceValue,
+    required this.sourceLabel,
+    required this.progress,
+    this.repository,
+  });
+
+  final String sourceValue;
+  final String sourceLabel;
+  final ComicProgress progress;
+  final ComicRepository? repository;
+
+  String get key => 'comic-history:${progress.site.id}:${progress.comicId}';
+}
+
 /// Shared coordinator for the CopyManga feature slice.
 ///
 /// Allows tests to inject an in-memory [ComicRepository] while production lazily
@@ -58,6 +90,14 @@ class ComicWorkspaceController {
       ValueNotifier<ComicReaderSettings>(const ComicReaderSettings());
 
   final SourceSessionAuthority sessionAuthority = SourceSessionAuthority();
+  Future<ComicRepository?> Function(String sourceValue)? sourceRepositoryOpener;
+  Future<List<AllComicShelfEntry>> Function()? importedBookmarksLoader;
+  Future<void> Function(String sourceValue, String comicId)?
+  importedBookmarkRemover;
+  Future<List<AllComicHistoryEntry>> Function()? importedHistoryLoader;
+  Future<void> Function(String sourceValue, String comicId)?
+  importedHistoryRemover;
+  Future<void> Function(String sourceValue)? importedHistoryClearer;
   ComicRepository? _repository;
   ComicRepository? _copyRepository;
   Future<ComicRepository>? _opening;
@@ -175,6 +215,18 @@ class ComicWorkspaceController {
 
   Future<ComicRepository> _openDefault() async {
     try {
+      final target = selectedSource.value;
+      if (target != 'comics:copy') {
+        final opened = await sourceRepositoryOpener?.call(target);
+        if (opened != null) {
+          if (_repository == null) {
+            _repository = opened;
+            libraryRevision.value++;
+          }
+          return _repository!;
+        }
+        selectedSource.value = 'comics:copy';
+      }
       final repo = await ensureCopyRepository();
       if (_repository == null) {
         _repository = repo;
@@ -184,6 +236,316 @@ class ComicWorkspaceController {
     } finally {
       _opening = null;
     }
+  }
+
+  List<AllComicShelfEntry> peekOpenBookmarks() {
+    final seenSites = <String>{};
+    final byKey = <String, AllComicShelfEntry>{};
+
+    void addRepo(ComicRepository repo) {
+      final siteId = repo.config.site.id;
+      final sourceValue = 'comics:$siteId';
+      final sourceLabel = repo.config.site.displayName;
+      seenSites.add(siteId);
+      for (final bookmark in repo.bookmarks) {
+        final entry = AllComicShelfEntry(
+          sourceValue: sourceValue,
+          sourceLabel: sourceLabel,
+          bookmark: bookmark,
+          repository: repo,
+        );
+        byKey[entry.key] = entry;
+      }
+    }
+
+    if (_repository case final repo?) {
+      addRepo(repo);
+    }
+    if (_copyRepository case final copyRepo?
+        when !identical(copyRepo, _repository)) {
+      addRepo(copyRepo);
+    }
+    final result =
+        byKey.values.toList()..sort(
+          (a, b) => b.bookmark.createdAt.compareTo(a.bookmark.createdAt),
+        );
+    return result;
+  }
+
+  Future<List<AllComicShelfEntry>> loadAllBookmarks() async {
+    final seenSites = <String>{};
+    final byKey = <String, AllComicShelfEntry>{};
+
+    void addRepo(ComicRepository repo) {
+      final siteId = repo.config.site.id;
+      final sourceValue = 'comics:$siteId';
+      final sourceLabel = repo.config.site.displayName;
+      seenSites.add(siteId);
+      for (final bookmark in repo.bookmarks) {
+        final entry = AllComicShelfEntry(
+          sourceValue: sourceValue,
+          sourceLabel: sourceLabel,
+          bookmark: bookmark,
+          repository: repo,
+        );
+        byKey[entry.key] = entry;
+      }
+    }
+
+    if (_repository case final repo?) {
+      addRepo(repo);
+    }
+    if (_copyRepository case final copyRepo?
+        when !identical(copyRepo, _repository)) {
+      addRepo(copyRepo);
+    }
+    if (!seenSites.contains(ComicSite.copy.id)) {
+      try {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        for (final bookmark in service.bookmarks) {
+          final entry = AllComicShelfEntry(
+            sourceValue: 'comics:${ComicSite.copy.id}',
+            sourceLabel: ComicSite.copy.displayName,
+            bookmark: bookmark,
+          );
+          byKey.putIfAbsent(entry.key, () => entry);
+        }
+      } catch (_) {
+        // Ignore when app support storage is unavailable (e.g. unit tests).
+      }
+    }
+    try {
+      final imported =
+          await importedBookmarksLoader?.call() ?? const <AllComicShelfEntry>[];
+      for (final entry in imported) {
+        if (!byKey.containsKey(entry.key) &&
+            !seenSites.contains(entry.bookmark.comic.site.id)) {
+          byKey[entry.key] = entry;
+        }
+      }
+    } catch (_) {
+      // Ignore when imported source metadata/storage is unavailable.
+    }
+
+    final result =
+        byKey.values.toList()..sort(
+          (a, b) => b.bookmark.createdAt.compareTo(a.bookmark.createdAt),
+        );
+    return result;
+  }
+
+  Future<void> removeBookmarkForSource(
+    String sourceValue,
+    String comicId,
+  ) async {
+    if (_repository != null &&
+        'comics:${_repository!.config.site.id}' == sourceValue) {
+      await _repository!.removeBookmark(comicId);
+      notifyLibraryChanged();
+      return;
+    }
+    if (sourceValue == 'comics:copy') {
+      if (_copyRepository case final copyRepo?) {
+        await copyRepo.removeBookmark(comicId);
+      } else {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        await service.removeBookmark(comicId);
+      }
+      notifyLibraryChanged();
+      return;
+    }
+    await importedBookmarkRemover?.call(sourceValue, comicId);
+    notifyLibraryChanged();
+  }
+
+  List<AllComicHistoryEntry> peekOpenHistory() {
+    final byKey = <String, AllComicHistoryEntry>{};
+
+    void addRepo(ComicRepository repo) {
+      final siteId = repo.config.site.id;
+      final sourceValue = 'comics:$siteId';
+      final sourceLabel = repo.config.site.displayName;
+      for (final progress in repo.history) {
+        final entry = AllComicHistoryEntry(
+          sourceValue: sourceValue,
+          sourceLabel: sourceLabel,
+          progress: progress,
+          repository: repo,
+        );
+        byKey[entry.key] = entry;
+      }
+    }
+
+    if (_repository case final repo?) {
+      addRepo(repo);
+    }
+    if (_copyRepository case final copyRepo?
+        when !identical(copyRepo, _repository)) {
+      addRepo(copyRepo);
+    }
+    final result =
+        byKey.values.toList()..sort(
+          (a, b) => b.progress.updatedAt.compareTo(a.progress.updatedAt),
+        );
+    return result;
+  }
+
+  Future<List<AllComicHistoryEntry>> loadAllHistory() async {
+    final seenSites = <String>{};
+    final byKey = <String, AllComicHistoryEntry>{};
+
+    void addRepo(ComicRepository repo) {
+      final siteId = repo.config.site.id;
+      final sourceValue = 'comics:$siteId';
+      final sourceLabel = repo.config.site.displayName;
+      seenSites.add(siteId);
+      for (final progress in repo.history) {
+        final entry = AllComicHistoryEntry(
+          sourceValue: sourceValue,
+          sourceLabel: sourceLabel,
+          progress: progress,
+          repository: repo,
+        );
+        byKey[entry.key] = entry;
+      }
+    }
+
+    if (_repository case final repo?) {
+      addRepo(repo);
+    }
+    if (_copyRepository case final copyRepo?
+        when !identical(copyRepo, _repository)) {
+      addRepo(copyRepo);
+    }
+    if (!seenSites.contains(ComicSite.copy.id)) {
+      try {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        for (final progress in service.history) {
+          final entry = AllComicHistoryEntry(
+            sourceValue: 'comics:${ComicSite.copy.id}',
+            sourceLabel: ComicSite.copy.displayName,
+            progress: progress,
+          );
+          byKey.putIfAbsent(entry.key, () => entry);
+        }
+      } catch (_) {
+        // Ignore when app support storage is unavailable (e.g. unit tests).
+      }
+    }
+    try {
+      final imported =
+          await importedHistoryLoader?.call() ??
+          const <AllComicHistoryEntry>[];
+      for (final entry in imported) {
+        if (!byKey.containsKey(entry.key) &&
+            !seenSites.contains(entry.progress.site.id)) {
+          byKey[entry.key] = entry;
+        }
+      }
+    } catch (_) {
+      // Ignore when imported source metadata/storage is unavailable.
+    }
+
+    final result =
+        byKey.values.toList()..sort(
+          (a, b) => b.progress.updatedAt.compareTo(a.progress.updatedAt),
+        );
+    return result;
+  }
+
+  Future<void> removeHistoryForSource(
+    String sourceValue,
+    String comicId,
+  ) async {
+    if (_repository != null &&
+        'comics:${_repository!.config.site.id}' == sourceValue) {
+      await _repository!.removeHistory(comicId);
+      notifyLibraryChanged();
+      return;
+    }
+    if (sourceValue == 'comics:copy') {
+      if (_copyRepository case final copyRepo?) {
+        await copyRepo.removeHistory(comicId);
+      } else {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        await service.removeHistory(comicId);
+      }
+      notifyLibraryChanged();
+      return;
+    }
+    await importedHistoryRemover?.call(sourceValue, comicId);
+    notifyLibraryChanged();
+  }
+
+  Future<void> clearHistoryForSource(String sourceValue) async {
+    if (_repository != null &&
+        'comics:${_repository!.config.site.id}' == sourceValue) {
+      await _repository!.clearHistory();
+      notifyLibraryChanged();
+      return;
+    }
+    if (sourceValue == 'comics:copy') {
+      if (_copyRepository case final copyRepo?) {
+        await copyRepo.clearHistory();
+      } else {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        await service.clearHistory();
+      }
+      notifyLibraryChanged();
+      return;
+    }
+    await importedHistoryClearer?.call(sourceValue);
+    notifyLibraryChanged();
+  }
+
+  Future<void> clearAllComicHistory() async {
+    var clearedCopy = false;
+    if (_repository case final repo?) {
+      if (repo.config.site == ComicSite.copy) clearedCopy = true;
+      await repo.clearHistory();
+    }
+    if (_copyRepository case final copyRepo?
+        when !identical(copyRepo, _repository)) {
+      clearedCopy = true;
+      await copyRepo.clearHistory();
+    }
+    if (!clearedCopy) {
+      try {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        await service.clearHistory();
+      } catch (_) {
+        // Ignore when app support storage is unavailable (e.g. unit tests).
+      }
+    }
+    try {
+      await importedHistoryClearer?.call('all');
+    } catch (_) {
+      // Ignore when imported source storage is unavailable.
+    }
+    notifyLibraryChanged();
+  }
+
+  Future<ComicRepository?> openRepositoryForSource(String sourceValue) async {
+    if (_repository != null &&
+        'comics:${_repository!.config.site.id}' == sourceValue) {
+      return _repository;
+    }
+    if (sourceValue == 'comics:copy') {
+      return ensureCopyRepository();
+    }
+    return sourceRepositoryOpener?.call(sourceValue);
   }
 
   /// Replaces the shared repository for isolated UI/integration tests.
