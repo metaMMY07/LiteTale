@@ -208,7 +208,8 @@ void main() {
     (tester) async {
       final prevSource = activeSource.value;
       final prevShelf = api.bookshelfSelectedSource.value;
-      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      final prevComicMode =
+          ComicWorkspaceController.instance.comicModeActive.value;
       addTearDown(() {
         activeSource.value = prevSource;
         api.bookshelfSelectedSource.value = prevShelf;
@@ -289,7 +290,8 @@ void main() {
     (tester) async {
       final prevSource = activeSource.value;
       final prevShelf = api.bookshelfSelectedSource.value;
-      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      final prevComicMode =
+          ComicWorkspaceController.instance.comicModeActive.value;
       addTearDown(() {
         activeSource.value = prevSource;
         api.bookshelfSelectedSource.value = prevShelf;
@@ -350,9 +352,13 @@ void main() {
       }
 
       Future<void> button(String label) => press(find.byTooltip(label));
+      Finder folderInput() => find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.hintText == '请输入文件夹名称',
+      );
       Future<void> folder(String name) async {
         await button('新建文件夹');
-        await tester.enterText(find.byType(TextField), name);
+        await tester.enterText(folderInput(), name);
         await tester.pump();
         await press(find.text('创建文件夹'));
       }
@@ -379,7 +385,7 @@ void main() {
       await press(folderTile('共读'));
       expect(book('幻梦书目'), findsOneWidget);
       await button('重命名文件夹');
-      await tester.enterText(find.byType(TextField), '共读续');
+      await tester.enterText(folderInput(), '共读续');
       await tester.pump();
       await press(find.text('确认重命名'));
       expect(find.text('共读续'), findsOneWidget);
@@ -433,7 +439,8 @@ void main() {
     (tester) async {
       final prevSource = activeSource.value;
       final prevShelf = api.bookshelfSelectedSource.value;
-      final prevComicMode = ComicWorkspaceController.instance.comicModeActive.value;
+      final prevComicMode =
+          ComicWorkspaceController.instance.comicModeActive.value;
       addTearDown(() {
         activeSource.value = prevSource;
         api.bookshelfSelectedSource.value = prevShelf;
@@ -498,7 +505,18 @@ void main() {
       final viewport = tester.getRect(find.byType(CustomScrollView));
       expect(viewport.bottom, greaterThan(capsule.bottom));
       final position =
-          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+          tester
+              .state<ScrollableState>(
+                find.descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is Scrollable &&
+                        widget.axisDirection == AxisDirection.down,
+                  ),
+                ),
+              )
+              .position;
       await tester.dragFrom(
         Offset(capsule.left / 2, capsule.center.dy),
         const Offset(0, -180),

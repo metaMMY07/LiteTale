@@ -20,6 +20,8 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
   int _comicLoadRequest = 0;
   bool _openingBook = false;
   bool _movingSelection = false;
+  final _search = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
@@ -35,6 +37,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
 
   @override
   void dispose() {
+    _search.dispose();
     final comics = ComicWorkspaceController.instance;
     bookshelfSelectedSource.removeListener(_onBookshelfSourceChanged);
     sourceRevision.removeListener(_onLibraryOrRepoChanged);
@@ -132,9 +135,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
         state.isLoadingLocalBooks ||
         (state.wenku8Enabled && state.status == BookshelfStatus.initial);
     final effectiveValue =
-        saved == 'all' ||
-                entries.any((e) => e.value == saved) ||
-                stillLoading
+        saved == 'all' || entries.any((e) => e.value == saved) || stillLoading
             ? saved
             : 'all';
     final isAllSources = effectiveValue == 'all';
@@ -152,23 +153,33 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
       sourceEntries: entries,
       comicEntries: _allComicEntries,
     );
-    final wenku8Only = !showingComics && !isAllSources && source == SourceId.wenku8;
+    final wenku8Only =
+        !showingComics && !isAllSources && source == SourceId.wenku8;
     final showWenku8 =
         !showingComics && state.wenku8Enabled && (source == null || wenku8Only);
     final selecting = wenku8Only && state.isSelecting;
+    final query = selecting ? '' : _query.trim().toLowerCase();
     final books =
         showingComics
             ? const <LocalShelfEntry>[]
             : <LocalShelfEntry>[
-              if (showWenku8)
-                for (final book
-                    in wenku8Only
-                        ? state.getCurrentBooks() ?? const <BookcaseItem>[]
-                        : state.wenku8Books)
-                  (book: book, coverUrl: ''),
-              for (final entry in state.localBooks.entries)
-                if (source == null || source == entry.key) ...entry.value,
-            ];
+                  if (showWenku8)
+                    for (final book
+                        in wenku8Only
+                            ? state.getCurrentBooks() ?? const <BookcaseItem>[]
+                            : state.wenku8Books)
+                      (book: book, coverUrl: ''),
+                  for (final entry in state.localBooks.entries)
+                    if (source == null || source == entry.key) ...entry.value,
+                ]
+                .where(
+                  (entry) => _matchesShelfBook(
+                    query,
+                    entry.book.title,
+                    entry.book.author,
+                  ),
+                )
+                .toList();
     final comicEntries =
         isAllSources
             ? _allComicEntries
@@ -177,12 +188,23 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                 .where((entry) => entry.sourceValue == effectiveValue)
                 .toList()
             : const <AllComicShelfEntry>[];
-    final totalItems = books.length + comicEntries.length;
+    final matchingComics =
+        comicEntries
+            .where(
+              (entry) => _matchesShelfBook(
+                query,
+                entry.bookmark.comic.title,
+                entry.bookmark.comic.authorLabel,
+              ),
+            )
+            .toList();
+    final totalItems = books.length + matchingComics.length;
 
     Future<void> refresh() async {
       await Future.wait([
         if (showWenku8) cubit.loadBookcases(),
-        if (!showingComics && !wenku8Only) cubit.loadLocalShelves(refresh: true),
+        if (!showingComics && !wenku8Only)
+          cubit.loadLocalShelves(refresh: true),
         if (isAllSources || showingComics) _loadAllComics(),
       ]);
       await cubit.refreshUnreadCounts();
@@ -192,6 +214,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
       entries: entries,
       selectedValue: selectedValue,
       selectedLabel: selectedLabel,
+      compact: true,
       onSelected: (value) => _onPickSource(cubit, value),
     );
     final groups =
@@ -215,6 +238,12 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('我的书架'),
+        automaticallyImplyLeading: false,
+        leadingWidth: MediaQuery.sizeOf(context).width.clamp(0, 400) * .42,
+        leading: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+          child: filters,
+        ),
         actions: [
           if (supportsLocalEpub && !selecting && !showingComics)
             _shelfLocalLibraryButton(context),
@@ -245,18 +274,22 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
               ),
             AppIconButton(
               icon: const Icon(Icons.select_all),
-              onPressed: cubit.toggleSelectMode,
+              onPressed: () {
+                FocusScope.of(context).unfocus();
+                _search.clear();
+                setState(() => _query = '');
+                cubit.toggleSelectMode();
+              },
             ),
           ],
         ],
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(
-            48 + (groups == null ? 0 : 48) + (isRefreshing ? 3 : 0),
+            (groups == null ? 0 : 48) + (isRefreshing ? 3 : 0),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              filters,
               if (groups != null) groups,
               if (isRefreshing) const LinearProgressIndicator(minHeight: 3),
             ],
@@ -303,6 +336,14 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                         key: PageStorageKey(selectedValue),
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
+                          if (!selecting)
+                            SliverToBoxAdapter(
+                              child: _ShelfSearchField(
+                                controller: _search,
+                                onChanged:
+                                    (value) => setState(() => _query = value),
+                              ),
+                            ),
                           if (showWenku8 &&
                               state.status == BookshelfStatus.initial)
                             SliverToBoxAdapter(
@@ -319,7 +360,9 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                                 padding: const EdgeInsets.all(32),
                                 child: Center(
                                   child:
-                                      showingComics
+                                      query.isNotEmpty && !stillLoading
+                                          ? const Text('未找到匹配的书籍')
+                                          : showingComics
                                           ? (!_comicsLoaded
                                               ? const AppLoadingIndicator()
                                               : const Text('暂无收藏的漫画'))
@@ -345,7 +388,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                                 ) {
                                   if (index >= books.length) {
                                     final comicEntry =
-                                        comicEntries[index - books.length];
+                                        matchingComics[index - books.length];
                                     return ComicCoverCard(
                                       key: ValueKey(comicEntry.key),
                                       comic: comicEntry.bookmark.comic,
@@ -530,14 +573,23 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
   }
 }
 
-Widget _shelfLocalLibraryButton(BuildContext context) => AppButton.textIcon(
-  icon: const Icon(Icons.folder_open_rounded),
-  label: const Text('本地书籍'),
-  onPressed:
-      () => Navigator.of(context).push(
-        HorizontalCoverPageRoute(builder: (_) => const LocalEpubLibraryPage()),
-      ),
-);
+Widget _shelfLocalLibraryButton(BuildContext context) {
+  void openLibrary() => Navigator.of(context).push(
+    HorizontalCoverPageRoute(builder: (_) => const LocalEpubLibraryPage()),
+  );
+  if (MediaQuery.sizeOf(context).width < 600) {
+    return AppIconButton(
+      tooltip: '本地书籍',
+      icon: const Icon(Icons.folder_open_rounded),
+      onPressed: openLibrary,
+    );
+  }
+  return AppButton.textIcon(
+    icon: const Icon(Icons.folder_open_rounded),
+    label: const Text('本地书籍'),
+    onPressed: openLibrary,
+  );
+}
 
 Widget _shelfGroupChips({
   required List<String> labels,

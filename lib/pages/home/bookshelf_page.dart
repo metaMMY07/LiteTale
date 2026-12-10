@@ -92,6 +92,8 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
   _ShelfMode _mode = _ShelfMode.browse;
   _ShelfScope? _editingScope;
   final _selection = <String>{};
+  final _search = TextEditingController();
+  String _query = '';
   bool _busy = false, _openingBook = false;
 
   @override
@@ -113,6 +115,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
 
   @override
   void dispose() {
+    _search.dispose();
     if (widget.folderId == null && widget.initialSource == null) {
       final comics = ComicWorkspaceController.instance;
       bookshelfSelectedSource.removeListener(_onBookshelfSourceChanged);
@@ -204,7 +207,8 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
       sourceEntries: sourceEntries,
       comicEntries: _allComicEntries,
     );
-    final wenku8Only = !showingComics && !isAllSources && source == SourceId.wenku8;
+    final wenku8Only =
+        !showingComics && !isAllSources && source == SourceId.wenku8;
     final showWenku8 =
         !showingComics && state.wenku8Enabled && (source == null || wenku8Only);
     final scope = (
@@ -257,21 +261,49 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
               for (final id in folder?.books ?? const <String>[])
                 if (books.containsKey(id)) id,
             ];
+    final query = editing ? '' : _query.trim().toLowerCase();
+    final searching = query.isNotEmpty;
+    // Search the books inside folders too, without changing their membership
+    // or saved order. Editing always uses the complete, unfiltered shelf.
+    final matchingIds =
+        !searching
+            ? ids
+            : [
+              for (final id in ids)
+                for (final bookId in _organization.folder(id)?.books ?? [id])
+                  if (books[bookId] case final entry?)
+                    if (_matchesShelfBook(
+                      query,
+                      entry.book.title,
+                      entry.book.author,
+                    ))
+                      bookId,
+            ];
     final comicByKey = {for (final entry in visibleComics) entry.key: entry};
+    final comicIds = [
+      for (final entry in visibleComics)
+        if (_matchesShelfBook(
+          query,
+          entry.bookmark.comic.title,
+          entry.bookmark.comic.authorLabel,
+        ))
+          entry.key,
+    ];
     final gridIds =
         showingComics
-            ? [for (final entry in visibleComics) entry.key]
+            ? comicIds
             : isAllSources && mode != _ShelfMode.reorder
-            ? [...ids, for (final entry in visibleComics) entry.key]
-            : ids;
+            ? [...matchingIds, ...comicIds]
+            : matchingIds;
     final selected =
         mode == _ShelfMode.select
             ? gridIds.where(_selection.contains).toSet()
             : <String>{};
     final selectedBooks = selected.where(books.containsKey).toSet();
     final selectedComics = selected.where(comicByKey.containsKey).toSet();
-    final selectedFolders =
-        selected.difference(selectedBooks).difference(selectedComics);
+    final selectedFolders = selected
+        .difference(selectedBooks)
+        .difference(selectedComics);
     final destinations =
         selectedBooks.isEmpty ||
                 selectedFolders.isNotEmpty ||
@@ -355,12 +387,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
           fallbackIcon: apple ? CupertinoIcons.trash : Icons.delete_outline,
           onPressed:
               editAvailable && selected.isNotEmpty
-                  ? () => _delete(
-                    scope,
-                    selectedBooks,
-                    selectedFolders,
-                    {for (final k in selectedComics) comicByKey[k]!},
-                  )
+                  ? () => _delete(scope, selectedBooks, selectedFolders, {
+                    for (final k in selectedComics) comicByKey[k]!,
+                  })
                   : null,
         ),
         AppleGlassAction(
@@ -376,17 +405,18 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         !editing &&
         folderId == null &&
         (sourceEntries.length > 1 || effectiveValue != 'all');
-    final showGroups =
-        showFilters && wenku8Only && state.bookcases.isNotEmpty;
-    final sourceLeading = apple && showFilters;
+    final showGroups = showFilters && wenku8Only && state.bookcases.isNotEmpty;
+    final sourceLeading =
+        !editing && folderId == null && (!apple || showFilters);
     final sourceLeadingWidth =
         sourceLeading
-            ? AppleGlassSourceGeometry.widthFor(
-                  MediaQuery.sizeOf(context).width,
-                ) +
-                AppleGlassSourceGeometry.leadingInset
+            ? apple
+                ? AppleGlassSourceGeometry.widthFor(
+                      MediaQuery.sizeOf(context).width,
+                    ) +
+                    AppleGlassSourceGeometry.leadingInset
+                : MediaQuery.sizeOf(context).width.clamp(0, 400) * .42
             : null;
-    final bottomFilters = showFilters && !apple;
     final refreshing = showWenku8 && state.isRefreshing;
     // The home Scaffold extends under the floating bar and supplies its
     // measured height in MediaQuery. The last row can scroll clear of it.
@@ -403,9 +433,11 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
               8 + MediaQuery.paddingOf(context).bottom,
             );
     final title =
-        folder?.title ?? (folderId == null ? (apple ? '书架' : '我的书架') : '文件夹');
-    final routeScope =
-        '$selectedValue/${scope.group ?? ''}/${folderId ?? ''}';
+        folder?.title ??
+        (folderId == null
+            ? (apple || MediaQuery.sizeOf(context).width < 600 ? '书架' : '我的书架')
+            : '文件夹');
+    final routeScope = '$selectedValue/${scope.group ?? ''}/${folderId ?? ''}';
 
     return IosTopBarScaffold(
       appBar: AppBar(
@@ -416,14 +448,19 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
           style: apple ? iosHomeTitleStyle : null,
         ),
         centerTitle: apple && !editing,
+        titleSpacing:
+            !apple && MediaQuery.sizeOf(context).width < 600 ? 12 : null,
         automaticallyImplyLeading: folderId != null,
         leadingWidth: sourceLeading ? sourceLeadingWidth : null,
         leading:
             sourceLeading
                 ? Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppleGlassSourceGeometry.leadingInset,
-                  ),
+                  padding:
+                      apple
+                          ? const EdgeInsetsDirectional.only(
+                            start: AppleGlassSourceGeometry.leadingInset,
+                          )
+                          : const EdgeInsets.fromLTRB(12, 4, 0, 4),
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: _ShelfSourcePicker(
@@ -475,20 +512,12 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         ],
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(
-            (bottomFilters ? 48 : 0) +
-                (showGroups ? (apple ? 60 : 48) : 0) +
+            (showGroups ? (apple ? 60 : 48) : 0) +
                 (refreshing || _busy ? 3 : 0),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (bottomFilters)
-                _ShelfSourcePicker(
-                  entries: sourceEntries,
-                  selectedValue: selectedValue,
-                  selectedLabel: selectedLabel,
-                  onSelected: _onPickSource,
-                ),
               if (showGroups)
                 Row(
                   children: [
@@ -518,6 +547,13 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
           key: PageStorageKey('bookshelf/$routeScope'),
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            if (!editing)
+              SliverToBoxAdapter(
+                child: _ShelfSearchField(
+                  controller: _search,
+                  onChanged: (value) => setState(() => _query = value),
+                ),
+              ),
             if (!showingComics && _organization.loadFailed)
               SliverToBoxAdapter(
                 child: _notice('书架文件夹暂时无法读取', _organization.load),
@@ -556,7 +592,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                   padding: const EdgeInsets.all(32),
                   child: Center(
                     child:
-                        showingComics
+                        searching && !stillLoading
+                            ? const Text('未找到匹配的书籍')
+                            : showingComics
                             ? (!_comicsLoaded
                                 ? const AppLoadingIndicator()
                                 : const Text('暂无收藏的漫画'))
@@ -598,10 +636,8 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                       final onOpen =
                           _busy || selecting || editing
                               ? null
-                              : (
-                                BookCoverFlight? flight,
-                                Object? heroTag,
-                              ) => _openComic(comicEntry, flight, heroTag);
+                              : (BookCoverFlight? flight, Object? heroTag) =>
+                                  _openComic(comicEntry, flight, heroTag);
                       final onLongPress =
                           _busy || editing
                               ? null
@@ -736,6 +772,11 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
 
   void _setMode(_ShelfScope scope, _ShelfMode mode, {String? selectedId}) =>
       setState(() {
+        if (mode != _ShelfMode.browse) {
+          FocusScope.of(context).unfocus();
+          _search.clear();
+          _query = '';
+        }
         _editingScope = scope;
         _mode = mode;
         _selection.clear();
@@ -1159,7 +1200,10 @@ class _IosShelfComicTileState extends State<_IosShelfComicTile> {
     }
     final animate =
         _animates && widget.entry.bookmark.comic.coverUrl.isNotEmpty;
-    onOpen(animate ? _coverFlight.capture() : null, animate ? _coverFlight.tag : null);
+    onOpen(
+      animate ? _coverFlight.capture() : null,
+      animate ? _coverFlight.tag : null,
+    );
   }
 
   @override
@@ -1182,8 +1226,7 @@ class _IosShelfComicTileState extends State<_IosShelfComicTile> {
   @override
   Widget build(BuildContext context) {
     final comic = widget.entry.bookmark.comic;
-    final animate =
-        _animates && !widget.selecting && comic.coverUrl.isNotEmpty;
+    final animate = _animates && !widget.selecting && comic.coverUrl.isNotEmpty;
     const radius = BorderRadius.all(Radius.circular(BookshelfTile.coverRadius));
     Widget cover = LayoutBuilder(
       builder: (context, box) {
@@ -1336,8 +1379,7 @@ List<ShelfSourceEntry> _shelfSourceEntries(
     if (entry.value.isNotEmpty && seen.add(entry.key.name)) {
       entries.add((
         value: entry.key.name,
-        label:
-            entry.key.isRule ? '${entry.key.label}（导入）' : entry.key.label,
+        label: entry.key.isRule ? '${entry.key.label}（导入）' : entry.key.label,
         isComic: false,
       ));
     }
@@ -1504,6 +1546,29 @@ class _ShelfSourcePicker extends StatelessWidget {
         ),
       );
     }
+    if (compact) {
+      final colors = Theme.of(context).colorScheme;
+      return Tooltip(
+        message: '切换书源：$selectedLabel',
+        child: AppButton.tonalIcon(
+          key: const ValueKey('bookshelf-source-filter-capsule'),
+          onPressed: onTap,
+          style:
+              usesMaterialYou
+                  ? FilledButton.styleFrom(
+                    backgroundColor: colors.primaryContainer,
+                    foregroundColor: colors.onPrimaryContainer,
+                  )
+                  : null,
+          icon: const Icon(Icons.local_library_outlined, size: 20),
+          label: Text(
+            selectedLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
     return SizedBox(
       height: 48,
       child: Align(
@@ -1519,6 +1584,48 @@ class _ShelfSourcePicker extends StatelessWidget {
       ),
     );
   }
+}
+
+bool _matchesShelfBook(String query, String title, String author) =>
+    query.isEmpty ||
+    title.toLowerCase().contains(query) ||
+    author.toLowerCase().contains(query);
+
+class _ShelfSearchField extends StatelessWidget {
+  const _ShelfSearchField({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    child: AppTextField(
+      key: const ValueKey('bookshelf-search'),
+      controller: controller,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        prefixIcon: const Icon(Icons.search_rounded),
+        hintText: '查找书名、作者',
+        border: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(28)),
+        ),
+        suffixIcon:
+            controller.text.isEmpty
+                ? null
+                : AppIconButton(
+                  tooltip: '清除搜索',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                ),
+      ),
+      onChanged: onChanged,
+      onSubmitted: (_) => FocusScope.of(context).unfocus(),
+    ),
+  );
 }
 
 Future<void> _showShelfCapacity(BuildContext context, String tip) =>

@@ -31,6 +31,7 @@ import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/theme/ios_glass_theme.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/bookshelf_tile.dart';
+import 'package:wild/widgets/bookshelf_grid.dart';
 import 'package:wild/widgets/comics/comic_cover_card.dart';
 import 'package:wild/widgets/novel_card.dart';
 import 'package:wild/widgets/platform_controls.dart';
@@ -904,6 +905,186 @@ void main() {
         expect(find.text('蓝箱'), findsNothing);
         expect(find.text('无职转生'), findsOneWidget);
         expect(find.text('蓝箱'), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  for (final style in ['ios', 'android', 'classic']) {
+    final platform =
+        style == 'ios' ? TargetPlatform.iOS : TargetPlatform.android;
+    testWidgets(
+      'shelf searches title/author within the selected source and restores folders on $style',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        api.bookshelfSelectedSource.value = 'all';
+        final controller = ComicWorkspaceController.instance;
+        final repo = await tester.runAsync(
+          () => _buildMockComicRepo(
+            bookmarks: const [
+              ComicSummary(
+                site: ComicSite.copy,
+                pathWord: 'search-comic',
+                title: '星空漫画',
+                coverUrl: '',
+                authors: [ComicAuthor(name: 'Manga Writer')],
+              ),
+            ],
+          ),
+        );
+        controller.attachRepository(repo!, attachDefaultPresenter: false);
+        final organization = BookshelfOrganization(
+          read: () async => '',
+          write: (_) async {},
+        );
+        await organization.load();
+        await organization.createFolder('小说文件夹');
+        final folderId = organization.folders.single.id;
+        await organization.moveBooks({'bili:search'}, folderId: folderId);
+        final originalOrder = organization.rootKeys([
+          'bili:search',
+          'hm:search',
+        ]);
+        final shelfCubit = BookshelfCubit(
+          organization: organization,
+          localSources: () => const [SourceId.bili, SourceId.huanmeng],
+          loadLocal:
+              (source) async => [
+                (
+                  book: BookcaseItem(
+                    aid: source == SourceId.bili ? 'bili:search' : 'hm:search',
+                    bid: 'search',
+                    title: source == SourceId.bili ? '星空小说' : '另一部小说',
+                    author: source == SourceId.bili ? 'Novel Writer' : '另一位作者',
+                    cid: '',
+                    chapterName: '',
+                  ),
+                  coverUrl: '',
+                ),
+              ],
+          loadUnread: (_) async => const {},
+        )..setWenku8Enabled(false);
+        addTearDown(shelfCubit.close);
+        await shelfCubit.loadLocalShelves();
+        await tester.pumpWidget(
+          BlocProvider.value(
+            value: shelfCubit,
+            child: MaterialApp(
+              theme:
+                  style == 'ios'
+                      ? iosGlassTheme(Brightness.light)
+                      : style == 'android'
+                      ? materialYouTheme(Brightness.light)
+                      : ThemeData(platform: TargetPlatform.android),
+              home: const BookshelfPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final search = find.descendant(
+          of: find.byKey(const ValueKey('bookshelf-search')),
+          matching: find.byType(EditableText),
+        );
+        expect(search, findsOneWidget);
+        final capsule = find.byKey(
+          const ValueKey('bookshelf-source-filter-capsule'),
+        );
+        expect(
+          find.descendant(of: find.byType(AppBar), matching: capsule),
+          findsOneWidget,
+        );
+        expect(tester.getTopLeft(capsule).dx, lessThan(20));
+        if (style != 'ios') {
+          expect(
+            find.descendant(
+              of: capsule,
+              matching: find.byIcon(Icons.local_library_outlined),
+            ),
+            findsOneWidget,
+          );
+        }
+        Future<void> query(String value) async {
+          await tester.enterText(search, value);
+          await tester.pumpAndSettle();
+        }
+
+        await query(' 星空 ');
+        expect(find.text('星空小说'), findsOneWidget);
+        expect(find.text('星空漫画'), findsOneWidget);
+        expect(find.text('另一部小说'), findsNothing);
+        await query('NOVEL WRITER');
+        expect(find.text('星空小说'), findsOneWidget);
+        expect(find.text('星空漫画'), findsNothing);
+        await query('manga writer');
+        expect(find.text('星空漫画'), findsOneWidget);
+        expect(find.text('星空小说'), findsNothing);
+        await query('没有这本书');
+        expect(find.text('未找到匹配的书籍'), findsOneWidget);
+        expect(find.text('书架为空'), findsNothing);
+        await tester.tap(
+          find.widgetWithIcon(AppIconButton, Icons.close_rounded),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<EditableText>(search).controller.text, isEmpty);
+        expect(find.text('星空漫画'), findsOneWidget);
+        if (style != 'classic') {
+          expect(find.text('小说文件夹'), findsOneWidget);
+          await query('Novel Writer');
+          tester.testTextInput.hide();
+          await tester.tap(find.byTooltip('编辑书架'));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('bookshelf-search')), findsNothing);
+          expect(find.text('小说文件夹'), findsOneWidget);
+          await tester.tap(find.byTooltip('切换到拖动排序'));
+          await tester.pumpAndSettle();
+          final grid = tester.widget<BookshelfGrid>(find.byType(BookshelfGrid));
+          expect(grid.reordering, isTrue);
+          expect(grid.ids, originalOrder);
+          await tester.tap(find.byTooltip('退出编辑'));
+          await tester.pumpAndSettle();
+        }
+        await query('星空');
+        tester.testTextInput.hide();
+        await _selectFromMenuOrSheet(
+          tester,
+          trigger: capsule,
+          value: SourceId.huanmeng.name,
+          label: SourceId.huanmeng.label,
+        );
+        expect(find.text('星空漫画'), findsNothing);
+        expect(find.text('星空小说'), findsNothing);
+        expect(find.text('未找到匹配的书籍'), findsOneWidget);
+        expect(api.bookshelfSelectedSource.value, SourceId.huanmeng.name);
+        await tester.tap(
+          find.widgetWithIcon(AppIconButton, Icons.close_rounded),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('另一部小说'), findsOneWidget);
+        expect(
+          organization.rootKeys(['bili:search', 'hm:search']),
+          originalOrder,
+        );
+        expect(organization.folder(folderId)!.books, ['bili:search']);
+        expect(repo.bookmarks.single.comic.pathWord, 'search-comic');
+        expect(
+          shelfCubit.state.localBooks.values.expand((e) => e),
+          hasLength(2),
+        );
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpAndSettle();
+        final bar = tester.widget<AppBar>(find.byType(AppBar));
+        final title = find.byWidget(bar.title!);
+        expect(
+          tester.getSize(title).width,
+          greaterThan(style == 'ios' ? 32 : 40),
+        );
+        expect(
+          tester.getRect(capsule).right,
+          lessThanOrEqualTo(tester.getRect(title).left),
+        );
+        expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(platform),
     );
