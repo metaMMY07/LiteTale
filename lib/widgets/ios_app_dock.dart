@@ -366,7 +366,11 @@ class IosAppDockHost extends StatelessWidget {
               child: _DockReveal(
                 hidden: hidden,
                 blocked: blocked,
-                sheet: state.sheet && !state.fullscreen && !state.detailHidden,
+                // A search keyboard restores the same dock as a folder form.
+                sheet:
+                    (state.sheet || keyboard) &&
+                    !state.fullscreen &&
+                    !state.detailHidden,
                 animateHide: animateHide,
                 child: AnimatedBuilder(
                   animation: progress,

@@ -106,15 +106,11 @@ class AppSheetDockScope extends InheritedNotifier<ValueListenable<bool>> {
       false;
 }
 
-/// Animates Android's bottom navigation dock cleanly down and back up when an
-/// obscuring bottom sheet opens/closes while keeping layout height intact so
+/// Animates Android's bottom navigation dock down and back up for sheets and
+/// keyboards while keeping layout height intact so
 /// Classic `Scaffold` bodies and Material You `MediaQuery` insets never jump.
 class AppSheetDockReveal extends StatefulWidget {
-  const AppSheetDockReveal({
-    super.key,
-    required this.child,
-    this.hidden,
-  });
+  const AppSheetDockReveal({super.key, required this.child, this.hidden});
 
   final Widget child;
   final bool? hidden;
@@ -136,19 +132,14 @@ class _AppSheetDockRevealState extends State<AppSheetDockReveal>
   ).animate(CurvedAnimation(parent: _reveal, curve: Curves.easeOutCubic));
 
   bool _initialized = false;
-  bool _sheetOwnedHide = false;
   bool _effectiveHidden = false;
   bool _reduceMotion = false;
 
   void _syncVisibility() {
     final sheetActive = widget.hidden ?? AppSheetDockScope.obscuredOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    if (sheetActive) {
-      _sheetOwnedHide = true;
-    } else if (!keyboard) {
-      _sheetOwnedHide = false;
-    }
-    final nextHidden = sheetActive || (_sheetOwnedHide && keyboard);
+    // Search keyboards and folder forms share this existing reveal path.
+    final nextHidden = sheetActive || keyboard;
     final nextReduce = MediaQuery.disableAnimationsOf(context);
 
     if (!_initialized) {
@@ -219,8 +210,7 @@ class _AppSheetDockRevealState extends State<AppSheetDockReveal>
             excluding: inactive,
             child: ClipRect(
               key: const ValueKey('android-dock-reveal'),
-              clipper:
-                  _reveal.value >= 1 ? null : _BottomDockClipper(_reveal),
+              clipper: _reveal.value >= 1 ? null : _BottomDockClipper(_reveal),
               child: SlideTransition(position: _slide, child: child),
             ),
           ),

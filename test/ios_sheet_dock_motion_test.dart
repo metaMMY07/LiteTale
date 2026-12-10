@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/theme/ios_glass_theme.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/apple_reader_panel.dart';
+import 'package:wild/widgets/bookshelf_sheets.dart';
 import 'package:wild/widgets/ios_app_dock.dart';
 import 'package:wild/widgets/platform_controls.dart';
 
@@ -266,6 +267,46 @@ void main() {
       expect(reveal(tester), lessThan(.2));
       await tester.pumpAndSettle();
       expect(reveal(tester), 1);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'search keyboard reuses the exact folder-form dock restore',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await mount(tester);
+      final original = tester.element(find.byType(AppleGlassBottomBar));
+      Future<List<double>> closeKeyboard() async {
+        tester.view.viewInsets = const FakeViewPadding();
+        await tester.pump();
+        final values = [reveal(tester)];
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 45));
+          values.add(reveal(tester));
+        }
+        await tester.pumpAndSettle();
+        return values;
+      }
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppleGlassBottomBar), findsNothing);
+      final search = await closeKeyboard();
+      expect(search.first, 0);
+      expect(search[2], inExclusiveRange(0, 1));
+      expect(search.last, 1);
+      unawaited(showBookshelfFolderName(pageContext));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(AppleGlassBottomBar), findsNothing);
+      final folder = await closeKeyboard();
+      expect(search, orderedEquals(folder));
+      expect(tester.element(find.byType(AppleGlassBottomBar)), same(original));
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),

@@ -41,14 +41,16 @@ void main() {
     ),
   ];
 
-  Future<({
-    GlobalKey<NavigatorState> navigator,
-    AppSheetDockObserver observer,
-    BuildContext Function() homeContext,
-    double Function() bodyBottomPadding,
-    double Function() bodyHeight,
-    int Function() tabTaps,
-  })>
+  Future<
+    ({
+      GlobalKey<NavigatorState> navigator,
+      AppSheetDockObserver observer,
+      BuildContext Function() homeContext,
+      double Function() bodyBottomPadding,
+      double Function() bodyHeight,
+      int Function() tabTaps,
+    })
+  >
   pumpAndroidDockApp(
     WidgetTester tester, {
     bool materialYou = true,
@@ -74,9 +76,9 @@ void main() {
         navigatorObservers: [observer],
         builder:
             (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                disableAnimations: disableAnimations,
-              ),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: disableAnimations),
               child: AppSheetDockScope(
                 obscured: observer.obscured,
                 child: child!,
@@ -204,7 +206,8 @@ void main() {
       // 1. Direct showModalBottomSheet (bypasses showAppBottomSheet).
       showModalBottomSheet<void>(
         context: app.homeContext(),
-        builder: (_) => const SizedBox(height: 220, child: Text('direct-sheet')),
+        builder:
+            (_) => const SizedBox(height: 220, child: Text('direct-sheet')),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 90));
@@ -332,12 +335,15 @@ void main() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final calls = <MethodCall>[];
-      messenger.setMockMethodCallHandler(AppleReaderPanel.channel, (call) async {
+      messenger.setMockMethodCallHandler(AppleReaderPanel.channel, (
+        call,
+      ) async {
         calls.add(call);
         return null;
       });
       addTearDown(
-        () => messenger.setMockMethodCallHandler(AppleReaderPanel.channel, null),
+        () =>
+            messenger.setMockMethodCallHandler(AppleReaderPanel.channel, null),
       );
 
       final app = await pumpAndroidDockApp(tester);
@@ -366,34 +372,33 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Popup menus and centered dialogs do not hide the dock',
-    (tester) async {
-      final app = await pumpAndroidDockApp(tester);
-      expect(clipHeightOfDock(tester), isNull);
+  testWidgets('Popup menus and centered dialogs do not hide the dock', (
+    tester,
+  ) async {
+    final app = await pumpAndroidDockApp(tester);
+    expect(clipHeightOfDock(tester), isNull);
 
-      showDialog<void>(
-        context: app.homeContext(),
-        builder: (_) => const AlertDialog(title: Text('dialog')),
-      );
-      await tester.pumpAndSettle();
-      expect(app.observer.obscured.value, isFalse);
-      expect(clipHeightOfDock(tester), isNull);
-      app.navigator.currentState!.pop();
-      await tester.pumpAndSettle();
+    showDialog<void>(
+      context: app.homeContext(),
+      builder: (_) => const AlertDialog(title: Text('dialog')),
+    );
+    await tester.pumpAndSettle();
+    expect(app.observer.obscured.value, isFalse);
+    expect(clipHeightOfDock(tester), isNull);
+    app.navigator.currentState!.pop();
+    await tester.pumpAndSettle();
 
-      showMenu<String>(
-        context: app.homeContext(),
-        position: const RelativeRect.fromLTRB(24, 80, 200, 200),
-        items: const [PopupMenuItem(value: 'a', child: Text('选项'))],
-      );
-      await tester.pumpAndSettle();
-      expect(app.observer.obscured.value, isFalse);
-      expect(clipHeightOfDock(tester), isNull);
-      app.navigator.currentState!.pop();
-      await tester.pumpAndSettle();
-    },
-  );
+    showMenu<String>(
+      context: app.homeContext(),
+      position: const RelativeRect.fromLTRB(24, 80, 200, 200),
+      items: const [PopupMenuItem(value: 'a', child: Text('选项'))],
+    );
+    await tester.pumpAndSettle();
+    expect(app.observer.obscured.value, isFalse);
+    expect(clipHeightOfDock(tester), isNull);
+    app.navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'Handles nested dialog/page above sheet, closing replacement, mid-return reopen, and forced removeRoute',
@@ -446,7 +451,9 @@ void main() {
       // 3. Reopen mid-return (90ms into 180ms reveal) reverses smoothly without snapping to 1.
       app.navigator.currentState!.pop();
       await tester.pump(); // start closing transition
-      await tester.pump(const Duration(milliseconds: 220)); // complete route.completed
+      await tester.pump(
+        const Duration(milliseconds: 220),
+      ); // complete route.completed
       await tester.pump(); // start dock forward() from 0
       expect(app.observer.obscured.value, isFalse);
       await tester.pump(const Duration(milliseconds: 90)); // mid-reveal
@@ -494,20 +501,25 @@ void main() {
   );
 
   testWidgets(
-    'Keyboard alone keeps dock visible; sheet restore waits if keyboard outlives sheet',
+    'Keyboard alone uses the sheet dock animation; restore waits if keyboard outlives sheet',
     (tester) async {
       final app = await pumpAndroidDockApp(tester);
       final revealFinder = find.byKey(const ValueKey('android-dock-reveal'));
       final fullHeight = tester.getSize(revealFinder).height;
 
-      // Normal keyboard without sheet: dock remains untouched.
+      // A search keyboard follows the same hide/restore path as a folder form.
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
-      expect(clipHeightOfDock(tester), isNull);
-      expect(dockIgnorePointer(tester).ignoring, isFalse);
+      expect(clipHeightOfDock(tester), 0);
+      expect(dockIgnorePointer(tester).ignoring, isTrue);
 
       // Clear keyboard, then open sheet + keyboard, pop sheet while keyboard stays up.
       tester.view.viewInsets = const FakeViewPadding();
+      await tester.pump();
+      expect(clipHeightOfDock(tester), 0);
+      await tester.pump(const Duration(milliseconds: 90));
+      final keyboardMidpoint = clipHeightOfDock(tester);
+      expect(keyboardMidpoint, inExclusiveRange(0, fullHeight));
       await tester.pumpAndSettle();
 
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -529,6 +541,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 90));
       expect(clipHeightOfDock(tester), inExclusiveRange(0, fullHeight));
+      expect(clipHeightOfDock(tester), closeTo(keyboardMidpoint!, .001));
 
       await tester.pumpAndSettle();
       expect(clipHeightOfDock(tester), isNull);
@@ -536,26 +549,25 @@ void main() {
     },
   );
 
-  testWidgets(
-    'disableAnimations snaps hide/restore immediately',
-    (tester) async {
-      final app = await pumpAndroidDockApp(tester, disableAnimations: true);
+  testWidgets('disableAnimations snaps hide/restore immediately', (
+    tester,
+  ) async {
+    final app = await pumpAndroidDockApp(tester, disableAnimations: true);
 
-      showModalBottomSheet<void>(
-        context: app.homeContext(),
-        builder: (_) => const SizedBox(height: 160),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1));
-      expect(clipHeightOfDock(tester), 0);
-      expect(dockIgnorePointer(tester).ignoring, isTrue);
+    showModalBottomSheet<void>(
+      context: app.homeContext(),
+      builder: (_) => const SizedBox(height: 160),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(clipHeightOfDock(tester), 0);
+    expect(dockIgnorePointer(tester).ignoring, isTrue);
 
-      app.navigator.currentState!.pop();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 220));
-      await tester.pump();
-      expect(clipHeightOfDock(tester), isNull);
-      expect(dockIgnorePointer(tester).ignoring, isFalse);
-    },
-  );
+    app.navigator.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pump();
+    expect(clipHeightOfDock(tester), isNull);
+    expect(dockIgnorePointer(tester).ignoring, isFalse);
+  });
 }
