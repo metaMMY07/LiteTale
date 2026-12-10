@@ -59,6 +59,7 @@ import 'package:wild/settings/reading_statistics.dart';
 import 'package:wild/settings/settings_theme.dart';
 import 'package:wild/theme/ios_glass_theme.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/app_sheet_dock.dart';
 import 'package:wild/widgets/ios_app_dock.dart';
 import 'package:wild/pages/comics/comic_source_manager_page.dart';
 
@@ -161,6 +162,7 @@ class _YourAppState extends State<YourApp> with WidgetsBindingObserver {
             detailRoutes: const {'/novel/info', comicDetailRouteName},
           )
           : null;
+  final _sheetDock = usesAppleGlass ? null : AppSheetDockObserver();
 
   @override
   void initState() {
@@ -180,6 +182,7 @@ class _YourAppState extends State<YourApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _iosDock?.dispose();
+    _sheetDock?.dispose();
     _bookCoverHero.dispose();
     super.dispose();
   }
@@ -209,20 +212,29 @@ class _YourAppState extends State<YourApp> with WidgetsBindingObserver {
                           dock,
                           _bookCoverHero,
                         ],
+                        if (_sheetDock case final sheetDock?) sheetDock,
                       ],
                       builder: (context, child) {
                         final dock = _iosDock;
+                        final sheetDock = _sheetDock;
+                        final scopedChild =
+                            sheetDock == null
+                                ? child!
+                                : AppSheetDockScope(
+                                  obscured: sheetDock.obscured,
+                                  child: child!,
+                                );
                         final app = ThemeRevealHost(
                           child:
                               dock == null
-                                  ? child!
+                                  ? scopedChild
                                   // The explicit observer limits Hero
                                   // measurement to book cover routes.
                                   : HeroControllerScope.none(
                                     child: IosAppDockHost(
                                       controller: dock,
                                       revealHomeOnStartup: true,
-                                      child: child!,
+                                      child: scopedChild,
                                     ),
                                   ),
                         );

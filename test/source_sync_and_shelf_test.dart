@@ -1004,6 +1004,23 @@ void main() {
             ),
             findsOneWidget,
           );
+        } else {
+          final searchButton = find.widgetWithIcon(AppIconButton, Icons.search);
+          final iconTheme = IconTheme.of(
+            tester.element(find.byIcon(Icons.search)),
+          );
+          expect(
+            iconTheme.color,
+            Theme.of(tester.element(search)).colorScheme.primary,
+          );
+          expect(iconTheme.size, 24);
+          expect(tester.getSize(searchButton), const Size(44, 44));
+          await tester.tap(searchButton);
+          await tester.pump();
+          expect(
+            tester.widget<EditableText>(search).focusNode.hasFocus,
+            isTrue,
+          );
         }
         Future<void> query(String value) async {
           await tester.enterText(search, value);
@@ -1085,6 +1102,34 @@ void main() {
           lessThanOrEqualTo(tester.getRect(title).left),
         );
         expect(tester.takeException(), isNull);
+        if (style == 'android') {
+          final shelfPhoneSize = tester.getSize(capsule);
+          tester.view.physicalSize = const Size(1280, 900);
+          await tester.pumpAndSettle();
+          final shelfTabletSize = tester.getSize(capsule);
+          api.historySelectedSource.value = 'all';
+          final history = HistoryCubit();
+          addTearDown(history.close);
+          await history.load();
+          await tester.pumpWidget(
+            BlocProvider.value(
+              value: history,
+              child: MaterialApp(
+                theme: materialYouTheme(Brightness.light),
+                home: const HistoryPage(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final historyCapsule = find.byKey(
+            const ValueKey('history-source-switch'),
+          );
+          expect(tester.getSize(historyCapsule), shelfTabletSize);
+          tester.view.physicalSize = const Size(390, 844);
+          await tester.pumpAndSettle();
+          expect(tester.getSize(historyCapsule), shelfPhoneSize);
+          expect(tester.takeException(), isNull);
+        }
       },
       variant: TargetPlatformVariant.only(platform),
     );

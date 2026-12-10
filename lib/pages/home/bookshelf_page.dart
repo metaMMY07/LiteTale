@@ -1548,23 +1548,25 @@ class _ShelfSourcePicker extends StatelessWidget {
     }
     if (compact) {
       final colors = Theme.of(context).colorScheme;
-      return Tooltip(
-        message: '切换书源：$selectedLabel',
-        child: AppButton.tonalIcon(
-          key: const ValueKey('bookshelf-source-filter-capsule'),
-          onPressed: onTap,
-          style:
-              usesMaterialYou
-                  ? FilledButton.styleFrom(
-                    backgroundColor: colors.primaryContainer,
-                    foregroundColor: colors.onPrimaryContainer,
-                  )
-                  : null,
-          icon: const Icon(Icons.local_library_outlined, size: 20),
-          label: Text(
-            selectedLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+      return SizedBox.expand(
+        child: Tooltip(
+          message: '切换书源：$selectedLabel',
+          child: AppButton.tonalIcon(
+            key: const ValueKey('bookshelf-source-filter-capsule'),
+            onPressed: onTap,
+            style:
+                usesMaterialYou
+                    ? FilledButton.styleFrom(
+                      backgroundColor: colors.primaryContainer,
+                      foregroundColor: colors.onPrimaryContainer,
+                    )
+                    : null,
+            icon: const Icon(Icons.local_library_outlined, size: 20),
+            label: Text(
+              selectedLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       );
@@ -1591,38 +1593,59 @@ bool _matchesShelfBook(String query, String title, String author) =>
     title.toLowerCase().contains(query) ||
     author.toLowerCase().contains(query);
 
-class _ShelfSearchField extends StatelessWidget {
+class _ShelfSearchField extends StatefulWidget {
   const _ShelfSearchField({required this.controller, required this.onChanged});
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
   @override
+  State<_ShelfSearchField> createState() => _ShelfSearchFieldState();
+}
+
+class _ShelfSearchFieldState extends State<_ShelfSearchField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
     child: AppTextField(
       key: const ValueKey('bookshelf-search'),
-      controller: controller,
+      controller: widget.controller,
+      focusNode: _focus,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.search_rounded),
+        prefixIcon:
+            usesAppleGlass
+                ? AppIconButton(
+                  tooltip: '搜索书架',
+                  icon: const Icon(Icons.search),
+                  onPressed: _focus.requestFocus,
+                )
+                : const Icon(Icons.search_rounded),
         hintText: '查找书名、作者',
         border: const OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(28)),
         ),
         suffixIcon:
-            controller.text.isEmpty
+            widget.controller.text.isEmpty
                 ? null
                 : AppIconButton(
                   tooltip: '清除搜索',
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () {
-                    controller.clear();
-                    onChanged('');
+                    widget.controller.clear();
+                    widget.onChanged('');
                   },
                 ),
       ),
-      onChanged: onChanged,
+      onChanged: widget.onChanged,
       onSubmitted: (_) => FocusScope.of(context).unfocus(),
     ),
   );

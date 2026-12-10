@@ -17,6 +17,7 @@ import 'package:wild/pages/comics/comic_home_page.dart';
 import 'package:wild/widgets/fluid_navigation_bar.dart';
 import 'package:wild/widgets/fluid_navigation_glyph.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/app_sheet_dock.dart';
 import 'package:wild/widgets/home_tab_transition.dart';
 import 'package:wild/widgets/source_settings.dart';
 
@@ -270,31 +271,34 @@ class _HomePageState extends State<HomePage> {
                           onSelect: _onDestinationSelected,
                         )
                         : null)
-                    : usesMaterialYou
-                    ? FluidNavigationBar(
-                      destinations: destinations,
-                      selectedIndex: _currentIndex,
-                      onDestinationSelected: _onDestinationSelected,
-                    )
-                    : NavigationBar(
-                      selectedIndex: _currentIndex,
-                      onDestinationSelected: _onDestinationSelected,
-                      destinations: [
-                        for (final destination in destinations)
-                          NavigationDestination(
-                            icon: Badge(
-                              isLabelVisible: destination.showBadge,
-                              label: const Text('新'),
-                              child: Icon(destination.icon),
-                            ),
-                            selectedIcon: Badge(
-                              isLabelVisible: destination.showBadge,
-                              label: const Text('新'),
-                              child: Icon(destination.selectedIcon),
-                            ),
-                            label: destination.label,
-                          ),
-                      ],
+                    : AppSheetDockReveal(
+                      child:
+                          usesMaterialYou
+                              ? FluidNavigationBar(
+                                destinations: destinations,
+                                selectedIndex: _currentIndex,
+                                onDestinationSelected: _onDestinationSelected,
+                              )
+                              : NavigationBar(
+                                selectedIndex: _currentIndex,
+                                onDestinationSelected: _onDestinationSelected,
+                                destinations: [
+                                  for (final destination in destinations)
+                                    NavigationDestination(
+                                      icon: Badge(
+                                        isLabelVisible: destination.showBadge,
+                                        label: const Text('新'),
+                                        child: Icon(destination.icon),
+                                      ),
+                                      selectedIcon: Badge(
+                                        isLabelVisible: destination.showBadge,
+                                        label: const Text('新'),
+                                        child: Icon(destination.selectedIcon),
+                                      ),
+                                      label: destination.label,
+                                    ),
+                                ],
+                              ),
                     ),
           );
         },

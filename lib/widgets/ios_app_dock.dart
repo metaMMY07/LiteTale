@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoModalPopupRoute;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/theme/ios_dock_insets.dart';
 import 'package:wild/theme/ios_page_arrival.dart';
 import 'package:wild/theme/page_slide_fade.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/app_sheet_dock.dart' show isAppSheetRoute;
 import 'package:wild/widgets/app_launch_screen.dart';
 
 typedef _DockState =
@@ -14,7 +14,7 @@ typedef _DockState =
       bool mounted,
       bool fullscreen,
       bool blocked,
-      bool folderSheet,
+      bool sheet,
       bool detailHidden,
       int overlayRevision,
       Animation<double>? readerAnimation,
@@ -43,7 +43,7 @@ class IosDockController extends NavigatorObserver {
     mounted: false,
     fullscreen: false,
     blocked: false,
-    folderSheet: false,
+    sheet: false,
     detailHidden: false,
     overlayRevision: 0,
     readerAnimation: null,
@@ -68,9 +68,8 @@ class IosDockController extends NavigatorObserver {
       _routes.lastOrNull is! PageRoute;
   bool _isFullscreen(Route<dynamic> route) =>
       fullscreenRoutes.contains(route.settings.name) ||
-      (route is PageRoute && route.fullscreenDialog) ||
-      route is ModalBottomSheetRoute ||
-      route is CupertinoModalPopupRoute;
+      (route is PageRoute && route.fullscreenDialog);
+
   bool get _fullscreen =>
       _dismissing.keys.any(_isFullscreen) || _routes.any(_isFullscreen);
 
@@ -153,13 +152,8 @@ class IosDockController extends NavigatorObserver {
     return _dismissing.entries.any((entry) => entry.value.contains(route));
   }
 
-  bool get _folderSheetVisible =>
-      _routes.any(
-        (route) => route.settings.name == bookshelfFolderSheetRouteName,
-      ) ||
-      _dismissing.keys.any(
-        (route) => route.settings.name == bookshelfFolderSheetRouteName,
-      );
+  bool get _sheetVisible =>
+      _routes.any(isAppSheetRoute) || _dismissing.keys.any(isAppSheetRoute);
 
   void select(int index) {
     final nav = navigator;
@@ -199,7 +193,7 @@ class IosDockController extends NavigatorObserver {
           mounted: _homeIndex >= 0,
           fullscreen: _fullscreen,
           blocked: _modal || navigator?.userGestureInProgress == true,
-          folderSheet: _folderSheetVisible,
+          sheet: _sheetVisible,
           detailHidden: _detailHidden,
           overlayRevision: _overlayRevision,
           readerAnimation: _readerAnimation,
@@ -238,6 +232,7 @@ class IosDockController extends NavigatorObserver {
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _unwatchDetail(route);
     _routes.remove(route);
+    _dismissing.remove(route);
     _detailEntered = _detailPresent;
     _detailGestureReveal = false;
     _publish();
@@ -337,10 +332,12 @@ class IosAppDockHost extends StatelessWidget {
       final media = MediaQuery.of(context);
       final keyboard = media.viewInsets.bottom > 0;
       final reader = state.readerAnimation;
-      final immediateHidden =
-          keyboard || state.folderSheet || (state.fullscreen && reader == null);
-      final hidden = immediateHidden || state.detailHidden;
-      final animateHide = state.detailHidden && !immediateHidden;
+      final immediateHidden = keyboard || (state.fullscreen && reader == null);
+      final hidden = immediateHidden || state.sheet || state.detailHidden;
+      final animateHide =
+          !immediateHidden &&
+          !state.fullscreen &&
+          (state.sheet || state.detailHidden);
       final blocked = hidden || state.fullscreen || state.blocked;
       final direction = Directionality.of(context);
       final progress = reader ?? kAlwaysDismissedAnimation;
@@ -369,7 +366,7 @@ class IosAppDockHost extends StatelessWidget {
               child: _DockReveal(
                 hidden: hidden,
                 blocked: blocked,
-                folderSheet: state.folderSheet,
+                sheet: state.sheet && !state.fullscreen && !state.detailHidden,
                 animateHide: animateHide,
                 child: AnimatedBuilder(
                   animation: progress,
@@ -422,22 +419,21 @@ class IosAppDockHost extends StatelessWidget {
   );
 }
 
-/// Keeps one live native bar. Keyboard/folder/fullscreen states still hide
-/// immediately, while a settled detail route uses a 180ms clipped downward
-/// move and the same move restores it on return. The bar is not offstage until
-/// a detail hide animation has finished.
+/// Keeps one live native bar. Sheets and settled details use the same 180ms
+/// clipped move in both directions. Keyboard/fullscreen states hide immediately;
+/// a sheet's restore waits until its dismissal and the keyboard both finish.
 class _DockReveal extends StatefulWidget {
   const _DockReveal({
     required this.hidden,
     required this.blocked,
-    required this.folderSheet,
+    required this.sheet,
     required this.animateHide,
     required this.child,
   });
 
   final bool hidden;
   final bool blocked;
-  final bool folderSheet;
+  final bool sheet;
   final bool animateHide;
   final Widget child;
 
@@ -456,7 +452,7 @@ class _DockRevealState extends State<_DockReveal>
     begin: const Offset(0, .18),
     end: Offset.zero,
   ).animate(CurvedAnimation(parent: _reveal, curve: Curves.easeOutCubic));
-  bool _restoreAfterFolderSheet = false;
+  bool _restoreAfterSheet = false;
   bool _restoreAfterDetail = false;
   bool _collapsed = false;
   bool _reduceMotion = false;
@@ -464,7 +460,7 @@ class _DockRevealState extends State<_DockReveal>
   @override
   void initState() {
     super.initState();
-    _restoreAfterFolderSheet = widget.folderSheet && widget.hidden;
+    _restoreAfterSheet = widget.sheet && widget.hidden;
     _collapsed = widget.hidden && !widget.animateHide;
     if (widget.hidden) _reveal.value = 0;
     _reveal.addStatusListener(_onRevealStatus);
@@ -500,12 +496,12 @@ class _DockRevealState extends State<_DockReveal>
   @override
   void didUpdateWidget(covariant _DockReveal oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.folderSheet && widget.hidden) {
-      _restoreAfterFolderSheet = true;
+    if (widget.sheet && widget.hidden) {
+      _restoreAfterSheet = true;
     }
     if (widget.hidden) {
       if (!oldWidget.hidden) {
-        _restoreAfterFolderSheet = widget.folderSheet;
+        _restoreAfterSheet = widget.sheet;
         _restoreAfterDetail = widget.animateHide;
         _collapsed = false;
         if (widget.animateHide && !_reduceMotion) {
@@ -525,8 +521,8 @@ class _DockRevealState extends State<_DockReveal>
     }
     if (oldWidget.hidden) {
       _collapsed = false;
-      final restore = _restoreAfterFolderSheet || _restoreAfterDetail;
-      _restoreAfterFolderSheet = false;
+      final restore = _restoreAfterSheet || _restoreAfterDetail;
+      _restoreAfterSheet = false;
       _restoreAfterDetail = false;
       if (restore && !_reduceMotion) {
         _reveal.forward();

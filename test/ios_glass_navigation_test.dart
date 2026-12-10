@@ -721,7 +721,9 @@ void main() {
     final restingBottom = paperRect.bottom - 56;
     expect(
       tester.getTopLeft(scrubber).dy,
-      inExclusiveRange(restingBottom, restingBottom + 31),
+      // The current spring starts below the viewport. Check the two visual
+      // endpoints rather than the old short-translation timing assumption.
+      inExclusiveRange(restingBottom, paperRect.bottom),
     );
     await tester.pumpAndSettle();
     final toolbarElement = tester.element(toolbar);
@@ -2682,7 +2684,8 @@ void main() {
       expect(actions.buttonSize, 44.0);
       expect(actions.iconSize, 22.0);
 
-      final swift = File('ios/Runner/AppleGlassPlugin.swift').readAsStringSync();
+      final swift =
+          File('ios/Runner/AppleGlassPlugin.swift').readAsStringSync();
       expect(swift, contains('static let size: CGFloat = 22'));
       expect(
         swift,
@@ -2695,7 +2698,9 @@ void main() {
       expect(swift, contains('CGSize(width: 32, height: 28)'));
       expect(
         swift,
-        contains('let maxIconWidth = max(AppleGlassIcon.size, buttonSize - 12)'),
+        contains(
+          'let maxIconWidth = max(AppleGlassIcon.size, buttonSize - 12)',
+        ),
       );
       expect(
         swift,

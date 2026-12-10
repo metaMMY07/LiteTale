@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-/// The bookshelf folder-name sheet is the only keyboard sheet that restores
-/// the native dock with a composited reveal after it closes.
+/// Identifies the folder-name sheet for callers; dock motion also recognizes
+/// every standard bottom sheet and native reader/settings form by route type.
 const bookshelfFolderSheetRouteName = '/bookshelf/folder-name';
 
 /// Gives each ordinary iOS route its own scroll clearance. A fullscreen
