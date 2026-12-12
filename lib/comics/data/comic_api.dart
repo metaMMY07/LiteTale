@@ -354,7 +354,12 @@ class ComicApi {
           headersOverride:
               base == config.fullChapterApiBase ||
                       (_iosCopy && base == config.apiBase)
-                  ? CopyAppProtocol.instance.headers()
+                  ? {
+                    ...CopyAppProtocol.instance.headers(),
+                    // COPY requires the anonymous scheme even without account
+                    // data. Avoid trailing whitespace in the iOS request.
+                    if (_iosCopy) 'Authorization': 'Token',
+                  }
                   : kiraReaderHeaders,
         );
         final result = _results(data);

@@ -72,6 +72,11 @@ void main() {
         'api.copy4000.com',
         'api.copy4000.com',
       ]);
+      expect(
+        requests.every((r) => r.headers['authorization'] == 'Token'),
+        isTrue,
+      );
+      expect(requests.every((r) => !r.headers.containsKey('cookie')), isTrue);
       expect(cubit.state.activeGroup.items.single.id, 'ch1');
       expect(cubit.state.error, isNull);
     },

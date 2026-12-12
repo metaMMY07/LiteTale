@@ -354,6 +354,9 @@ private final class CopyImageChannel {
       }
       allowedHeaders.formUnion(["platform", "version", "webp", "x-requested-with"])
       if host == "api.copy4000.com" {
+        // COPY returns 200 with null results if the guest scheme is absent.
+        // Only the constant scheme is allowed, never a caller-supplied token.
+        request.setValue("Token", forHTTPHeaderField: "Authorization")
         allowedHeaders.formUnion(["source", "versioncode", "region", "device", "deviceinfo",
           "pseudoid", "umstring", "content-type", "dt", "x-auth-timestamp", "x-auth-signature"])
       }
