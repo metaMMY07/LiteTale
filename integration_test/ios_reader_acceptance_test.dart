@@ -7,6 +7,11 @@ import '../test/support/huanmeng_source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:wild/pages/novel/theme_cubit.dart';
+import 'package:wild/pages/comics/comic_home_page.dart';
+import 'package:wild/pages/comics/comic_reader_page.dart';
+import 'package:wild/widgets/comics/comic_cover_card.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/comics/data/comic_api.dart';
@@ -64,6 +69,63 @@ void main() {
       );
     },
     skip: !Platform.isIOS,
+  );
+  testWidgets(
+    'iOS Copy opens the actual recommendation, detail and reader widgets',
+    (tester) async {
+      final repository = await ComicRepository.open(
+        accountStore: MemoryComicAccountStore(),
+        libraryStore: MemoryComicLibraryStore(),
+      );
+      addTearDown(repository.close);
+      Future<void> waitFor(Finder target) async {
+        final elapsed = Stopwatch()..start();
+        while (target.evaluate().isEmpty &&
+            elapsed.elapsed < const Duration(seconds: 45)) {
+          await tester.pump(const Duration(milliseconds: 150));
+        }
+        expect(target, findsWidgets);
+      }
+
+      await tester.pumpWidget(
+        BlocProvider(
+          create: (_) => ThemeCubit(),
+          child: MaterialApp(
+            theme: iosGlassTheme(Brightness.light),
+            home: ComicHomePage(repository: repository),
+          ),
+        ),
+      );
+      final cards = find.byType(ComicCoverCard);
+      await waitFor(cards);
+      // The feed changes over time. The next test pins the reported book ID.
+      final card = cards.first;
+      final book = tester.widget<ComicCoverCard>(card).comic;
+      await tester.ensureVisible(card);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(card);
+      await waitFor(find.text('开始阅读'));
+      final read = find.byKey(const ValueKey('comic-detail-read'));
+      await tester.ensureVisible(read);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(read);
+      final reader = find.byType(ComicReaderPage);
+      await waitFor(reader);
+      final page = tester.widget<ComicReaderPage>(reader);
+      expect(page.detail.comic.pathWord, book.pathWord);
+      expect(page.chapters, isNotEmpty);
+      await waitFor(find.descendant(
+        of: reader,
+        matching: find.byWidgetPredicate(
+          (w) => w is RawImage && w.image != null && w.image!.width > 100,
+        ),
+      ));
+      debugPrint('COPY iOS UI ${book.pathWord}: ${page.chapters.length} '
+          'chapters, opened first image');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+    skip: !Platform.isIOS || !const bool.fromEnvironment('COPY_LIVE_TEST'),
   );
   testWidgets(
     'iOS Copy opens a recommended book and decodes the first and last page',

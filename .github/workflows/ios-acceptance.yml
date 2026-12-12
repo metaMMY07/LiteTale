@@ -66,7 +66,7 @@ jobs:
           subprocess.run(['xcrun','simctl','bootstatus',d['udid'],'-b'],check=True,timeout=300)
           PY
       - name: Exercise Books handoff, native colors, glass and ordinary paging
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           set -euo pipefail
           mkdir -p build/ios-acceptance

@@ -50,6 +50,7 @@ class ComicApi {
     if (config.fullChapterApiBase != null)
       Uri.parse(config.fullChapterApiBase!),
     for (final base in config.readerApiBases) Uri.parse(base),
+    if (_iosCopy) ...kiraReaderRouteTwo.map(Uri.parse),
   ];
 
   Future<ComicHomeFeed> loadHome() async {
@@ -329,6 +330,7 @@ class ComicApi {
   }) async {
     final bases = <String>{
       if (_readerBase != null) _readerBase!,
+      if (_iosCopy) ...kiraReaderRouteTwo,
       if (_iosCopy) config.fullChapterApiBase!,
       if (_iosCopy) config.apiBase,
       ...config.readerApiBases,
@@ -337,6 +339,8 @@ class ComicApi {
         config.apiBase,
     };
     ComicException? emptyDetail;
+    var emptyNodes = 0;
+    var networkErrors = 0;
     Object? lastError;
     StackTrace? lastStack;
     SourceAccessException? accessFailure;
@@ -344,9 +348,15 @@ class ComicApi {
     for (final base in bases) {
       try {
         ReadRequest.current?.check();
+        final routeTwo = _iosCopy && kiraReaderRouteTwo.contains(base);
+        // Kira sends platform in the header only for catalog pagination.
+        final params =
+            routeTwo && resource == SourceAccessResource.chapters
+                ? (Map.of(query)..remove('platform'))
+                : query;
         final data = await _get(
           path,
-          query,
+          params,
           resource: resource,
           comicId: comicId,
           chapterId: chapterId,
@@ -360,6 +370,8 @@ class ComicApi {
                     // data. Avoid trailing whitespace in the iOS request.
                     if (_iosCopy) 'Authorization': 'Token',
                   }
+                  : routeTwo
+                  ? kiraRouteTwoHeaders
                   : kiraReaderHeaders,
         );
         final result = _results(data);
@@ -415,7 +427,9 @@ class ComicApi {
             e is ComicException &&
             e.kind == ComicFailureKind.emptyResponse) {
           emptyDetail = e;
+          emptyNodes++;
         }
+        if (e is ComicHttpException || e is TimeoutException) networkErrors++;
         lastError = e;
         lastStack = s;
         if (e is SourceAccessException && accessFailure == null) {
@@ -426,8 +440,15 @@ class ComicApi {
     }
     if (accessFailure == null &&
         emptyDetail != null &&
-        (lastError is ComicHttpException || lastError is TimeoutException)) {
-      throw emptyDetail;
+        (lastError is ComicHttpException ||
+            lastError is TimeoutException ||
+            lastError == emptyDetail)) {
+      // Only report aggregate outcomes. Do not expose URLs, IDs or headers.
+      throw ComicException(
+        '拷贝漫画详情暂不可用。$emptyNodes 个节点返回空数据，$networkErrors 个连接失败。',
+        kind: ComicFailureKind.emptyResponse,
+        cause: emptyDetail,
+      );
     }
     Error.throwWithStackTrace(
       accessFailure ?? lastError ?? const ComicException('没有可用的漫画阅读节点'),
@@ -464,19 +485,27 @@ class ComicApi {
     final uri = Uri.parse(
       '${baseOverride ?? config.discoveryApiBase ?? config.apiBase}$path',
     ).replace(queryParameters: query);
+    // Kira route 2 uses the Dart transport, including its original headers.
+    // The iOS native fallback accepts only the previous fixed host list.
+    final routeTwo = _iosCopy && kiraReaderRouteTwo.contains(baseOverride);
     final response = await transport.get(
       uri,
       headers: headersOverride ?? comicPublicHeaders(config),
       copyReader:
           _iosCopy &&
           baseOverride != null &&
+          !routeTwo &&
           baseOverride != config.fullChapterApiBase,
       requestTimeout:
-          _iosCopy && baseOverride != null ? const Duration(seconds: 6) : null,
+          routeTwo
+              ? const Duration(seconds: 4)
+              : _iosCopy && baseOverride != null
+              ? const Duration(seconds: 6)
+              : null,
       requestMaxBytes: 6 * 1024 * 1024,
     );
     final verification =
-        config.readerApiBases.contains(baseOverride)
+        routeTwo || config.readerApiBases.contains(baseOverride)
             ? uri
             : verificationPage(
               resource: resource,

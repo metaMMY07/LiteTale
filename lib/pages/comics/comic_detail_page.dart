@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/comics/comics.dart';
@@ -399,12 +400,16 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         broker: widget.repository.verification,
                         errorIconColor: Theme.of(context).colorScheme.error,
                         fallbackWebsiteUrl:
-                            widget.repository.api
-                                .verificationPage(
-                                  resource: SourceAccessResource.detail,
-                                  comicId: widget.comicId,
-                                )
-                                .toString(),
+                            defaultTargetPlatform == TargetPlatform.iOS &&
+                                    widget.repository.config.site == ComicSite.copy &&
+                                    state.error is ComicException
+                                ? null
+                                : widget.repository.api
+                                    .verificationPage(
+                                      resource: SourceAccessResource.detail,
+                                      comicId: widget.comicId,
+                                    )
+                                    .toString(),
                         onRetry: () => _cubit.load(refresh: true),
                       ),
                     ),
