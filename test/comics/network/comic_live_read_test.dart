@@ -35,6 +35,7 @@ void main() {
       expect(search.items, isNotEmpty);
       final reports = <Map<String, Object?>>[];
       for (final id in [
+        'bachushengjiandeyongzhebianchenglenvhaizi',
         'sbrsteelballrun',
         'gebidejinglingtaiguolansan',
         'shezhangyujiuyuxing',

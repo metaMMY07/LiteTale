@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:wild/comics/domain/comic_comments.dart';
 import 'package:wild/comics/domain/comic_models.dart';
 import 'package:wild/comics/network/comic_headers.dart';
@@ -313,6 +314,11 @@ class ComicApi {
     return full;
   }
 
+  // Keep the app protocol scoped to the two built-in COPY origins.
+  bool get _iosCopy =>
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      identical(config, ComicSourceConfig.copy);
+
   String? _readerBase;
   Future<Map<String, dynamic>> _readerGet(
     String path,
@@ -323,11 +329,14 @@ class ComicApi {
   }) async {
     final bases = <String>{
       if (_readerBase != null) _readerBase!,
+      if (_iosCopy) config.fullChapterApiBase!,
+      if (_iosCopy) config.apiBase,
       ...config.readerApiBases,
       if (config.fullChapterApiBase != null) config.fullChapterApiBase!,
       if (config.readerApiBases.isEmpty && config.fullChapterApiBase == null)
         config.apiBase,
     };
+    ComicException? emptyDetail;
     Object? lastError;
     StackTrace? lastStack;
     SourceAccessException? accessFailure;
@@ -343,7 +352,8 @@ class ComicApi {
           chapterId: chapterId,
           baseOverride: base,
           headersOverride:
-              base == config.fullChapterApiBase
+              base == config.fullChapterApiBase ||
+                      (_iosCopy && base == config.apiBase)
                   ? CopyAppProtocol.instance.headers()
                   : kiraReaderHeaders,
         );
@@ -353,6 +363,17 @@ class ComicApi {
                 '${result['comic']['name'] ?? ''}'.isEmpty)) {
           throw const ComicException(
             '阅读节点未返回漫画详情',
+            kind: ComicFailureKind.emptyResponse,
+          );
+        }
+        if (_iosCopy &&
+            resource == SourceAccessResource.chapters &&
+            (result['list'] is! List ||
+                ((result['list'] as List).isEmpty &&
+                    (_int(result['total']) ?? 0) >
+                        (_int(query['offset']) ?? 0)))) {
+          throw const ComicException(
+            '阅读节点未返回目录',
             kind: ComicFailureKind.emptyResponse,
           );
         }
@@ -384,6 +405,12 @@ class ComicApi {
             e is! SourceAccessException) {
           rethrow;
         }
+        if (_iosCopy &&
+            resource == SourceAccessResource.detail &&
+            e is ComicException &&
+            e.kind == ComicFailureKind.emptyResponse) {
+          emptyDetail = e;
+        }
         lastError = e;
         lastStack = s;
         if (e is SourceAccessException && accessFailure == null) {
@@ -391,6 +418,11 @@ class ComicApi {
           accessStack = s;
         }
       }
+    }
+    if (accessFailure == null &&
+        emptyDetail != null &&
+        (lastError is ComicHttpException || lastError is TimeoutException)) {
+      throw emptyDetail;
     }
     Error.throwWithStackTrace(
       accessFailure ?? lastError ?? const ComicException('没有可用的漫画阅读节点'),
@@ -430,6 +462,12 @@ class ComicApi {
     final response = await transport.get(
       uri,
       headers: headersOverride ?? comicPublicHeaders(config),
+      copyReader:
+          _iosCopy &&
+          baseOverride != null &&
+          baseOverride != config.fullChapterApiBase,
+      requestTimeout:
+          _iosCopy && baseOverride != null ? const Duration(seconds: 6) : null,
       requestMaxBytes: 6 * 1024 * 1024,
     );
     final verification =

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/services/read_request.dart';
@@ -127,6 +128,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   ComicDetailCubit({
     required this.repository,
     required this.comicId,
+    this.initialComic,
     this.onLibraryChanged,
   }) : super(_initialState(repository, comicId)) {
     _seededFromCache = state.detail != null;
@@ -134,6 +136,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
 
   final ComicRepository repository;
   final String comicId;
+  final ComicSummary? initialComic;
   final VoidCallback? onLibraryChanged;
 
   ReadRequest? _active;
@@ -238,10 +241,52 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
       ),
     );
     try {
-      final detail = await ReadRequest.run(
-        request,
-        () => repository.detail(comicId, refresh: refresh),
-      );
+      ComicDetail detail;
+      ComicChapterPage? recovered;
+      try {
+        detail = await ReadRequest.run(
+          request,
+          () => repository.detail(comicId, refresh: refresh),
+        );
+      } on ComicException catch (error) {
+        // Discovery already supplied a title and cover. A null detail must
+        // not block a real catalog or be saved as a complete cached detail.
+        final summary = initialComic;
+        if (defaultTargetPlatform != TargetPlatform.iOS ||
+            repository.config.site != ComicSite.copy ||
+            error.kind != ComicFailureKind.emptyResponse ||
+            summary == null ||
+            summary.site != ComicSite.copy ||
+            summary.pathWord != comicId ||
+            summary.title.trim().isEmpty) {
+          rethrow;
+        }
+        request.check();
+        final catalog = await ReadRequest.run(
+          request,
+          () => repository.chapters(comicId, refresh: true),
+        );
+        if (catalog.items.isEmpty ||
+            catalog.items.any(
+              (ch) =>
+                  ch.id.isEmpty ||
+                  ch.comicId != comicId ||
+                  ch.groupId != 'default',
+            )) {
+          rethrow;
+        }
+        recovered = catalog;
+        detail = ComicDetail(
+          comic: summary,
+          groups: {
+            'default': ComicGroup(
+              pathWord: 'default',
+              name: '默认',
+              count: catalog.total,
+            ),
+          },
+        );
+      }
       final bookmarked = await repository.isBookmarked(comicId);
       final progress = _findResumeProgress();
       if (isClosed || generation != _generation || request.isCancelled) return;
@@ -258,6 +303,14 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
         for (final key in groupKeys)
           key: state.groups[key] ?? const ComicGroupChaptersState(),
       };
+      if (recovered != null) {
+        nextGroups['default'] = ComicGroupChaptersState(
+          items: recovered.items,
+          total: recovered.total,
+          page: 0,
+          hasMore: recovered.hasMore,
+        );
+      }
       emit(
         state.copyWith(
           loading: false,
@@ -269,6 +322,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
           error: () => null,
         ),
       );
+      if (recovered != null) return;
       await loadChaptersForGroup(
         preferredGroup,
         reset: refresh,

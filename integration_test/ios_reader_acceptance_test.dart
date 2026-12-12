@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:wild/comics/network/comic_http.dart';
+import 'package:wild/comics/comics.dart';
+import 'package:wild/comics/data/comic_api.dart';
+import 'package:wild/comics/network/copy_app_protocol.dart';
 import 'package:wild/theme/ios_glass_theme.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/platform_controls.dart';
@@ -62,6 +64,51 @@ void main() {
       );
     },
     skip: !Platform.isIOS,
+  );
+  testWidgets(
+    'iOS Copy opens a recommended book and decodes the first and last page',
+    (tester) async {
+      const id = 'bachushengjiandeyongzhebianchenglenvhaizi';
+      const config = ComicSourceConfig.copy;
+      final transport = ComicHttpTransport();
+      await CopyAppProtocol.instance.prepareIdentity();
+      final reader = ComicApi(config: config, transport: transport);
+      final detail = await reader.loadDetail(id);
+      expect(detail.comic.pathWord, id);
+      expect(detail.comic.title, isNotEmpty);
+      final catalog = await reader.loadChapters(id);
+      expect(catalog.items, isNotEmpty);
+      final chapter = await reader.loadChapter(id, catalog.items.first.id);
+      expect(chapter.isComplete, isTrue);
+      expect(chapter.pages.length, greaterThan(5));
+      final images = ComicImageRepository(config: config, transport: transport);
+      addTearDown(images.clear);
+      for (final page in [chapter.pages.first, chapter.pages.last]) {
+        final image = await images.load(page);
+        final codec = await ui.instantiateImageCodec(image.bytes);
+        final frame = await codec.getNextFrame();
+        expect(frame.image.width, greaterThan(0));
+        frame.image.dispose();
+        codec.dispose();
+      }
+      debugPrint('COPY iOS $id: ${catalog.total} chapters, '
+          '${chapter.pages.length} pages, first and last decoded');
+    },
+    skip: !Platform.isIOS || !const bool.fromEnvironment('COPY_LIVE_TEST'),
+  );
+  testWidgets(
+    'iOS native Copy alternate origin returns real reader JSON',
+    (tester) async {
+      const id = 'bachushengjiandeyongzhebianchenglenvhaizi';
+      final response = await ComicHttpTransport().get(
+        Uri.parse('https://api.copy4000.com/api/v3/comic2/$id?platform=3'),
+        headers: CopyAppProtocol.instance.headers(),
+        copyReader: true,
+      );
+      expect(response.statusCode, 200);
+      expect(jsonDecode(response.text)['results']['comic']['path_word'], id);
+    },
+    skip: !Platform.isIOS || !const bool.fromEnvironment('COPY_LIVE_TEST'),
   );
   testWidgets(
     'built-in Huanmeng uses direct HTTP on iOS and reads real public chapters',

@@ -310,7 +310,7 @@ import WebKit
 
 }
 
-/// Image export stays separate from source account sessions.
+/// Public COPY images and reader JSON stay separate from account sessions.
 private final class CopyImageChannel {
   private let channel: FlutterMethodChannel
   private var downloads: [Int: CopyImageDownload] = [:]
@@ -323,15 +323,15 @@ private final class CopyImageChannel {
       case "cancel":
         if let id = call.arguments as? Int { self.downloads[id]?.cancel() }
         result(nil)
-      case "get":
-        self.get(call.arguments, result: result)
+      case "get", "reader":
+        self.get(call.arguments, reader: call.method == "reader", result: result)
       default:
         result(FlutterMethodNotImplemented)
       }
     }
   }
 
-  private func get(_ arguments: Any?, result: @escaping FlutterResult) {
+  private func get(_ arguments: Any?, reader: Bool, result: @escaping FlutterResult) {
     guard let args = arguments as? [String: Any],
           let id = args["id"] as? Int, downloads[id] == nil,
           let rawURL = args["url"] as? String, let url = URL(string: rawURL),
@@ -344,11 +344,24 @@ private final class CopyImageChannel {
       return
     }
     var request = URLRequest(url: url, timeoutInterval: Double(timeoutMs) / 1000)
-    let allowedHeaders: Set<String> = ["accept", "referer", "user-agent"]
+    var allowedHeaders: Set<String> = ["accept", "referer", "user-agent"]
+    if reader {
+      guard scheme == "https", let host = url.host,
+            ["api.copy4000.com", "mapi.hotmangasg.com", "mapi.hotmangasd.com",
+             "mapi.hotmangasf.com"].contains(host) else {
+        result(FlutterError(code: "invalid_request", message: nil, details: nil))
+        return
+      }
+      allowedHeaders.formUnion(["platform", "version", "webp", "x-requested-with"])
+      if host == "api.copy4000.com" {
+        allowedHeaders.formUnion(["source", "versioncode", "region", "device", "deviceinfo",
+          "pseudoid", "umstring", "content-type", "dt", "x-auth-timestamp", "x-auth-signature"])
+      }
+    }
     for (name, value) in headers where allowedHeaders.contains(name.lowercased()) {
       request.setValue(value, forHTTPHeaderField: name)
     }
-    let download = CopyImageDownload(maxBytes: maxBytes) { [weak self] response in
+    let download = CopyImageDownload(maxBytes: maxBytes, followRedirects: !reader) { [weak self] response in
       self?.downloads.removeValue(forKey: id)
       result(response)
     }
@@ -365,7 +378,10 @@ private final class CopyImageDownload: NSObject, URLSessionDataDelegate, @unchec
   private var session: URLSession?
   private var bytes = Data()
 
-  init(maxBytes: Int, complete: @escaping FlutterResult) {
+  private let followRedirects: Bool
+
+  init(maxBytes: Int, followRedirects: Bool, complete: @escaping FlutterResult) {
+    self.followRedirects = followRedirects
     self.maxBytes = maxBytes
     self.complete = complete
   }
@@ -384,6 +400,13 @@ private final class CopyImageDownload: NSObject, URLSessionDataDelegate, @unchec
 
   func cancel() {
     finish(FlutterError(code: "cancelled", message: nil, details: nil))
+  }
+
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+  ) {
+    completionHandler(followRedirects ? request : nil)
   }
 
   func urlSession(

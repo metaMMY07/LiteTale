@@ -71,6 +71,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
     _cubit = ComicDetailCubit(
       repository: widget.repository,
       comicId: widget.comicId,
+      initialComic: widget.initialComic,
       onLibraryChanged: ComicWorkspaceController.instance.notifyLibraryChanged,
     );
     final hasSyncDetail = _cubit.state.detail != null;

@@ -42,7 +42,7 @@ class ComicHttpTransport {
   final bool _usesDefaultClient;
   static const _iosImages = MethodChannel('litetale/copy_images');
   static const _imageHeaders = {'accept', 'referer', 'user-agent'};
-  static int _iosImageRequestId = 0;
+  static int _iosRequestId = 0;
   final Duration timeout;
   final int maxBytes;
 
@@ -57,6 +57,7 @@ class ComicHttpTransport {
     Duration? requestTimeout,
     int? requestMaxBytes,
     bool copyImage = false,
+    bool copyReader = false,
   }) => send(
     'GET',
     uri,
@@ -64,6 +65,7 @@ class ComicHttpTransport {
     requestTimeout: requestTimeout,
     requestMaxBytes: requestMaxBytes,
     copyImage: copyImage,
+    copyReader: copyReader,
   );
 
   Future<ComicHttpResponse> postForm(
@@ -104,6 +106,7 @@ class ComicHttpTransport {
     Duration? requestTimeout,
     int? requestMaxBytes,
     bool copyImage = false,
+    bool copyReader = false,
   }) async {
     if (!{'http', 'https'}.contains(uri.scheme) ||
         uri.host.isEmpty ||
@@ -125,16 +128,29 @@ class ComicHttpTransport {
         }
       }
     }
-    if (copyImage &&
+    // The public app envelope uses an empty token. Never forward a session,
+    // account token or cookie to the native reader transport.
+    final publicReader =
+        copyReader &&
+        uri.scheme == 'https' &&
+        !effectiveHeaders.entries.any(
+          (e) =>
+              e.key.toLowerCase() == 'cookie' ||
+              (e.key.toLowerCase() == 'authorization' &&
+                  e.value.trim() != 'Token'),
+        );
+    if ((publicReader ||
+            (copyImage &&
+                effectiveHeaders.keys.every(
+                  (key) => _imageHeaders.contains(key.toLowerCase()),
+                ))) &&
         method == 'GET' &&
         defaultTargetPlatform == TargetPlatform.iOS &&
         _usesDefaultClient &&
-        !usedSession &&
-        effectiveHeaders.keys.every(
-          (key) => _imageHeaders.contains(key.toLowerCase()),
-        )) {
+        !usedSession) {
       try {
-        return await _getIosImage(
+        return await _getIosPublic(
+          publicReader,
           uri,
           effectiveHeaders,
           requestTimeout ?? timeout,
@@ -222,7 +238,8 @@ class ComicHttpTransport {
     }
   }
 
-  Future<ComicHttpResponse> _getIosImage(
+  Future<ComicHttpResponse> _getIosPublic(
+    bool reader,
     Uri uri,
     Map<String, String> headers,
     Duration timeout,
@@ -230,7 +247,8 @@ class ComicHttpTransport {
   ) async {
     final scope = ReadRequest.current;
     scope?.check();
-    final id = ++_iosImageRequestId;
+    final id = ++_iosRequestId;
+    final label = reader ? '漫画阅读' : '漫画图片';
     Future<void> cancel() async {
       try {
         await _iosImages.invokeMethod<void>('cancel', id);
@@ -244,7 +262,7 @@ class ComicHttpTransport {
     final removeCancel = scope?.onCancel((_) => unawaited(cancel()));
     try {
       final load = _iosImages
-          .invokeMapMethod<String, dynamic>('get', {
+          .invokeMapMethod<String, dynamic>(reader ? 'reader' : 'get', {
             'id': id,
             'url': uri.toString(),
             'headers': headers,
@@ -255,14 +273,14 @@ class ComicHttpTransport {
             timeout,
             onTimeout: () {
               unawaited(cancel());
-              throw TimeoutException('漫画图片请求超时', timeout);
+              throw TimeoutException('$label请求超时', timeout);
             },
           );
       final result = await (scope?.wait(load) ?? load);
       final bytes = result?['bytes'];
       final statusCode = result?['statusCode'];
       if (bytes is! Uint8List || statusCode is! int || bytes.length > limit) {
-        throw const ComicHttpException('漫画图片响应无效');
+        throw ComicHttpException('$label响应无效');
       }
       final responseHeaders = Map<String, String>.from(
         result?['headers'] as Map? ?? const {},
@@ -279,7 +297,7 @@ class ComicHttpTransport {
       if (error.code == 'response_size') {
         throw const ComicHttpException('漫画响应超过大小上限');
       }
-      throw ComicHttpException('漫画图片网络请求失败', cause: error);
+      throw ComicHttpException('$label网络请求失败', cause: error);
     } finally {
       removeCancel?.call();
     }
