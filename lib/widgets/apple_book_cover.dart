@@ -128,11 +128,6 @@ class AppleBookCover extends StatelessWidget {
   Widget _transitionCover(Widget cover) {
     final tag = transitionTag;
     if (tag == null) return cover;
-    return Hero(
-      tag: tag,
-      transitionOnUserGestures: true,
-      createRectTween: BookCoverFlight.rectTween,
-      child: cover,
-    );
+    return BookCoverFlight.sourceHero(tag: tag, child: cover);
   }
 }

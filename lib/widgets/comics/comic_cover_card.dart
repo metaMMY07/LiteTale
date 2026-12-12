@@ -197,12 +197,7 @@ class _ComicCoverCardState extends State<ComicCoverCard> {
       },
     );
     if (animateCover) {
-      cover = Hero(
-        tag: _flight.tag,
-        transitionOnUserGestures: true,
-        createRectTween: BookCoverFlight.rectTween,
-        child: cover,
-      );
+      cover = BookCoverFlight.sourceHero(tag: _flight.tag, child: cover);
     }
 
     final sub =

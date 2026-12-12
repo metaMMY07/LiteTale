@@ -221,6 +221,11 @@ void main() {
           matching: find.byType(Hero),
         );
         final sourceRect = tester.getRect(sourceHero);
+        final sourceImage = find.descendant(
+          of: sourceHero,
+          matching: find.byKey(const ValueKey('cover-reveal')),
+        );
+        final originalImage = tester.element(sourceImage);
         final sourceRatio = sourceRect.width / sourceRect.height;
         final sourceClip = tester.widget<ClipRRect>(
           find
@@ -261,6 +266,19 @@ void main() {
           tester.widget<BookCoverImage>(detailCover).borderRadius,
           expectedRadius,
         );
+        if (platform == TargetPlatform.iOS) {
+          // Simulate a long visit that evicted the grid's decoded cache.
+          PaintingBinding.instance.imageCache.clear();
+          PaintingBinding.instance.imageCache.clearLiveImages();
+          Navigator.of(tester.element(detailCover)).pop();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 120));
+          expect(originalImage.mounted, isTrue);
+          await tester.pumpAndSettle();
+          expect(tester.element(sourceImage), same(originalImage));
+          expect(tester.widget<FadeTransition>(sourceImage).opacity.value, 1);
+          expect(tester.getRect(sourceHero), sourceRect);
+        }
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(platform),

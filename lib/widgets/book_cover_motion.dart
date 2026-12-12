@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
@@ -48,6 +49,16 @@ class BookCoverFlightSource {
   void dispose() => _image?.dispose();
 }
 
+// The same tag exists on both routes. Use separate key types so the two
+// mounted covers can never steal one another's state.
+class _TileCoverKey extends GlobalObjectKey {
+  const _TileCoverKey(super.value);
+}
+
+class _DetailCoverKey extends GlobalObjectKey {
+  const _DetailCoverKey(super.value);
+}
+
 /// The activated tile supplies its already-decoded cover and a unique tag.
 class BookCoverFlight {
   BookCoverFlight(
@@ -73,7 +84,40 @@ class BookCoverFlight {
   bool get isCurrent => _revision == sourceRevision.value;
   ui.Image? get landingImage => isCurrent ? image : null;
 
+  // On pop Flutter normally replaces the receiving Hero with an empty box.
+  // Keep its live image stream and completed dissolve offstage through the
+  // flight, even if the image cache was evicted while reading.
+  static Widget _keepCover(BuildContext context, Size size, Widget child) =>
+      SizedBox.fromSize(
+        size: size,
+        child: Offstage(child: TickerMode(enabled: false, child: child)),
+      );
+
+  static Hero sourceHero({required Object tag, required Widget child}) {
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    return Hero(
+      tag: tag,
+      transitionOnUserGestures: true,
+      createRectTween: rectTween,
+      placeholderBuilder: ios ? _keepCover : null,
+      child:
+          ios
+              ? Builder(
+                builder: (context) {
+                  // A tag-only flight can copy Hero.child into the overlay before
+                  // decoding finishes. Only the actual tile owns the global key.
+                  if (context.findAncestorWidgetOfExactType<Hero>() == null) {
+                    return child;
+                  }
+                  return KeyedSubtree(key: _TileCoverKey(tag), child: child);
+                },
+              )
+              : child,
+    );
+  }
+
   Widget wrap(Widget child, {BorderRadius? borderRadius}) {
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
     final destinationRadius = borderRadius ?? sourceRadius;
     return Hero(
       tag: tag,
@@ -86,7 +130,9 @@ class BookCoverFlight {
             sourceRadius: sourceRadius,
             destinationRadius: destinationRadius,
           ),
-      child: child,
+      placeholderBuilder: ios ? _keepCover : null,
+      child:
+          ios ? KeyedSubtree(key: _DetailCoverKey(tag), child: child) : child,
     );
   }
 }
@@ -167,7 +213,10 @@ class _FlyingCoverState extends State<_FlyingCover> {
     final content = RawImage(
       image: _image,
       fit: BoxFit.cover,
-      filterQuality: FilterQuality.low,
+      filterQuality:
+          defaultTargetPlatform == TargetPlatform.iOS
+              ? FilterQuality.medium
+              : FilterQuality.low,
     );
     if (widget.sourceRadius == widget.destinationRadius) {
       return ClipRRect(borderRadius: widget.destinationRadius, child: content);

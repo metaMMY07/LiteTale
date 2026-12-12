@@ -1137,12 +1137,7 @@ class _IosShelfBookTileState extends State<_IosShelfBookTile> {
       },
     );
     if (animate) {
-      cover = Hero(
-        tag: _coverFlight.tag,
-        transitionOnUserGestures: true,
-        createRectTween: BookCoverFlight.rectTween,
-        child: cover,
-      );
+      cover = BookCoverFlight.sourceHero(tag: _coverFlight.tag, child: cover);
     }
     return BookshelfTile(
       title: widget.title,
@@ -1243,12 +1238,7 @@ class _IosShelfComicTileState extends State<_IosShelfComicTile> {
       },
     );
     if (animate) {
-      cover = Hero(
-        tag: _coverFlight.tag,
-        transitionOnUserGestures: true,
-        createRectTween: BookCoverFlight.rectTween,
-        child: cover,
-      );
+      cover = BookCoverFlight.sourceHero(tag: _coverFlight.tag, child: cover);
     }
     return BookshelfTile(
       title: comic.title,

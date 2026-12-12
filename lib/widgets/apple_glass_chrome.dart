@@ -25,6 +25,15 @@ bool get usesAppleGlass => defaultTargetPlatform == TargetPlatform.iOS;
 @visibleForTesting
 bool appleGlassPlatformViews = !kIsWeb && Platform.isIOS;
 
+/// Detail data can add actions after the route's initial UIKit warmup.
+/// Reserve their geometry, but only draw the actual native controls.
+class AppleDetailGlass extends InheritedWidget {
+  const AppleDetailGlass({super.key, required super.child});
+
+  @override
+  bool updateShouldNotify(AppleDetailGlass oldWidget) => false;
+}
+
 class AppleGlassCard extends StatelessWidget {
   const AppleGlassCard({
     super.key,
@@ -1559,6 +1568,7 @@ class _AppleChromeState extends State<_AppleChrome> {
   UiKitView? _nativeView;
   bool _nativeReady = false;
   bool _deferPreviewHandoff = false;
+  bool _nativeDetailControl = false;
   bool _acceptActions = false;
   bool _sliderActive = false;
   bool _sliderCancelQueued = false;
@@ -1596,6 +1606,9 @@ class _AppleChromeState extends State<_AppleChrome> {
     _route = route;
     _bindRouteAnimations(route);
     _chromeWarmup = IosPageArrival.chromeWarmupOf(context);
+    _nativeDetailControl =
+        context.dependOnInheritedWidgetOfExactType<AppleDetailGlass>() != null &&
+        const {'button', 'actions', 'menu'}.contains(widget.parameters['kind']);
   }
 
   void _registerChromeWarmup() {
@@ -1663,7 +1676,7 @@ class _AppleChromeState extends State<_AppleChrome> {
         _chromeWarmup != null && _chromeWarmup!.entranceStarted && !atRestNow;
     setState(() {
       _nativeReady = true;
-      if (lateDuringSlide) _deferPreviewHandoff = true;
+      if (lateDuringSlide && !_nativeDetailControl) _deferPreviewHandoff = true;
     });
     _finishChromeWarmup();
     _finishStartupAttachment?.call();
@@ -1793,8 +1806,9 @@ class _AppleChromeState extends State<_AppleChrome> {
     if (_deferPreviewHandoff && atRest) _deferPreviewHandoff = false;
     // The Flutter preview is only an attachment placeholder; it never
     // substitutes for a live view just because another route covers it.
-    final showingPreview = !_nativeReady || _deferPreviewHandoff;
-    final acceptActions = interactive && _nativeReady && !_deferPreviewHandoff;
+    final showNative = _nativeReady && !_deferPreviewHandoff;
+    final showingPreview = !showNative && !_nativeDetailControl;
+    final acceptActions = interactive && showNative;
     if (_sliderActive && !acceptActions) _queueSliderCancel();
     _acceptActions = acceptActions;
     final preview = IgnorePointer(
@@ -1811,7 +1825,7 @@ class _AppleChromeState extends State<_AppleChrome> {
             Positioned.fill(
               key: const ValueKey('glass-native'),
               child: _NativeSurfaceGate(
-                visible: !showingPreview,
+                visible: showNative,
                 child: IgnorePointer(
                   ignoring: !_acceptActions,
                   child: ExcludeSemantics(

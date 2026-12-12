@@ -48,6 +48,117 @@ List<Volume> _sampleVolumes() => const [
 
 void main() {
   testWidgets(
+    'detail controls paint native first even after warmup and late data',
+    (tester) async {
+      final previous = appleGlassPlatformViews;
+      appleGlassPlatformViews = true;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final gates = <Completer<void>>[];
+      final loaded = ValueNotifier(false);
+      addTearDown(() {
+        for (final gate in gates) {
+          if (!gate.isCompleted) gate.complete();
+        }
+        loaded.dispose();
+        appleGlassPlatformViews = previous;
+        messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+        call,
+      ) async {
+        if (call.method == 'create') {
+          final gate = Completer<void>();
+          gates.add(gate);
+          await gate.future;
+        }
+        return null;
+      });
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          theme: iosGlassTheme(Brightness.light),
+          home: const Scaffold(),
+        ),
+      );
+      final route = HorizontalCoverPageRoute<void>(
+        builder: (_) => AppleDetailGlass(
+          child: Scaffold(
+            body: Column(
+              children: [
+                IosReaderBackButton(onPressed: () {}),
+                AppleGlassActions(
+                  actions: [
+                    AppleGlassAction(
+                      id: 'refresh',
+                      label: '刷新',
+                      symbol: 'arrow.clockwise',
+                      fallbackIcon: CupertinoIcons.refresh,
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: loaded,
+                  builder: (_, ready, _) => ready
+                      ? ReaderRoundAction(
+                        label: '加入书架',
+                        symbol: 'bookmark',
+                        icon: CupertinoIcons.bookmark,
+                        onPressed: () {},
+                        size: 56,
+                      )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      unawaited(navigator.currentState!.push(route));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 230));
+      await tester.pump(const Duration(milliseconds: 185));
+      expect(route.animation!.value, inExclusiveRange(0, 1));
+      expect(gates, hasLength(2));
+      expect(find.byKey(const ValueKey('glass-preview')), findsNothing);
+      // Button previews stay laid out to reserve the hit area. Check paint
+      // visibility rather than relying on the glyph being unmounted.
+      void expectHidden(IconData icon) {
+        final visibility = find.ancestor(
+          of: find.byIcon(icon),
+          matching: find.byType(Visibility),
+        );
+        expect(tester.widget<Visibility>(visibility.first).visible, isFalse);
+      }
+
+      expectHidden(CupertinoIcons.chevron_back);
+      expect(_countPlatformViewLayers(tester), 0);
+      gates[0].complete();
+      gates[1].complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_countPlatformViewLayers(tester), 2);
+      await tester.pumpAndSettle();
+
+      loaded.value = true;
+      await tester.pump();
+      expect(gates, hasLength(3));
+      expectHidden(CupertinoIcons.bookmark);
+      expect(_countPlatformViewLayers(tester), 2);
+      expect(
+        tester.getSize(find.byType(ReaderRoundAction).last),
+        const Size.square(56),
+      );
+      gates.last.complete();
+      await tester.pumpAndSettle();
+      expect(_countPlatformViewLayers(tester), 3);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
     'detail actions and bookmark show complete glyphs before UIKit replies',
     (tester) async {
       final previous = appleGlassPlatformViews;

@@ -4,6 +4,7 @@ import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/android_detail_insets.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/book_cover_motion.dart';
 
 import 'comic_account_page.dart';
@@ -30,6 +31,7 @@ Future<void> openComicDetail(
       initialComic: comic,
       heroTag: heroTag ?? coverFlight?.tag,
     );
+    if (usesAppleGlass) return AppleDetailGlass(child: page);
     return usesMaterialYou ? AndroidDetailInsets(child: page) : page;
   }
 

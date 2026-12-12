@@ -45,6 +45,7 @@ PageRoute<void> novelInfoRoute(RouteSettings settings) {
               ? args['listening'] as ReaderListeningRequest?
               : null,
     );
+    if (usesAppleGlass) return AppleDetailGlass(child: page);
     return usesMaterialYou ? AndroidDetailInsets(child: page) : page;
   }
 

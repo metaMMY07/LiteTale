@@ -102,7 +102,39 @@ void main() {
       final card = cards.first;
       final book = tester.widget<ComicCoverCard>(card).comic;
       await tester.ensureVisible(card);
+      final reveal = find.descendant(
+        of: card,
+        matching: find.byKey(const ValueKey('cover-reveal')),
+      );
+      await waitFor(reveal);
       await tester.pump(const Duration(milliseconds: 500));
+      final tileImage = tester.element(reveal);
+      await tester.tap(card);
+      final detail = find.byType(AppleDetailGlass);
+      await waitFor(detail);
+      final previews = find.descendant(
+        of: detail,
+        matching: find.byKey(const ValueKey('glass-preview')),
+      );
+      for (var frame = 0; frame < 24; frame++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(previews, findsNothing);
+      }
+      await waitFor(find.text('开始阅读'));
+      await tester.pump(const Duration(milliseconds: 650));
+      expect(
+        find.descendant(of: detail, matching: find.byType(UiKitView)),
+        findsAtLeastNWidgets(3),
+      );
+      final route = ModalRoute.of(tester.element(detail))!;
+      Navigator.of(tester.element(detail)).pop();
+      await tester.pump(const Duration(milliseconds: 650));
+      await route.completed.timeout(const Duration(seconds: 5));
+      await tester.pump();
+      expect(tester.element(reveal), same(tileImage));
+      expect(tester.widget<FadeTransition>(reveal).opacity.value, 1);
+      debugPrint('COPY iOS return: original cover retained, native controls mounted');
+
       await tester.tap(card);
       await waitFor(find.text('开始阅读'));
       final read = find.byKey(const ValueKey('comic-detail-read'));
