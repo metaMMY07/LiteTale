@@ -297,6 +297,7 @@ class ComicImageRepository {
         uri,
         headers: page.headers,
         requestMaxBytes: maxBytes,
+        copyImage: config.site == ComicSite.copy,
       );
     } catch (e) {
       if (retryTransient &&

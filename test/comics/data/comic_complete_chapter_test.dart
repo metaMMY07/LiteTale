@@ -283,53 +283,10 @@ void main() {
         'mapi.hotmangasg.com',
         'mapi.hotmangasd.com',
         'mapi.hotmangasf.com',
-        'mapi.elfgjfghkk.club',
-        'mapi.fgjfghkkcenter.club',
-        'mapi.fgjfghkk.club',
         'api.copy202601.com',
       ]);
       expect(requests.last.headers['x-auth-signature'], hasLength(64));
       expect(requests.every((r) => r.url.host != 'api.copy4000.com'), true);
-    },
-  );
-
-  test(
-    'changing the network choice replaces a previously successful node',
-    () async {
-      var revision = 0;
-      final nodes = [
-        'https://mapi.hotmangasg.com',
-        'https://mapi.elfgjfghkk.club',
-      ];
-      final requests = <http.Request>[];
-      final api = ComicApi(
-        config: ComicSourceConfig.copy,
-        readerBases: () => [nodes[revision]],
-        readerNetworkRevision: () => revision,
-        transport: ComicHttpTransport(
-          clientFactory:
-              () => MockClient((request) async {
-                requests.add(request);
-                return http.Response(
-                  jsonEncode({
-                    'code': 200,
-                    'results': {
-                      'comic': {'name': 'Book', 'path_word': 'book'},
-                    },
-                  }),
-                  200,
-                );
-              }),
-        ),
-      );
-      await api.loadDetail('book');
-      revision++;
-      await api.loadDetail('book');
-      expect(requests.map((request) => request.url.origin), nodes);
-      expect(
-        requests.every((request) => request.headers['authorization'] == null),
-        isTrue,
-      );
     },
   );
 }

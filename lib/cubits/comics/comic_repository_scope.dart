@@ -1,15 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:wild/comics/comics.dart';
-import 'package:wild/comics/network/comic_cover_provider.dart';
-import 'package:wild/comics/network/comic_network_settings.dart';
-import 'package:wild/comics/venera/browser_comic_account_service.dart';
-import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/source_access_recovery.dart';
 
@@ -97,11 +92,7 @@ class ComicWorkspaceController {
       ValueNotifier<ComicReaderSettings>(const ComicReaderSettings());
 
   final SourceSessionAuthority sessionAuthority = SourceSessionAuthority();
-  final SourceSessionAuthority _copySessions = SourceSessionAuthority(
-    probe: HttpSourceSessionProbe(
-      clientFactory: ComicNetworkSettings.instance.createClient,
-    ),
-  );
+  final SourceSessionAuthority _copySessions = SourceSessionAuthority();
   Future<ComicRepository?> Function(String sourceValue)? sourceRepositoryOpener;
   Future<List<AllComicShelfEntry>> Function()? importedBookmarksLoader;
   Future<void> Function(String sourceValue, String comicId)?
@@ -112,25 +103,19 @@ class ComicWorkspaceController {
   Future<void> Function(String sourceValue)? importedHistoryClearer;
   ComicRepository? _repository;
   ComicRepository? _copyRepository;
-  ComicRepository? _baoziRepository;
   Future<ComicRepository>? _opening;
   Future<ComicRepository>? _openingCopy;
-  Future<ComicRepository>? _openingBaozi;
-  VoidCallback? _baoziSettingsListener;
-  ComicCoverLoader? _baoziCoverLoader;
   Future<void>? _loadingSettings;
   bool _settingsLoaded = false;
   bool Function(SourceAccessIssue issue)? _customValidity;
 
   ComicRepository? get repositoryIfOpen => _repository;
 
-  /// Mixed library views must keep using each built-in site's own repository
-  /// even when another comic source is active. Imported covers use
-  /// ComicCoverSources instead.
+  /// Mixed library views must keep using Copy's own session even when another
+  /// comic source is active. Imported covers use ComicCoverSources instead.
   ComicRepository? repositoryForSiteIfOpen(String siteId) {
     if (_repository?.config.site.id == siteId) return _repository;
     if (_copyRepository?.config.site.id == siteId) return _copyRepository;
-    if (_baoziRepository?.config.site.id == siteId) return _baoziRepository;
     return null;
   }
 
@@ -202,11 +187,8 @@ class ComicWorkspaceController {
   }
 
   Future<ComicRepository> _openCopyRepositoryOnly() async {
-    final network = ComicNetworkSettings.instance;
-    await network.ensureLoaded();
     ComicRepository? copyRepo;
     final transport = ComicHttpTransport(
-      clientFactory: network.createClient,
       sessionAuthority: _copySessions,
       sessionScope:
           () => SourceSessionScope(
@@ -227,7 +209,6 @@ class ComicWorkspaceController {
     );
     final repo = await ComicRepository.open(
       transport: transport,
-      networkSettings: network,
       verification: SourceVerificationBroker(
         presenter: presenter,
         sessionAuthority: _copySessions,
@@ -243,121 +224,10 @@ class ComicWorkspaceController {
     return repo;
   }
 
-  /// Ensures Baozi Manga's built-in repository without replacing another active
-  /// comic source in [_repository].
-  Future<ComicRepository> ensureBaoziRepository() {
-    unawaited(ensureSettingsLoaded());
-    final existing = _baoziRepository;
-    if (existing != null) return Future<ComicRepository>.value(existing);
-    return _openingBaozi ??= _openBaoziRepositoryOnly().whenComplete(() {
-      _openingBaozi = null;
-    });
-  }
-
-  Future<ComicRepository> _openBaoziRepositoryOnly() async {
-    final settings = BaoziComicSettings.instance;
-    await settings.ensureLoaded();
-    final config = ComicSourceConfig(
-      site: ComicSite.baozi,
-      apiBase: settings.baseUrl,
-      webBase: settings.baseUrl,
-      userAgent: ComicSourceConfig.baozi.userAgent,
-      resolveBase: () => settings.baseUrl,
-      resolveRevision: () => settings.revision,
-      sourceRevision: 1,
-    );
-    ComicRepository? baoziRepo;
-    final transport = ComicHttpTransport(
-      sessionAuthority: sessionAuthority,
-      sessionScope:
-          () => SourceSessionScope(
-            sourceId: ComicSite.baozi.id,
-            sourceRevision: settings.revision,
-            accountGeneration: baoziRepo?.account.generation ?? 0,
-          ),
-    );
-    final presenter = NavigatorSourceVerificationPresenter(
-      navigatorKey: navigatorKey,
-      sessionAuthority: sessionAuthority,
-      isStillValid: (issue) {
-        if (_customValidity?.call(issue) == false) return false;
-        final repo = baoziRepo;
-        if (repo == null) return true;
-        return issue.sourceRevision == settings.revision &&
-            issue.accountGeneration == repo.account.generation;
-      },
-    );
-    final broker = SourceVerificationBroker(
-      presenter: presenter,
-      sessionAuthority: sessionAuthority,
-    );
-    final api = BaoziComicApi(
-      config: config,
-      transport: transport,
-      settings: settings,
-      verification: broker,
-      accountGeneration: () => baoziRepo?.account.generation ?? 0,
-    );
-    final library = ComicLibraryService(
-      await FileComicLibraryStore.openForSite(ComicSite.baozi),
-    );
-    final account = BrowserComicAccountService(
-      config: config,
-      transport: transport,
-      verification: broker,
-    );
-    final repo = ComicRepository(
-      config: config,
-      transport: transport,
-      library: library,
-      account: account,
-      api: api,
-      verification: broker,
-      sessionAuthority: sessionAuthority,
-      diskCache: SourceCacheStore.instance,
-    );
-    await repo.ensureReady();
-    baoziRepo = repo;
-    final existing = _baoziRepository;
-    if (existing != null && !identical(existing, repo)) {
-      unawaited(repo.close());
-      return existing;
-    }
-    _baoziRepository = repo;
-    if (_baoziSettingsListener != null) {
-      settings.removeListener(_baoziSettingsListener!);
-    }
-    _baoziSettingsListener = () {
-      repo.verification.cancelAll();
-      api.clearCachedChapters();
-      repo.clearMemoryCaches();
-      unawaited(repo.clearSourceDiskCache());
-      repo.sessions.invalidateSource(ComicSite.baozi.id);
-      repositoryRevision.value++;
-    };
-    settings.addListener(_baoziSettingsListener!);
-    Future<Uint8List> coverLoader(String url) async =>
-        (await transport.get(
-          Uri.parse(settings.normalizeImageUrl(url)),
-          headers: api.imageHeaders,
-        )).bytes;
-    _baoziCoverLoader = coverLoader;
-    ComicCoverSources.register(
-      ComicSite.baozi.id,
-      coverLoader,
-      diskScope: () => repo.diskCacheScope,
-      revision: () => Object.hash(settings.revision, account.generation),
-    );
-    return repo;
-  }
-
   Future<ComicRepository> _openDefault() async {
     try {
       final target = selectedSource.value;
-      final ComicRepository repo;
-      if (target == 'comics:${ComicSite.baozi.id}') {
-        repo = await ensureBaoziRepository();
-      } else if (target != 'comics:copy') {
+      if (target != 'comics:copy') {
         final opened = await sourceRepositoryOpener?.call(target);
         if (opened != null) {
           if (_repository == null) {
@@ -367,10 +237,8 @@ class ComicWorkspaceController {
           return _repository!;
         }
         selectedSource.value = 'comics:copy';
-        repo = await ensureCopyRepository();
-      } else {
-        repo = await ensureCopyRepository();
       }
+      final repo = await ensureCopyRepository();
       if (_repository == null) {
         _repository = repo;
         libraryRevision.value++;
@@ -408,10 +276,6 @@ class ComicWorkspaceController {
         when !identical(copyRepo, _repository)) {
       addRepo(copyRepo);
     }
-    if (_baoziRepository case final baoziRepo?
-        when !identical(baoziRepo, _repository)) {
-      addRepo(baoziRepo);
-    }
     final result =
         byKey.values.toList()..sort(
           (a, b) => b.bookmark.createdAt.compareTo(a.bookmark.createdAt),
@@ -446,22 +310,15 @@ class ComicWorkspaceController {
         when !identical(copyRepo, _repository)) {
       addRepo(copyRepo);
     }
-    if (_baoziRepository case final baoziRepo?
-        when !identical(baoziRepo, _repository)) {
-      addRepo(baoziRepo);
-    }
-    for (final site in ComicSite.values) {
-      if (seenSites.contains(site.id)) continue;
-      seenSites.add(site.id);
+    if (!seenSites.contains(ComicSite.copy.id)) {
       try {
-        final store = await FileComicLibraryStore.openExistingForSite(site);
-        if (store == null) continue;
+        final store = await FileComicLibraryStore.open();
         final service = ComicLibraryService(store);
         await service.ensureLoaded();
         for (final bookmark in service.bookmarks) {
           final entry = AllComicShelfEntry(
-            sourceValue: 'comics:${site.id}',
-            sourceLabel: site.displayName,
+            sourceValue: 'comics:${ComicSite.copy.id}',
+            sourceLabel: ComicSite.copy.displayName,
             bookmark: bookmark,
           );
           byKey.putIfAbsent(entry.key, () => entry);
@@ -490,29 +347,6 @@ class ComicWorkspaceController {
     return result;
   }
 
-  ComicSite? _builtInSiteForValue(String sourceValue) {
-    for (final site in ComicSite.values) {
-      if ('comics:${site.id}' == sourceValue) return site;
-    }
-    return null;
-  }
-
-  Future<void> _updateBuiltInOrFile(
-    ComicSite site,
-    Future<void> Function(ComicRepository repo) onRepo,
-    Future<void> Function(ComicLibraryService service) onService,
-  ) async {
-    final openRepo = repositoryForSiteIfOpen(site.id);
-    if (openRepo != null) {
-      await onRepo(openRepo);
-      return;
-    }
-    final store = await FileComicLibraryStore.openForSite(site);
-    final service = ComicLibraryService(store);
-    await service.ensureLoaded();
-    await onService(service);
-  }
-
   Future<void> removeBookmarkForSource(
     String sourceValue,
     String comicId,
@@ -523,13 +357,15 @@ class ComicWorkspaceController {
       notifyLibraryChanged();
       return;
     }
-    final builtIn = _builtInSiteForValue(sourceValue);
-    if (builtIn != null) {
-      await _updateBuiltInOrFile(
-        builtIn,
-        (repo) => repo.removeBookmark(comicId),
-        (service) => service.removeBookmark(comicId),
-      );
+    if (sourceValue == 'comics:copy') {
+      if (_copyRepository case final copyRepo?) {
+        await copyRepo.removeBookmark(comicId);
+      } else {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        await service.removeBookmark(comicId);
+      }
       notifyLibraryChanged();
       return;
     }
@@ -561,10 +397,6 @@ class ComicWorkspaceController {
     if (_copyRepository case final copyRepo?
         when !identical(copyRepo, _repository)) {
       addRepo(copyRepo);
-    }
-    if (_baoziRepository case final baoziRepo?
-        when !identical(baoziRepo, _repository)) {
-      addRepo(baoziRepo);
     }
     final result =
         byKey.values.toList()..sort(
@@ -600,22 +432,15 @@ class ComicWorkspaceController {
         when !identical(copyRepo, _repository)) {
       addRepo(copyRepo);
     }
-    if (_baoziRepository case final baoziRepo?
-        when !identical(baoziRepo, _repository)) {
-      addRepo(baoziRepo);
-    }
-    for (final site in ComicSite.values) {
-      if (seenSites.contains(site.id)) continue;
-      seenSites.add(site.id);
+    if (!seenSites.contains(ComicSite.copy.id)) {
       try {
-        final store = await FileComicLibraryStore.openExistingForSite(site);
-        if (store == null) continue;
+        final store = await FileComicLibraryStore.open();
         final service = ComicLibraryService(store);
         await service.ensureLoaded();
         for (final progress in service.history) {
           final entry = AllComicHistoryEntry(
-            sourceValue: 'comics:${site.id}',
-            sourceLabel: site.displayName,
+            sourceValue: 'comics:${ComicSite.copy.id}',
+            sourceLabel: ComicSite.copy.displayName,
             progress: progress,
           );
           byKey.putIfAbsent(entry.key, () => entry);
@@ -654,13 +479,15 @@ class ComicWorkspaceController {
       notifyLibraryChanged();
       return;
     }
-    final builtIn = _builtInSiteForValue(sourceValue);
-    if (builtIn != null) {
-      await _updateBuiltInOrFile(
-        builtIn,
-        (repo) => repo.removeHistory(comicId),
-        (service) => service.removeHistory(comicId),
-      );
+    if (sourceValue == 'comics:copy') {
+      if (_copyRepository case final copyRepo?) {
+        await copyRepo.removeHistory(comicId);
+      } else {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        await service.removeHistory(comicId);
+      }
       notifyLibraryChanged();
       return;
     }
@@ -675,13 +502,15 @@ class ComicWorkspaceController {
       notifyLibraryChanged();
       return;
     }
-    final builtIn = _builtInSiteForValue(sourceValue);
-    if (builtIn != null) {
-      await _updateBuiltInOrFile(
-        builtIn,
-        (repo) => repo.clearHistory(),
-        (service) => service.clearHistory(),
-      );
+    if (sourceValue == 'comics:copy') {
+      if (_copyRepository case final copyRepo?) {
+        await copyRepo.clearHistory();
+      } else {
+        final store = await FileComicLibraryStore.open();
+        final service = ComicLibraryService(store);
+        await service.ensureLoaded();
+        await service.clearHistory();
+      }
       notifyLibraryChanged();
       return;
     }
@@ -690,26 +519,19 @@ class ComicWorkspaceController {
   }
 
   Future<void> clearAllComicHistory() async {
-    final clearedSites = <String>{};
+    var clearedCopy = false;
     if (_repository case final repo?) {
-      clearedSites.add(repo.config.site.id);
+      if (repo.config.site == ComicSite.copy) clearedCopy = true;
       await repo.clearHistory();
     }
     if (_copyRepository case final copyRepo?
         when !identical(copyRepo, _repository)) {
-      clearedSites.add(copyRepo.config.site.id);
+      clearedCopy = true;
       await copyRepo.clearHistory();
     }
-    if (_baoziRepository case final baoziRepo?
-        when !identical(baoziRepo, _repository)) {
-      clearedSites.add(baoziRepo.config.site.id);
-      await baoziRepo.clearHistory();
-    }
-    for (final site in ComicSite.values) {
-      if (clearedSites.contains(site.id)) continue;
+    if (!clearedCopy) {
       try {
-        final store = await FileComicLibraryStore.openExistingForSite(site);
-        if (store == null) continue;
+        final store = await FileComicLibraryStore.open();
         final service = ComicLibraryService(store);
         await service.ensureLoaded();
         await service.clearHistory();
@@ -730,11 +552,8 @@ class ComicWorkspaceController {
         'comics:${_repository!.config.site.id}' == sourceValue) {
       return _repository;
     }
-    if (sourceValue == 'comics:${ComicSite.copy.id}') {
+    if (sourceValue == 'comics:copy') {
       return ensureCopyRepository();
-    }
-    if (sourceValue == 'comics:${ComicSite.baozi.id}') {
-      return ensureBaoziRepository();
     }
     return sourceRepositoryOpener?.call(sourceValue);
   }
@@ -751,9 +570,6 @@ class ComicWorkspaceController {
     if (repository.config.site == ComicSite.copy) {
       _copyRepository = repository;
       _openingCopy = null;
-    } else if (repository.config.site == ComicSite.baozi) {
-      _baoziRepository = repository;
-      _openingBaozi = null;
     }
     _customValidity = isStillValid;
     if (attachDefaultPresenter && repository.verification.presenter == null) {
@@ -761,10 +577,6 @@ class ComicWorkspaceController {
         navigatorKey: navigatorKey,
         isStillValid: (issue) {
           if (_customValidity?.call(issue) == false) return false;
-          if (repository.config.resolveRevision != null &&
-              issue.sourceRevision != repository.config.effectiveRevision) {
-            return false;
-          }
           return issue.accountGeneration == repository.account.generation;
         },
       );
@@ -776,29 +588,19 @@ class ComicWorkspaceController {
     libraryRevision.value++;
   }
 
-  Future<void> _selectBuiltInSource(
-    ComicSite site,
-    Future<ComicRepository> Function() ensureRepo,
-  ) async {
+  Future<void> selectCopySource() async {
     final generation = ++sourceSelectionGeneration;
-    final targetValue = 'comics:${site.id}';
-    if (_repository?.config.site == site) {
-      selectedSource.value = targetValue;
+    if (_repository?.config.site == ComicSite.copy) {
+      selectedSource.value = 'comics:copy';
       setComicMode(true);
       return;
     }
-    final repo = await ensureRepo();
+    final repo = await ensureCopyRepository();
     if (generation != sourceSelectionGeneration) return;
     attachRepository(repo);
-    selectedSource.value = targetValue;
+    selectedSource.value = 'comics:copy';
     setComicMode(true);
   }
-
-  Future<void> selectCopySource() =>
-      _selectBuiltInSource(ComicSite.copy, ensureCopyRepository);
-
-  Future<void> selectBaoziSource() =>
-      _selectBuiltInSource(ComicSite.baozi, ensureBaoziRepository);
 
   /// Invalidates active verification prompts and cached browser session grants
   /// for CopyManga when account authentication or scope changes.
@@ -846,42 +648,22 @@ class ComicWorkspaceController {
   Future<void> clearCaches() async {
     final repo = _repository;
     final copyRepo = _copyRepository;
-    final baoziRepo = _baoziRepository;
     repo?.clearMemoryCaches();
     copyRepo?.clearMemoryCaches();
-    baoziRepo?.clearMemoryCaches();
     notifyLibraryChanged();
   }
 
   Future<void> dispose() async {
     final repo = _repository;
     final copyRepo = _copyRepository;
-    final baoziRepo = _baoziRepository;
-    final listener = _baoziSettingsListener;
-    final coverLoader = _baoziCoverLoader;
     _repository = null;
     _copyRepository = null;
-    _baoziRepository = null;
     _opening = null;
     _openingCopy = null;
-    _openingBaozi = null;
-    _baoziSettingsListener = null;
-    _baoziCoverLoader = null;
-    if (listener != null) {
-      BaoziComicSettings.instance.removeListener(listener);
-    }
-    if (coverLoader != null) {
-      ComicCoverSources.unregister(ComicSite.baozi.id, coverLoader);
-    }
     sessionAuthority.clear();
     if (repo != null) await repo.close();
     if (copyRepo != null && !identical(copyRepo, repo)) {
       await copyRepo.close();
-    }
-    if (baoziRepo != null &&
-        !identical(baoziRepo, repo) &&
-        !identical(baoziRepo, copyRepo)) {
-      await baoziRepo.close();
     }
   }
 }
@@ -935,9 +717,7 @@ class _ComicRepositoryBuilderState extends State<ComicRepositoryBuilder> {
     final openRepo = controller.repositoryIfOpen;
     if (openRepo != null) {
       return KeyedSubtree(
-        key: ValueKey(
-          '${identityHashCode(openRepo)}:${openRepo.config.effectiveRevision}',
-        ),
+        key: ObjectKey(openRepo),
         child: widget.builder(context, openRepo),
       );
     }
@@ -948,9 +728,7 @@ class _ComicRepositoryBuilderState extends State<ComicRepositoryBuilder> {
         final repo = snapshot.data ?? controller.repositoryIfOpen;
         if (repo != null) {
           return KeyedSubtree(
-            key: ValueKey(
-              '${identityHashCode(repo)}:${repo.config.effectiveRevision}',
-            ),
+            key: ObjectKey(repo),
             child: widget.builder(context, repo),
           );
         }

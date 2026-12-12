@@ -2,7 +2,6 @@ import Flutter
 import UIKit
 import Photos
 import WebKit
-import CFNetwork
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -46,6 +45,7 @@ import CFNetwork
   private var uaProbeWebView: WKWebView?
   private var readerImages: ReaderImageChannel?
   private var readerPanel: AppleReaderPanelChannel?
+  private var copyImages: CopyImageChannel?
 
   private var readerSpeech: ReaderSpeechChannel?
 
@@ -65,6 +65,7 @@ import CFNetwork
     paletteChannel = palette
     readerImages = ReaderImageChannel(parent: controller, messenger: controller.binaryMessenger)
     readerPanel = AppleReaderPanelChannel(parent: controller, messenger: controller.binaryMessenger)
+    copyImages = CopyImageChannel(messenger: controller.binaryMessenger)
     readerSpeech = ReaderSpeechChannel(messenger: controller.binaryMessenger)
     AppleThemeReveal.shared.install(messenger: controller.binaryMessenger, window: { [weak self] in self?.window })
 
@@ -76,16 +77,6 @@ import CFNetwork
                result(documentsPath)
             } else if call.method == "iosSystemVersion" {
                 result(UIDevice.current.systemVersion)
-            } else if call.method == "copySystemProxy" {
-                guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any],
-                      let enabled = settings[kCFNetworkProxiesHTTPEnable as String] as? NSNumber,
-                      enabled.boolValue,
-                      let host = settings[kCFNetworkProxiesHTTPProxy as String] as? String,
-                      let port = settings[kCFNetworkProxiesHTTPPort as String] as? Int else {
-                    result(nil)
-                    return
-                }
-                result(["host": host, "port": port])
             } else if call.method == "testSourceDocumentPicker" {
                 #if targetEnvironment(simulator)
                 // Simulator acceptance drives the real file_selector picker;
@@ -320,6 +311,127 @@ import CFNetwork
 }
 
 /// Image export stays separate from source account sessions.
+private final class CopyImageChannel {
+  private let channel: FlutterMethodChannel
+  private var downloads: [Int: CopyImageDownload] = [:]
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "litetale/copy_images", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return result(FlutterMethodNotImplemented) }
+      switch call.method {
+      case "cancel":
+        if let id = call.arguments as? Int { self.downloads[id]?.cancel() }
+        result(nil)
+      case "get":
+        self.get(call.arguments, result: result)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func get(_ arguments: Any?, result: @escaping FlutterResult) {
+    guard let args = arguments as? [String: Any],
+          let id = args["id"] as? Int, downloads[id] == nil,
+          let rawURL = args["url"] as? String, let url = URL(string: rawURL),
+          let scheme = url.scheme, ["http", "https"].contains(scheme),
+          url.host != nil, url.user == nil, url.password == nil,
+          let headers = args["headers"] as? [String: String],
+          let maxBytes = args["maxBytes"] as? Int, (1...20 * 1024 * 1024).contains(maxBytes),
+          let timeoutMs = args["timeoutMs"] as? Int, (1...60_000).contains(timeoutMs) else {
+      result(FlutterError(code: "invalid_request", message: nil, details: nil))
+      return
+    }
+    var request = URLRequest(url: url, timeoutInterval: Double(timeoutMs) / 1000)
+    let allowedHeaders: Set<String> = ["accept", "referer", "user-agent"]
+    for (name, value) in headers where allowedHeaders.contains(name.lowercased()) {
+      request.setValue(value, forHTTPHeaderField: name)
+    }
+    let download = CopyImageDownload(maxBytes: maxBytes) { [weak self] response in
+      self?.downloads.removeValue(forKey: id)
+      result(response)
+    }
+    downloads[id] = download
+    download.start(request)
+  }
+}
+
+// Flutter invokes the channel on the main thread. URLSession delivers all
+// delegate callbacks on the same queue, including cancellation completion.
+private final class CopyImageDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+  private let maxBytes: Int
+  private let complete: FlutterResult
+  private var session: URLSession?
+  private var bytes = Data()
+
+  init(maxBytes: Int, complete: @escaping FlutterResult) {
+    self.maxBytes = maxBytes
+    self.complete = complete
+  }
+
+  func start(_ request: URLRequest) {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.httpShouldSetCookies = false
+    configuration.httpCookieStorage = nil
+    configuration.urlCredentialStorage = nil
+    configuration.urlCache = nil
+    configuration.timeoutIntervalForResource = request.timeoutInterval
+    let session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
+    self.session = session
+    session.dataTask(with: request).resume()
+  }
+
+  func cancel() {
+    finish(FlutterError(code: "cancelled", message: nil, details: nil))
+  }
+
+  func urlSession(
+    _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+  ) {
+    guard response.expectedContentLength <= Int64(maxBytes) else {
+      completionHandler(.cancel)
+      finish(FlutterError(code: "response_size", message: nil, details: nil))
+      return
+    }
+    completionHandler(.allow)
+  }
+
+  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+    guard self.session != nil else { return }
+    guard data.count <= maxBytes - bytes.count else {
+      finish(FlutterError(code: "response_size", message: nil, details: nil))
+      return
+    }
+    bytes.append(data)
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    guard error == nil, let response = task.response as? HTTPURLResponse else {
+      finish(FlutterError(code: "image_network", message: nil, details: (error as NSError?)?.code))
+      return
+    }
+    var headers: [String: String] = [:]
+    for (name, value) in response.allHeaderFields {
+      if let name = name as? String { headers[name.lowercased()] = String(describing: value) }
+    }
+    finish([
+      "statusCode": response.statusCode,
+      "url": response.url?.absoluteString ?? "",
+      "headers": headers,
+      "bytes": FlutterStandardTypedData(bytes: bytes),
+    ])
+  }
+
+  private func finish(_ result: Any) {
+    guard let session else { return }
+    self.session = nil
+    session.invalidateAndCancel()
+    complete(result)
+  }
+}
+
 private final class ReaderImageChannel: NSObject {
   private let channel: FlutterMethodChannel
   private weak var parent: UIViewController?

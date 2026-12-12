@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:wild/services/read_request.dart';
 import 'package:wild/services/source_access.dart';
@@ -33,9 +35,14 @@ class ComicHttpTransport {
     this.maxBytes = 8 * 1024 * 1024,
     this.sessionAuthority,
     this.sessionScope,
-  }) : _clientFactory = clientFactory ?? http.Client.new;
+  }) : _clientFactory = clientFactory ?? http.Client.new,
+       _usesDefaultClient = clientFactory == null;
 
   final http.Client Function() _clientFactory;
+  final bool _usesDefaultClient;
+  static const _iosImages = MethodChannel('litetale/copy_images');
+  static const _imageHeaders = {'accept', 'referer', 'user-agent'};
+  static int _iosImageRequestId = 0;
   final Duration timeout;
   final int maxBytes;
 
@@ -49,12 +56,14 @@ class ComicHttpTransport {
     Map<String, String> headers = const {},
     Duration? requestTimeout,
     int? requestMaxBytes,
+    bool copyImage = false,
   }) => send(
     'GET',
     uri,
     headers: headers,
     requestTimeout: requestTimeout,
     requestMaxBytes: requestMaxBytes,
+    copyImage: copyImage,
   );
 
   Future<ComicHttpResponse> postForm(
@@ -94,6 +103,7 @@ class ComicHttpTransport {
     String? body,
     Duration? requestTimeout,
     int? requestMaxBytes,
+    bool copyImage = false,
   }) async {
     if (!{'http', 'https'}.contains(uri.scheme) ||
         uri.host.isEmpty ||
@@ -113,6 +123,25 @@ class ComicHttpTransport {
         if (session.cookieHeader.isNotEmpty) {
           effectiveHeaders['Cookie'] = session.cookieHeader;
         }
+      }
+    }
+    if (copyImage &&
+        method == 'GET' &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        _usesDefaultClient &&
+        !usedSession &&
+        effectiveHeaders.keys.every(
+          (key) => _imageHeaders.contains(key.toLowerCase()),
+        )) {
+      try {
+        return await _getIosImage(
+          uri,
+          effectiveHeaders,
+          requestTimeout ?? timeout,
+          limit,
+        );
+      } on MissingPluginException {
+        // Keep the regular client usable on older native hosts.
       }
     }
     final request =
@@ -190,6 +219,69 @@ class ComicHttpTransport {
     } finally {
       removeCancel?.call();
       client.close();
+    }
+  }
+
+  Future<ComicHttpResponse> _getIosImage(
+    Uri uri,
+    Map<String, String> headers,
+    Duration timeout,
+    int limit,
+  ) async {
+    final scope = ReadRequest.current;
+    scope?.check();
+    final id = ++_iosImageRequestId;
+    Future<void> cancel() async {
+      try {
+        await _iosImages.invokeMethod<void>('cancel', id);
+      } on PlatformException {
+        // The original load still reports its own error or cancellation.
+      } on MissingPluginException {
+        // The regular HTTP client handles a missing channel.
+      }
+    }
+
+    final removeCancel = scope?.onCancel((_) => unawaited(cancel()));
+    try {
+      final load = _iosImages
+          .invokeMapMethod<String, dynamic>('get', {
+            'id': id,
+            'url': uri.toString(),
+            'headers': headers,
+            'timeoutMs': timeout.inMilliseconds,
+            'maxBytes': limit,
+          })
+          .timeout(
+            timeout,
+            onTimeout: () {
+              unawaited(cancel());
+              throw TimeoutException('漫画图片请求超时', timeout);
+            },
+          );
+      final result = await (scope?.wait(load) ?? load);
+      final bytes = result?['bytes'];
+      final statusCode = result?['statusCode'];
+      if (bytes is! Uint8List || statusCode is! int || bytes.length > limit) {
+        throw const ComicHttpException('漫画图片响应无效');
+      }
+      final responseHeaders = Map<String, String>.from(
+        result?['headers'] as Map? ?? const {},
+      );
+      final finalUri = Uri.tryParse(result?['url'] as String? ?? '');
+      return ComicHttpResponse(
+        statusCode: statusCode,
+        headers: responseHeaders,
+        bytes: bytes,
+        finalUri: finalUri?.hasAuthority == true ? finalUri! : uri,
+      );
+    } on PlatformException catch (error) {
+      scope?.check();
+      if (error.code == 'response_size') {
+        throw const ComicHttpException('漫画响应超过大小上限');
+      }
+      throw ComicHttpException('漫画图片网络请求失败', cause: error);
+    } finally {
+      removeCancel?.call();
     }
   }
 }

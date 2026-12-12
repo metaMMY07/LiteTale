@@ -21,7 +21,6 @@ import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/source_website.dart';
 
 const comicDiscoverySourceValue = 'comics:copy';
-const baoziDiscoverySourceValue = 'comics:venera_baozi';
 
 typedef ComicDiscoverySourceProvider = List<DiscoverySourceEntry> Function();
 typedef ComicDiscoverySourceHandler =
@@ -53,21 +52,14 @@ bool isComicDiscoverySourceValue(String value) =>
     value == comicDiscoverySourceValue || value.startsWith('comics:');
 
 List<DiscoverySourceEntry> comicDiscoveryEntries() {
-  const builtIn = [
-    DiscoverySourceEntry(
-      value: comicDiscoverySourceValue,
-      label: '拷贝漫画（漫画）',
-      isComic: true,
-    ),
-    DiscoverySourceEntry(
-      value: baoziDiscoverySourceValue,
-      label: '包子漫画（漫画）',
-      isComic: true,
-    ),
-  ];
+  const builtIn = DiscoverySourceEntry(
+    value: comicDiscoverySourceValue,
+    label: '拷贝漫画（漫画）',
+    isComic: true,
+  );
   final extra = comicDiscoverySourceProvider?.call() ?? const [];
-  final entries = <DiscoverySourceEntry>[...builtIn];
-  final seen = <String>{for (final entry in builtIn) entry.value};
+  final entries = <DiscoverySourceEntry>[builtIn];
+  final seen = <String>{builtIn.value};
   for (final item in extra) {
     if (seen.add(item.value)) {
       entries.add(item);
@@ -178,13 +170,9 @@ Future<void> selectDiscoverySourceEntry(
       final handled = await handler(context, value);
       if (!handled && value == comicDiscoverySourceValue) {
         await controller.selectCopySource();
-      } else if (!handled && value == baoziDiscoverySourceValue) {
-        await controller.selectBaoziSource();
       }
     } else if (value == comicDiscoverySourceValue) {
       await controller.selectCopySource();
-    } else if (value == baoziDiscoverySourceValue) {
-      await controller.selectBaoziSource();
     }
     if (controller.comicModeActive.value &&
         controller.selectedSource.value == value) {

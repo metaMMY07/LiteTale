@@ -1,7 +1,5 @@
 library;
 
-export 'baozi/baozi_comic_api.dart';
-export 'baozi/baozi_comic_settings.dart';
 export 'data/comic_account_service.dart';
 export 'data/comic_image_repository.dart';
 export 'data/comic_repository.dart';

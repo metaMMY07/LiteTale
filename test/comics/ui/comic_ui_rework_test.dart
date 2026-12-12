@@ -465,10 +465,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('ESJ Zone'), findsNothing);
-      expect(
-        tester.widget<AppBar>(find.byType(AppBar)).bottom,
-        isNull,
-      );
+      expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNull);
       expect(find.byType(IosSolidCard), findsOneWidget);
       expect(find.text('星辰之歌'), findsOneWidget);
       expect(find.text('来源：拷贝漫画'), findsOneWidget);
@@ -567,13 +564,8 @@ void main() {
       await tester.tap(find.text('书源与账号'));
       await tester.pumpAndSettle();
       expect(find.text('拷贝漫画账号与内存缓存'), findsOneWidget);
-      await tester.ensureVisible(find.text('网络'));
-      await tester.tap(find.text('网络'));
-      await tester.pumpAndSettle();
-      expect(find.text('线路与节点'), findsOneWidget);
-      expect(find.text('代理设置'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('返回').last);
-      await tester.pumpAndSettle();
+      expect(find.text('网络'), findsNothing);
+      expect(find.text('包子漫画线路与缓存'), findsNothing);
       await tester.tap(find.bySemanticsLabel('返回').last);
       await tester.pumpAndSettle();
 

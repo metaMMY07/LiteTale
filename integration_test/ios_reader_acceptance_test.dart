@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:wild/comics/network/comic_http.dart';
 import 'package:wild/theme/ios_glass_theme.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/platform_controls.dart';
@@ -27,6 +28,41 @@ import 'package:wild/sources/source_api.dart' as api;
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  testWidgets(
+    'iOS Copy image requests follow CDN redirects and decode',
+    (tester) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+      server.listen((request) async {
+        if (request.uri.path == '/redirect') {
+          await request.response.redirect(Uri(path: '/page.png'));
+        } else {
+          request.response.headers.contentType = ContentType('image', 'png');
+          request.response.contentLength = png.length;
+          request.response.add(png);
+          await request.response.close();
+        }
+      });
+      final entry = Uri.http('127.0.0.1:${server.port}', '/redirect');
+      final transport = ComicHttpTransport();
+      final response = await transport.get(entry, copyImage: true);
+      expect(response.statusCode, 200);
+      expect(response.finalUri.path, '/page.png');
+      final codec = await ui.instantiateImageCodec(response.bytes);
+      final frame = await codec.getNextFrame();
+      expect(frame.image.width, 1);
+      frame.image.dispose();
+      codec.dispose();
+      await expectLater(
+        transport.get(entry, copyImage: true, requestMaxBytes: png.length - 1),
+        throwsA(isA<ComicHttpException>()),
+      );
+    },
+    skip: !Platform.isIOS,
+  );
   testWidgets(
     'built-in Huanmeng uses direct HTTP on iOS and reads real public chapters',
     (tester) async {

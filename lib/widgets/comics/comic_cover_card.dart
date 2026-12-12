@@ -53,6 +53,7 @@ class ComicCoverImage extends StatelessWidget {
       Uri.parse(url),
       headers: comicImageHeaders(config),
       requestMaxBytes: 20 * 1024 * 1024,
+      copyImage: config.site == ComicSite.copy,
     );
     if (response.statusCode != 200) {
       throw FormatException('封面加载失败（HTTP ${response.statusCode}）');

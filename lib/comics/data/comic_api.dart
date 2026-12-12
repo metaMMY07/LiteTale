@@ -19,16 +19,12 @@ class ComicApi {
     required this.transport,
     SourceVerificationBroker? verification,
     this.accountGeneration,
-    this.readerBases,
-    this.readerNetworkRevision,
   }) : verification = verification ?? SourceVerificationBroker();
 
   final ComicSourceConfig config;
   final ComicHttpTransport transport;
   final SourceVerificationBroker verification;
   final int Function()? accountGeneration;
-  final List<String> Function()? readerBases;
-  final int Function()? readerNetworkRevision;
   bool get supportsChapterComments => true;
   bool get supportsRanking => true;
   bool get supportsTopics => true;
@@ -312,13 +308,12 @@ class ComicApi {
       pageHeaders: comicImageHeaders(config),
     );
     if (!full.isComplete) {
-      throw const ComicException('原站只返回了章节预览，请切换线路或稍后重试。');
+      throw const ComicException('原站只返回了章节预览，请稍后重试。');
     }
     return full;
   }
 
   String? _readerBase;
-  int? _readerBaseRevision;
   Future<Map<String, dynamic>> _readerGet(
     String path,
     Map<String, String> query, {
@@ -326,15 +321,9 @@ class ComicApi {
     required String comicId,
     String? chapterId,
   }) async {
-    final revision = readerNetworkRevision?.call();
-    final available = readerBases?.call() ?? config.readerApiBases;
     final bases = <String>{
-      if (_readerBase != null &&
-          _readerBaseRevision == revision &&
-          (available.contains(_readerBase) ||
-              _readerBase == config.fullChapterApiBase))
-        _readerBase!,
-      ...available,
+      if (_readerBase != null) _readerBase!,
+      ...config.readerApiBases,
       if (config.fullChapterApiBase != null) config.fullChapterApiBase!,
       if (config.readerApiBases.isEmpty && config.fullChapterApiBase == null)
         config.apiBase,
@@ -353,10 +342,6 @@ class ComicApi {
           comicId: comicId,
           chapterId: chapterId,
           baseOverride: base,
-          requestTimeout:
-              bases.length > 1 && base != config.fullChapterApiBase
-                  ? const Duration(seconds: 5)
-                  : null,
           headersOverride:
               base == config.fullChapterApiBase
                   ? CopyAppProtocol.instance.headers()
@@ -384,7 +369,6 @@ class ComicApi {
           );
         }
         _readerBase = base;
-        _readerBaseRevision = revision;
         return data;
       } on ReadCancelled {
         rethrow;
@@ -439,7 +423,6 @@ class ComicApi {
     String? chapterId,
     String? baseOverride,
     Map<String, String>? headersOverride,
-    Duration? requestTimeout,
   }) async {
     final uri = Uri.parse(
       '${baseOverride ?? config.discoveryApiBase ?? config.apiBase}$path',
@@ -447,7 +430,6 @@ class ComicApi {
     final response = await transport.get(
       uri,
       headers: headersOverride ?? comicPublicHeaders(config),
-      requestTimeout: requestTimeout,
       requestMaxBytes: 6 * 1024 * 1024,
     );
     final verification =
@@ -476,7 +458,7 @@ class ComicApi {
         // COPY can redirect a failed public API request to its homepage. A
         // login link on that page is not an authentication challenge.
         throw const ComicException(
-          '拷贝节点返回了网页，未取得漫画数据。请切换线路或稍后重试。',
+          '拷贝节点返回了网页，未取得漫画数据。请稍后重试。',
           kind: ComicFailureKind.parse,
         );
       }
@@ -507,7 +489,7 @@ class ComicApi {
       if (results is Map) return decoded;
       throw ComicException(
         resource == SourceAccessResource.detail
-            ? '拷贝漫画暂未返回这部作品的详情，请切换线路或稍后重试。'
+            ? '拷贝漫画暂未返回这部作品的详情，请稍后重试。'
             : '拷贝漫画返回的内容为空。',
         kind: ComicFailureKind.emptyResponse,
       );
