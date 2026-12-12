@@ -26,7 +26,7 @@ class ComicAccountService {
   Future<void>? _loaded;
   int _generation = 0;
 
-  List<Uri> get _allowedOrigins => [config.apiUri, config.webUri];
+  List<Uri> get _allowedOrigins => [config.accountApiUri, config.webUri];
 
   ComicAccount? get account => _account;
   bool get isLoggedIn => _account?.token.isNotEmpty == true;
@@ -141,7 +141,9 @@ class ComicAccountService {
       );
     }
     final response = await transport.get(
-      Uri.parse('${config.apiBase}/api/v3/member/info'),
+      config.accountApiUri
+          .resolve('/api/v3/member/info')
+          .replace(queryParameters: {'platform': '${config.platform}'}),
       headers: comicAccountHeaders(config, candidate),
       requestMaxBytes: 512 * 1024,
     );
@@ -167,9 +169,7 @@ class ComicAccountService {
           sourceId: config.site.id,
           resource: SourceAccessResource.account,
           target: response.finalUri,
-          verificationUri: Uri.parse(
-            '${config.webBase}/web/login/loginByAccount',
-          ),
+          verificationUri: config.webLoginUri,
           statusCode: response.statusCode,
           message: '登录已失效，请重新登录拷贝漫画。',
           accountGeneration: _generation,
@@ -185,9 +185,7 @@ class ComicAccountService {
             headers: response.headers,
             resource: SourceAccessResource.account,
             target: response.finalUri,
-            verificationUri: Uri.parse(
-              '${config.webBase}/web/login/loginByAccount',
-            ),
+            verificationUri: config.webLoginUri,
             body: response.bytes,
             sourceId: config.site.id,
             accountGeneration: _generation,
@@ -203,9 +201,9 @@ class ComicAccountService {
   }
 
   Future<void> _commit(ComicAccount account) async {
+    await _store.write(account);
     _account = account;
     _generation++;
-    await _store.write(account);
   }
 
   Future<void> logout() async {
@@ -227,15 +225,17 @@ class ComicAccountService {
       );
     }
     final response = await transport.get(
-      Uri.parse('${config.apiBase}/api/v3/member/collect/comics').replace(
-        queryParameters: {
-          'free_type': '1',
-          'limit': '$pageSize',
-          'offset': '${page * pageSize}',
-          'ordering': '-datetime_modifier',
-          'platform': '${config.platform}',
-        },
-      ),
+      config.accountApiUri
+          .resolve('/api/v3/member/collect/comics')
+          .replace(
+            queryParameters: {
+              'free_type': '1',
+              'limit': '$pageSize',
+              'offset': '${page * pageSize}',
+              'ordering': '-datetime_modifier',
+              'platform': '${config.platform}',
+            },
+          ),
       headers: comicAccountHeaders(config, current.token),
       requestMaxBytes: 4 * 1024 * 1024,
     );
@@ -247,9 +247,7 @@ class ComicAccountService {
           sourceId: config.site.id,
           resource: SourceAccessResource.account,
           target: response.finalUri,
-          verificationUri: Uri.parse(
-            '${config.webBase}/web/login/loginByAccount',
-          ),
+          verificationUri: config.webLoginUri,
           statusCode: response.statusCode,
           accountGeneration: _generation,
           allowedOrigins: _allowedOrigins,
@@ -298,7 +296,7 @@ class ComicAccountService {
       );
     }
     final response = await transport.postForm(
-      Uri.parse('${config.apiBase}/api/v3/member/collect/comic'),
+      config.accountApiUri.resolve('/api/v3/member/collect/comic'),
       form: {'comic_id': comic.pathWord, 'is_collect': saved ? '1' : '0'},
       headers: comicAccountHeaders(config, current.token),
       requestMaxBytes: 512 * 1024,
@@ -311,10 +309,9 @@ class ComicAccountService {
           sourceId: config.site.id,
           resource: SourceAccessResource.account,
           target: response.finalUri,
-          verificationUri: Uri.parse(
-            '${config.webBase}/web/login/loginByAccount',
-          ),
+          verificationUri: config.webLoginUri,
           statusCode: response.statusCode,
+          requestMethod: 'POST',
           accountGeneration: _generation,
           allowedOrigins: _allowedOrigins,
           expectedContent: SourceExpectedContent.json,

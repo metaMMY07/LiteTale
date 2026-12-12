@@ -182,16 +182,32 @@ class FileComicLibraryStore implements ComicLibraryStore {
 
   final File file;
 
-  static Future<FileComicLibraryStore> open() async {
+  static Future<FileComicLibraryStore> open() =>
+      openForSite(ComicSite.copy);
+
+  static Future<FileComicLibraryStore> openForSite(ComicSite site) async {
     final directory = await getApplicationSupportDirectory();
     final folder = Directory('${directory.path}/litetale_comics');
     await folder.create(recursive: true);
-    return FileComicLibraryStore(File('${folder.path}/library.json'));
+    final fileName =
+        site == ComicSite.copy ? 'library.json' : 'library_${site.id}.json';
+    return FileComicLibraryStore(File('${folder.path}/$fileName'));
+  }
+
+  static Future<FileComicLibraryStore?> openExistingForSite(
+    ComicSite site,
+  ) async {
+    final directory = await getApplicationSupportDirectory();
+    final fileName =
+        site == ComicSite.copy ? 'library.json' : 'library_${site.id}.json';
+    final file = File('${directory.path}/litetale_comics/$fileName');
+    if (!file.existsSync()) return null;
+    return FileComicLibraryStore(file);
   }
 
   @override
   Future<String?> read() async {
-    if (!await file.exists()) return null;
+    if (!file.existsSync()) return null;
     return file.readAsString();
   }
 

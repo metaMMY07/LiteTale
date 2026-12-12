@@ -99,6 +99,9 @@ class ComicSourceRegistry extends ChangeNotifier {
   bool _loaded = false;
   Future<void> _writes = Future.value();
   List<ImportedComicSource> get entries => List.unmodifiable(_entries);
+  List<ImportedComicSource> get externalEntries => List.unmodifiable(
+    _entries.where((entry) => !ComicSite.isBuiltInId(entry.identity)),
+  );
   Future<Directory> get directory async =>
       _directory ??= Directory(
         '${(await getApplicationSupportDirectory()).path}/litetale_comics/sources',
@@ -118,6 +121,7 @@ class ComicSourceRegistry extends ChangeNotifier {
           final entry = ImportedComicSource.fromJson(value);
           if (_validKey(entry.key) &&
               {'venera', 'pixiv'}.contains(entry.kind) &&
+              !ComicSite.isBuiltInId(entry.identity) &&
               !_entries.any((e) => e.identity == entry.identity)) {
             _entries.add(entry);
           }
@@ -229,6 +233,10 @@ class ComicSourceRegistry extends ChangeNotifier {
         throw const FormatException('JSON 中没有支持的漫画源。小说规则请使用小说书源导入。');
       }
     } else {
+      if (RegExp(r'\bclass\s+\w+\s+extends\s+ComicSource\b').hasMatch(trimmed) &&
+          RegExp(r'''\bkey\s*=\s*['"]baozi['"]''').hasMatch(trimmed)) {
+        throw const FormatException('包子漫画已作为内置漫画源提供，无需重复导入。');
+      }
       final runtime = VeneraRuntime(
         transport: ComicHttpTransport(),
         onUi: onUi,
@@ -248,6 +256,9 @@ class ComicSourceRegistry extends ChangeNotifier {
       } finally {
         await runtime.close();
       }
+    }
+    if (parsed.any((entry) => ComicSite.isBuiltInId(entry.identity))) {
+      throw const FormatException('包子漫画已作为内置漫画源提供，无需重复导入。');
     }
     final next = _writes.catchError((Object _) {}).then((_) async {
       final folder = await directory;

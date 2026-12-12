@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -524,6 +525,7 @@ void main() {
   testWidgets(
     'Req 6 & 10: MorePage removes comic cards, SourceSettingsPage hosts account entry, ReaderSettingsPage links shared ComicReaderSettingsPage',
     (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
       await tester.pumpWidget(
         MultiBlocProvider(
           providers: [
@@ -565,6 +567,13 @@ void main() {
       await tester.tap(find.text('书源与账号'));
       await tester.pumpAndSettle();
       expect(find.text('拷贝漫画账号与内存缓存'), findsOneWidget);
+      await tester.ensureVisible(find.text('网络'));
+      await tester.tap(find.text('网络'));
+      await tester.pumpAndSettle();
+      expect(find.text('线路与节点'), findsOneWidget);
+      expect(find.text('代理设置'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('返回').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('返回').last);
       await tester.pumpAndSettle();
 

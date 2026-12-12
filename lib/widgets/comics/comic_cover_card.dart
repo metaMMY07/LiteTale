@@ -10,6 +10,7 @@ import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_book_cover.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/book_card_ink.dart';
 import 'package:wild/widgets/book_cover_image.dart';
 import 'package:wild/widgets/book_cover_motion.dart';
@@ -121,6 +122,7 @@ class ComicCoverCard extends StatefulWidget {
   const ComicCoverCard({
     super.key,
     required this.comic,
+    this.config,
     required this.onTap,
     this.onTapFlight,
     this.onLongPress,
@@ -129,6 +131,7 @@ class ComicCoverCard extends StatefulWidget {
   });
 
   final ComicSummary comic;
+  final ComicSourceConfig? config;
   final void Function(Object? heroTag) onTap;
   final void Function(BookCoverFlight? flight, Object? heroTag)? onTapFlight;
   final VoidCallback? onLongPress;
@@ -171,7 +174,7 @@ class _ComicCoverCardState extends State<ComicCoverCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final apple = theme.platform == TargetPlatform.iOS;
+    final apple = usesAppleGlass;
     final radius = BorderRadius.circular(
       apple ? AppleBookCover.coverRadius : (usesMaterialYou ? 20 : 8),
     );
@@ -185,7 +188,7 @@ class _ComicCoverCardState extends State<ComicCoverCard> {
         _flight.updateViewport(box.biggest, radius);
         return ComicCoverImage(
           url: widget.comic.coverUrl,
-          config: ComicSourceConfig.forSite(widget.comic.site),
+          config: widget.config ?? ComicSourceConfig.forSite(widget.comic.site),
           borderRadius: radius,
           cacheWidth: cacheW,
           onImage: _flight.updateImage,

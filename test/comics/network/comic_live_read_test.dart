@@ -34,7 +34,11 @@ void main() {
       final search = await api.search('社長');
       expect(search.items, isNotEmpty);
       final reports = <Map<String, Object?>>[];
-      for (final id in ['gebidejinglingtaiguolansan', 'shezhangyujiuyuxing']) {
+      for (final id in [
+        'sbrsteelballrun',
+        'gebidejinglingtaiguolansan',
+        'shezhangyujiuyuxing',
+      ]) {
         final detail = await api.loadDetail(id);
         final catalog = await api.loadChapters(id);
         expect(catalog.items, isNotEmpty);

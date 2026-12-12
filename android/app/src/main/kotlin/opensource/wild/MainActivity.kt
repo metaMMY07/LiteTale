@@ -1,6 +1,7 @@
 package opensource.wild
 
 import android.net.Uri
+import android.net.ConnectivityManager
 import android.os.*
 import android.view.*
 import android.webkit.CookieManager
@@ -181,6 +182,17 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "methods").setMethodCallHandler { call, result ->
             result.withCoroutine {
                 when (call.method) {
+                    "copySystemProxy" -> {
+                        val proxy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).defaultProxy
+                        } else null
+                        val host = proxy?.host ?: System.getProperty("https.proxyHost")
+                            ?: System.getProperty("http.proxyHost")
+                        val port = proxy?.port ?: (System.getProperty("https.proxyPort")
+                            ?: System.getProperty("http.proxyPort"))?.toIntOrNull()
+                        result.success(if (host.isNullOrBlank() || port == null) null
+                            else mapOf("host" to host, "port" to port))
+                    }
                     "dataRoot" -> {
                         androidDataLocal()
                     }

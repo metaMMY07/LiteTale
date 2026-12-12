@@ -117,7 +117,15 @@ class ComicHttpTransport {
     }
     final request =
         http.Request(method, uri)
-          ..followRedirects = !usedSession
+          ..followRedirects =
+              !usedSession &&
+              method == 'GET' &&
+              !effectiveHeaders.keys.any(
+                (key) => const {
+                  'authorization',
+                  'cookie',
+                }.contains(key.toLowerCase()),
+              )
           ..headers.addAll(effectiveHeaders);
     if (body != null) request.body = body;
     final client = _clientFactory();

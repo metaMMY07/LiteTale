@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:wild/pages/comics/comic_routes.dart';
 import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/settings/settings_widgets.dart';
+import 'package:wild/settings/comic_network_settings_page.dart';
 import 'package:wild/sources/source_api.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
 import 'package:wild/theme/material_you.dart';
@@ -12,6 +13,7 @@ import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/source_settings.dart';
 import 'rule_source_manager.dart';
+import 'package:wild/pages/comics/baozi_source_settings_page.dart';
 import 'package:wild/pages/comics/comic_source_manager_page.dart';
 
 class SourceSettingsPage extends StatelessWidget {
@@ -20,6 +22,9 @@ class SourceSettingsPage extends StatelessWidget {
   void _manageSources(BuildContext context) => Navigator.of(
     context,
   ).push(HorizontalCoverPageRoute(builder: (_) => const _ManageSourcesPage()));
+
+  void _openNetwork(BuildContext context) =>
+      openSettingsPage(context, const ComicNetworkSettingsPage());
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +50,37 @@ class SourceSettingsPage extends StatelessWidget {
                 key: const ValueKey('source-comics-account-section'),
                 title: '漫画',
                 rows: [
-                  IosSettingsRow(icon: CupertinoIcons.add, title: '添加与管理漫画源', onTap: () => Navigator.of(context).push(HorizontalCoverPageRoute(builder: (_) => const ComicSourceManagerPage()))),
+                  IosSettingsRow(
+                    icon: CupertinoIcons.add,
+                    title: '添加与管理漫画源',
+                    onTap:
+                        () => Navigator.of(context).push(
+                          HorizontalCoverPageRoute(
+                            builder: (_) => const ComicSourceManagerPage(),
+                          ),
+                        ),
+                  ),
                   IosSettingsRow(
                     key: const ValueKey('source-card-comics-account'),
                     icon: CupertinoIcons.person_crop_square,
                     title: '拷贝漫画账号与内存缓存',
                     onTap: () => openComicAccountPage(context),
+                  ),
+                  IosSettingsRow(
+                    icon: CupertinoIcons.antenna_radiowaves_left_right,
+                    title: '网络',
+                    onTap: () => _openNetwork(context),
+                  ),
+                  IosSettingsRow(
+                    key: const ValueKey('source-card-baozi-settings'),
+                    icon: CupertinoIcons.book,
+                    title: '包子漫画线路与缓存',
+                    onTap:
+                        () => Navigator.of(context).push(
+                          HorizontalCoverPageRoute(
+                            builder: (_) => const BaoziSourceSettingsPage(),
+                          ),
+                        ),
                   ),
                 ],
               ),
@@ -82,12 +112,37 @@ class SourceSettingsPage extends StatelessWidget {
               key: const ValueKey('source-comics-account-section'),
               title: '漫画',
               rows: [
-                MaterialSettingsRow(icon: Icons.library_add_outlined, title: '添加与管理漫画源', onTap: () => Navigator.of(context).push(HorizontalCoverPageRoute(builder: (_) => const ComicSourceManagerPage()))),
+                MaterialSettingsRow(
+                  icon: Icons.library_add_outlined,
+                  title: '添加与管理漫画源',
+                  onTap:
+                      () => Navigator.of(context).push(
+                        HorizontalCoverPageRoute(
+                          builder: (_) => const ComicSourceManagerPage(),
+                        ),
+                      ),
+                ),
                 MaterialSettingsRow(
                   key: const ValueKey('source-card-comics-account'),
                   icon: Icons.manage_accounts_outlined,
                   title: '拷贝漫画账号与内存缓存',
                   onTap: () => openComicAccountPage(context),
+                ),
+                MaterialSettingsRow(
+                  icon: Icons.alt_route_rounded,
+                  title: '网络',
+                  onTap: () => _openNetwork(context),
+                ),
+                MaterialSettingsRow(
+                  key: const ValueKey('source-card-baozi-settings'),
+                  icon: Icons.menu_book_outlined,
+                  title: '包子漫画线路与缓存',
+                  onTap:
+                      () => Navigator.of(context).push(
+                        HorizontalCoverPageRoute(
+                          builder: (_) => const BaoziSourceSettingsPage(),
+                        ),
+                      ),
                 ),
               ],
             ),
@@ -187,8 +242,7 @@ class CacheSettingsPage extends StatelessWidget {
             title: '清除接口与详情缓存',
             value: detailSize,
             showChevron: true,
-            onTap:
-                () => _clearCache(context, detailCount: stats.detailCount),
+            onTap: () => _clearCache(context, detailCount: stats.detailCount),
           ),
           buildRow(
             materialIcon: Icons.article_outlined,

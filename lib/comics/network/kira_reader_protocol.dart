@@ -1,3 +1,17 @@
+// Kira v1.7.8 (MIT), copyright (c) 2026 孤独的Lonely.
+// See LICENSES/Kira-MIT.txt.
+const kiraReaderRouteOne = [
+  'https://mapi.hotmangasg.com',
+  'https://mapi.hotmangasd.com',
+  'https://mapi.hotmangasf.com',
+];
+
+const kiraReaderRouteTwo = [
+  'https://mapi.elfgjfghkk.club',
+  'https://mapi.fgjfghkkcenter.club',
+  'https://mapi.fgjfghkk.club',
+];
+
 /// Kira v1.7.8 ApiTransport's public manga reader envelope (MIT).
 /// COPY discovery and its account keep their own routes. Reading uses Kira's
 /// shared public manga nodes; no COPY or imported-source account token is sent.

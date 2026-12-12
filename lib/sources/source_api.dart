@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:wild/comics/domain/comic_models.dart' show ComicSite;
 import 'package:wild/comics/venera/comic_source_registry.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/services/wenku8_browser.dart';
@@ -708,7 +709,9 @@ Future<void> selectHistorySource(String value) async {
 Future<String> _resolveSavedTabSource(String saved) async {
   if (saved.isEmpty || saved == 'all') return 'all';
   if (saved.startsWith('comics:')) {
-    if (saved == 'comics:copy') return 'comics:copy';
+    if (ComicSite.values.any((site) => 'comics:${site.id}' == saved)) {
+      return saved;
+    }
     try {
       await ComicSourceRegistry.instance.ensureLoaded();
       if (ComicSourceRegistry.instance.entries.any(
@@ -753,7 +756,9 @@ Future<void> loadSourceSelection() async {
       activeSource.value = SourceId.wenku8;
     }
     var target = 'comics:copy';
-    if (saved != 'comics:copy') {
+    if (ComicSite.values.any((site) => 'comics:${site.id}' == saved)) {
+      target = saved;
+    } else {
       try {
         await ComicSourceRegistry.instance.ensureLoaded();
         if (ComicSourceRegistry.instance.entries.any(

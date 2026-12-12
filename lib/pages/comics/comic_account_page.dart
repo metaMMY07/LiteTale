@@ -18,6 +18,22 @@ import 'package:wild/widgets/reader_controls.dart';
 import 'package:wild/widgets/source_access_recovery.dart';
 import 'package:wild/widgets/wenku_webview.dart';
 
+Future<bool> _openCopyWebLogin(
+  BuildContext context,
+  ComicRepository repo,
+) async {
+  final route = HorizontalCoverPageRoute<bool>(
+    fullscreenDialog: true,
+    builder: (_) => ComicWebLoginPage(repository: repo),
+  );
+  final ok = await Navigator.of(context).push<bool>(route);
+  await route.completed;
+  if (ok != true) return false;
+  ComicWorkspaceController.instance.invalidateCopySession();
+  ComicWorkspaceController.instance.notifyLibraryChanged();
+  return true;
+}
+
 class ComicAccountPage extends StatefulWidget {
   const ComicAccountPage({super.key, required this.repository});
 
@@ -79,15 +95,8 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
 
   Future<void> _openWebLogin() async {
     if (_busy) return;
-    final ok = await Navigator.of(context).push<bool>(
-      HorizontalCoverPageRoute<bool>(
-        fullscreenDialog: true,
-        builder: (_) => ComicWebLoginPage(repository: widget.repository),
-      ),
-    );
-    if (ok == true && mounted) {
-      ComicWorkspaceController.instance.invalidateCopySession();
-      ComicWorkspaceController.instance.notifyLibraryChanged();
+    final ok = await _openCopyWebLogin(context, widget.repository);
+    if (ok && mounted) {
       setState(() => _error = null);
       ScaffoldMessenger.of(
         context,
@@ -324,8 +333,7 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
   bool _closed = false;
   String? _error;
 
-  Uri get _loginUri =>
-      Uri.parse('${widget.repository.config.webBase}/web/login/loginByAccount');
+  Uri get _loginUri => widget.repository.config.webLoginUri;
 
   @override
   void initState() {
@@ -339,8 +347,7 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
     if (uri == null || !{'http', 'https'}.contains(uri.scheme)) return false;
     if (uri.userInfo.isNotEmpty) return false;
     final config = widget.repository.config;
-    return uri.origin == config.webUri.origin ||
-        uri.origin == config.apiUri.origin;
+    return uri.origin == config.webUri.origin;
   }
 
   Future<void> _init() async {
@@ -350,7 +357,7 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
             normalBrowserUserAgent: true,
             enableVerificationCookies: true,
             allowMainFrameNavigation: _allowUrl,
-            onLoaded: () => unawaited(_probeLogin(autoFinish: false)),
+            onLoaded: () {},
             onError: (msg) {
               if (mounted && !_closed) setState(() => _error = msg);
             },
@@ -359,6 +366,8 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
       if (!mounted || _closed) return;
       setState(() => _initialized = true);
       await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || _closed) return;
+      await _web.useCopyDesktopLogin().timeout(const Duration(seconds: 4));
       if (!mounted || _closed) return;
       await _web
           .loadUrl(_loginUri.toString())
@@ -373,7 +382,7 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
   String? _findTokenInValue(Object? value, [int depth = 0]) {
     if (depth > 4 || value == null) return null;
     if (value is Map) {
-      final direct = value['token']?.toString().trim();
+      final direct = _tokenValue(value['token']);
       if (direct != null && direct.isNotEmpty) return direct;
       for (final nested in value.values) {
         final found = _findTokenInValue(nested, depth + 1);
@@ -394,6 +403,15 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
     return null;
   }
 
+  String? _tokenValue(Object? value) {
+    if (value is! String) return null;
+    var token = value.trim();
+    if (token.length > 1 && token.startsWith('"') && token.endsWith('"')) {
+      token = token.substring(1, token.length - 1).trim();
+    }
+    return token.isEmpty ? null : token;
+  }
+
   String? _extractTokenFromSnapshot(Object? raw) {
     final Map<dynamic, dynamic>? map;
     if (raw is String && raw.isNotEmpty) {
@@ -412,8 +430,12 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
       if (idx <= 0) continue;
       final key = part.substring(0, idx).trim();
       if (key == 'token') {
-        final val = Uri.decodeComponent(part.substring(idx + 1).trim());
-        if (val.isNotEmpty) return val;
+        try {
+          final val = _tokenValue(Uri.decodeComponent(part.substring(idx + 1)));
+          if (val != null) return val;
+        } on FormatException {
+          continue;
+        }
       }
     }
     for (final scopeKey in const ['ls', 'ss']) {
@@ -426,9 +448,34 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
     return null;
   }
 
-  Future<void> _probeLogin({required bool autoFinish}) async {
+  Future<String?> _readNativeToken(Uri current) async {
+    final config = widget.repository.config;
+    final session = await _web
+        .captureScopedSession(
+          SourceAccessIssue(
+            kind: SourceAccessKind.loginRequired,
+            sourceId: config.site.id,
+            resource: SourceAccessResource.account,
+            target: current,
+            verificationUri: _loginUri,
+            allowedOrigins: [config.webUri],
+            accountGeneration: widget.repository.account.generation,
+          ),
+        )
+        .timeout(const Duration(seconds: 5));
+    for (final cookie
+        in session?.cookiesByOrigin[current.origin] ??
+            const <SourceBrowserCookie>[]) {
+      if (cookie.name == 'token' && cookie.matches(current)) {
+        final token = _tokenValue(cookie.value);
+        if (token != null) return token;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _probeLogin() async {
     if (!_initialized || _verifying || _closed || !mounted) return;
-    if (!autoFinish) return;
 
     setState(() {
       _verifying = true;
@@ -439,7 +486,8 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
       final current = await _web.currentUrl().timeout(
         const Duration(seconds: 4),
       );
-      if (!_allowUrl(current)) {
+      if (!mounted || _closed) return;
+      if (current == 'about:blank' || !_allowUrl(current)) {
         setState(() {
           _verifying = false;
           _error = '当前不在拷贝漫画官网域内，无法采集登录凭证。';
@@ -449,11 +497,24 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
       final raw = await _web
           .executeScript(_extractScript)
           .timeout(const Duration(seconds: 5));
-      final token = _extractTokenFromSnapshot(raw);
+      if (!mounted || _closed) return;
+      final token =
+          _extractTokenFromSnapshot(raw) ??
+          await _readNativeToken(Uri.parse(current));
+      final after = await _web.currentUrl().timeout(const Duration(seconds: 4));
+      if (!mounted || _closed) return;
+      if (Uri.tryParse(after)?.host != widget.repository.config.webUri.host ||
+          !_allowUrl(after)) {
+        setState(() {
+          _verifying = false;
+          _error = '请回到拷贝官网后再校验账号。';
+        });
+        return;
+      }
       if (token == null || token.isEmpty) {
         setState(() {
           _verifying = false;
-          _error = '尚未在当前页面检测到有效登录令牌，请先完成登录后再点完成。';
+          _error = '尚未检测到登录状态。请在拷贝官网完成登录，再校验账号。';
         });
         return;
       }
@@ -513,10 +574,7 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
                 ),
                 const SizedBox(height: 8),
                 AppButton.filled(
-                  onPressed:
-                      _initialized && !_verifying
-                          ? () => _probeLogin(autoFinish: true)
-                          : null,
+                  onPressed: _initialized && !_verifying ? _probeLogin : null,
                   child: Text(_verifying ? '正在校验账号...' : '已完成登录，校验账号'),
                 ),
               ],
@@ -606,6 +664,12 @@ class _ComicRemoteShelfPageState extends State<_ComicRemoteShelfPage> {
                   child: SourceAccessRecoveryCard(
                     error: _error,
                     broker: widget.repository.verification,
+                    verifyOverride:
+                        sourceAccessIssueOf(_error)?.kind ==
+                                SourceAccessKind.loginRequired
+                            ? (context, _) =>
+                                _openCopyWebLogin(context, widget.repository)
+                            : null,
                     onRetry: _load,
                   ),
                 ),

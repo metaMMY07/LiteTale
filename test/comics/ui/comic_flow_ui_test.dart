@@ -147,6 +147,21 @@ _buildMockEnv({int chapterCount = 2, List<int>? chapterOffsets}) {
       });
     }
     final qp = request.url.queryParameters;
+    if (path == '/api/v3/recs') {
+      expect(qp['pos'], '3200102');
+      expect(qp['offset'], '0');
+      return _json({
+        'code': 200,
+        'results': {
+          'total': 1,
+          'list': [
+            {
+              'comic': {'path_word': 'book-rec', 'name': '更多推荐作品'},
+            },
+          ],
+        },
+      });
+    }
     if (path == '/api/v3/h5/homeIndex2') {
       return _json({
         'code': 200,
@@ -327,7 +342,11 @@ _buildMockEnv({int chapterCount = 2, List<int>? chapterOffsets}) {
           'total': chapterCount,
           'offset': offset,
           'list': [
-            for (var i = offset + 1; i <= chapterCount && i <= offset + 100; i++)
+            for (
+              var i = offset + 1;
+              i <= chapterCount && i <= offset + 100;
+              i++
+            )
               {
                 'uuid': 'ch-$i',
                 'name': switch (i) {
@@ -478,6 +497,30 @@ void main() {
   });
 
   testWidgets(
+    'COPY 编辑推荐更多 opens the real recommendation list',
+    (tester) async {
+      final env = _buildMockEnv();
+      await env.repo.ensureReady();
+      await tester.pumpWidget(
+        BlocProvider<ThemeCubit>(
+          create: (_) => ThemeCubit(),
+          child: MaterialApp(home: ComicHomePage(repository: env.repo)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('更多').first);
+      await tester.pumpAndSettle();
+      expect(find.text('更多推荐作品'), findsOneWidget);
+      expect(find.text('编辑推荐'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
+
+  testWidgets(
     'ComicHomePage renders Discover, Category, Rank, Topics and ComicSearchPage pagination',
     (tester) async {
       final env = _buildMockEnv();
@@ -540,9 +583,10 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: defaultTargetPlatform == TargetPlatform.iOS
-              ? iosGlassTheme(Brightness.light)
-              : materialYouTheme(Brightness.light),
+          theme:
+              defaultTargetPlatform == TargetPlatform.iOS
+                  ? iosGlassTheme(Brightness.light)
+                  : materialYouTheme(Brightness.light),
           home: ComicDetailPage(repository: env.repo, comicId: 'book-1'),
         ),
       );
@@ -818,7 +862,7 @@ void main() {
       );
       expect(
         loginWeb.allowNavigation?.call('https://api.copy4000.com/member/info'),
-        isTrue,
+        isFalse,
       );
       expect(
         loginWeb.allowNavigation?.call('https://unapproved.copy4000.com/login'),

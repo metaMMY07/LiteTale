@@ -369,6 +369,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                 SliverToBoxAdapter(
                   child: _ComicDetailsHeader(
                     summary: summary,
+                    config: widget.repository.config,
                     detail: detail,
                     heroTag: widget.heroTag,
                     flight: flight,
@@ -395,6 +396,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                       child: SourceAccessRecoveryCard(
                         error: state.error,
                         broker: widget.repository.verification,
+                        errorIconColor: Theme.of(context).colorScheme.error,
                         fallbackWebsiteUrl:
                             widget.repository.api
                                 .verificationPage(
@@ -1140,6 +1142,13 @@ class _ComicDetailPageState extends State<ComicDetailPage>
             child: SourceAccessRecoveryCard(
               error: state.activeGroup.error,
               broker: widget.repository.verification,
+              fallbackWebsiteUrl:
+                  widget.repository.api
+                      .verificationPage(
+                        resource: SourceAccessResource.chapters,
+                        comicId: widget.comicId,
+                      )
+                      .toString(),
               onRetry: () {
                 _scheduledRangeLoadKey = null;
                 return group.hasMore
@@ -1149,6 +1158,20 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                       reset: true,
                     );
               },
+            ),
+          ),
+        )
+      else if (visibleCount == 0 && !group.hasMore)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            child: Center(
+              child: Text(
+                '暂无可阅读章节',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
         )
@@ -1345,6 +1368,7 @@ class _ComicCatalogChapterRow extends StatelessWidget {
 class _ComicDetailsHeader extends StatelessWidget {
   const _ComicDetailsHeader({
     required this.summary,
+    this.config,
     this.detail,
     this.heroTag,
     this.flight,
@@ -1354,6 +1378,7 @@ class _ComicDetailsHeader extends StatelessWidget {
   });
 
   final ComicSummary summary;
+  final ComicSourceConfig? config;
   final ComicDetail? detail;
   final Object? heroTag;
   final BookCoverFlight? flight;
@@ -1365,7 +1390,7 @@ class _ComicDetailsHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final apple = theme.platform == TargetPlatform.iOS;
+    final apple = usesAppleGlass;
     final topInset =
         apple && renderBackdrop ? MediaQuery.paddingOf(context).top : 0.0;
     return LayoutBuilder(
@@ -1384,7 +1409,7 @@ class _ComicDetailsHeader extends StatelessWidget {
         Widget poster = ComicCoverImage(
           key: ValueKey('comic-detail-cover:${summary.coverUrl}'),
           url: summary.coverUrl,
-          config: ComicSourceConfig.forSite(summary.site),
+          config: config ?? ComicSourceConfig.forSite(summary.site),
           borderRadius: coverRadius,
           cacheWidth: cacheW,
           landingImage: flight?.landingImage,
@@ -1539,7 +1564,7 @@ class _ComicDetailsCoverBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Stack(
     key: ValueKey(
-      Theme.of(context).platform == TargetPlatform.iOS
+      usesAppleGlass
           ? 'ios-comic-detail-cover-backdrop'
           : 'android-comic-detail-cover-backdrop',
     ),

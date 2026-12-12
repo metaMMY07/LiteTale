@@ -19,12 +19,16 @@ class ComicApi {
     required this.transport,
     SourceVerificationBroker? verification,
     this.accountGeneration,
+    this.readerBases,
+    this.readerNetworkRevision,
   }) : verification = verification ?? SourceVerificationBroker();
 
   final ComicSourceConfig config;
   final ComicHttpTransport transport;
   final SourceVerificationBroker verification;
   final int Function()? accountGeneration;
+  final List<String> Function()? readerBases;
+  final int Function()? readerNetworkRevision;
   bool get supportsChapterComments => true;
   bool get supportsRanking => true;
   bool get supportsTopics => true;
@@ -43,6 +47,7 @@ class ComicApi {
 
   List<Uri> get _allowedOrigins => [
     config.apiUri,
+    config.accountApiUri,
     config.webUri,
     if (config.discoveryApiBase != null) Uri.parse(config.discoveryApiBase!),
     if (config.fullChapterApiBase != null)
@@ -141,6 +146,49 @@ class ComicApi {
       'platform': '${config.platform}',
     });
     return _listPage(data, query.offset, query.pageSize);
+  }
+
+  // Kira v1.7.8 uses the COPY recommendation and update endpoints for
+  // these expanded sections. The homepage's hot feed is a finite snapshot.
+  Future<ComicListPage> loadCopyFeedSection(
+    CopyFeedSection section, {
+    required int page,
+    int pageSize = 21,
+  }) async {
+    final offset = page * pageSize;
+    final query = {
+      'limit': '$pageSize',
+      'offset': '$offset',
+      'platform': '${config.platform}',
+    };
+    switch (section) {
+      case CopyFeedSection.recommendations:
+        final data = await _get('/api/v3/recs', {...query, 'pos': '3200102'});
+        return _listPage(data, offset, pageSize);
+      case CopyFeedSection.newest:
+        final data = await _get('/api/v3/update/newest', {
+          ...query,
+          'date': '',
+        });
+        return _listPage(data, offset, pageSize);
+      case CopyFeedSection.finished:
+        return discover(
+          ComicDiscoverQuery(
+            page: page,
+            pageSize: pageSize,
+            top: 'finish',
+            ordering: '-datetime_updated',
+          ),
+        );
+      case CopyFeedSection.hot:
+        final items = page == 0 ? (await loadHome()).hot : <ComicSummary>[];
+        return ComicListPage(
+          items: items,
+          total: items.length,
+          offset: offset,
+          limit: items.length,
+        );
+    }
   }
 
   Future<ComicListPage> search(
@@ -264,12 +312,13 @@ class ComicApi {
       pageHeaders: comicImageHeaders(config),
     );
     if (!full.isComplete) {
-      throw const ComicException('原站仅返回了章节预览，未取得完整图页，请完成原站登录或稍后重试。');
+      throw const ComicException('原站只返回了章节预览，请切换线路或稍后重试。');
     }
     return full;
   }
 
   String? _readerBase;
+  int? _readerBaseRevision;
   Future<Map<String, dynamic>> _readerGet(
     String path,
     Map<String, String> query, {
@@ -277,9 +326,15 @@ class ComicApi {
     required String comicId,
     String? chapterId,
   }) async {
+    final revision = readerNetworkRevision?.call();
+    final available = readerBases?.call() ?? config.readerApiBases;
     final bases = <String>{
-      if (_readerBase != null) _readerBase!,
-      ...config.readerApiBases,
+      if (_readerBase != null &&
+          _readerBaseRevision == revision &&
+          (available.contains(_readerBase) ||
+              _readerBase == config.fullChapterApiBase))
+        _readerBase!,
+      ...available,
       if (config.fullChapterApiBase != null) config.fullChapterApiBase!,
       if (config.readerApiBases.isEmpty && config.fullChapterApiBase == null)
         config.apiBase,
@@ -298,6 +353,10 @@ class ComicApi {
           comicId: comicId,
           chapterId: chapterId,
           baseOverride: base,
+          requestTimeout:
+              bases.length > 1 && base != config.fullChapterApiBase
+                  ? const Duration(seconds: 5)
+                  : null,
           headersOverride:
               base == config.fullChapterApiBase
                   ? CopyAppProtocol.instance.headers()
@@ -325,6 +384,7 @@ class ComicApi {
           );
         }
         _readerBase = base;
+        _readerBaseRevision = revision;
         return data;
       } on ReadCancelled {
         rethrow;
@@ -379,6 +439,7 @@ class ComicApi {
     String? chapterId,
     String? baseOverride,
     Map<String, String>? headersOverride,
+    Duration? requestTimeout,
   }) async {
     final uri = Uri.parse(
       '${baseOverride ?? config.discoveryApiBase ?? config.apiBase}$path',
@@ -386,6 +447,7 @@ class ComicApi {
     final response = await transport.get(
       uri,
       headers: headersOverride ?? comicPublicHeaders(config),
+      requestTimeout: requestTimeout,
       requestMaxBytes: 6 * 1024 * 1024,
     );
     final verification =
@@ -407,9 +469,24 @@ class ComicApi {
       expectJson: true,
     );
     if (access != null) {
+      if (config.site == ComicSite.copy &&
+          response.statusCode == 200 &&
+          (access.kind == SourceAccessKind.loginRequired ||
+              access.kind == SourceAccessKind.unexpectedContent)) {
+        // COPY can redirect a failed public API request to its homepage. A
+        // login link on that page is not an authentication challenge.
+        throw const ComicException(
+          '拷贝节点返回了网页，未取得漫画数据。请切换线路或稍后重试。',
+          kind: ComicFailureKind.parse,
+        );
+      }
       throw SourceAccessException(
         access.copyWith(
           accountGeneration: _accountGeneration,
+          verificationUri:
+              access.kind == SourceAccessKind.loginRequired
+                  ? config.webLoginUri
+                  : null,
           allowedOrigins: _allowedOrigins,
           expectedContent: SourceExpectedContent.json,
           requestHeaders: headersOverride ?? comicPublicHeaders(config),
@@ -429,7 +506,9 @@ class ComicApi {
       final results = decoded['results'];
       if (results is Map) return decoded;
       throw ComicException(
-        '拷贝漫画返回的内容为空。',
+        resource == SourceAccessResource.detail
+            ? '拷贝漫画暂未返回这部作品的详情，请切换线路或稍后重试。'
+            : '拷贝漫画返回的内容为空。',
         kind: ComicFailureKind.emptyResponse,
       );
     }
@@ -440,9 +519,7 @@ class ComicApi {
           sourceId: config.site.id,
           resource: resource,
           target: response.finalUri,
-          verificationUri: Uri.parse(
-            '${config.webBase}/web/login/loginByAccount',
-          ),
+          verificationUri: config.webLoginUri,
           statusCode: response.statusCode,
           accountGeneration: _accountGeneration,
           allowedOrigins: _allowedOrigins,

@@ -2,6 +2,7 @@ import Flutter
 import UIKit
 import Photos
 import WebKit
+import CFNetwork
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -75,6 +76,16 @@ import WebKit
                result(documentsPath)
             } else if call.method == "iosSystemVersion" {
                 result(UIDevice.current.systemVersion)
+            } else if call.method == "copySystemProxy" {
+                guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any],
+                      let enabled = settings[kCFNetworkProxiesHTTPEnable as String] as? NSNumber,
+                      enabled.boolValue,
+                      let host = settings[kCFNetworkProxiesHTTPProxy as String] as? String,
+                      let port = settings[kCFNetworkProxiesHTTPPort as String] as? Int else {
+                    result(nil)
+                    return
+                }
+                result(["host": host, "port": port])
             } else if call.method == "testSourceDocumentPicker" {
                 #if targetEnvironment(simulator)
                 // Simulator acceptance drives the real file_selector picker;

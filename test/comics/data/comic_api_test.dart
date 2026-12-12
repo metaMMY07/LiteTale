@@ -251,6 +251,23 @@ void main() {
         ),
       ),
     );
+
+    await expectLater(
+      (await apiFor(
+        http.Response(
+          '<html><a href="/h5/login">去登录</a></html>',
+          200,
+          headers: const {'content-type': 'text/html; charset=utf-8'},
+        ),
+      )).loadHome(),
+      throwsA(
+        isA<ComicException>().having(
+          (error) => error.kind,
+          'kind',
+          ComicFailureKind.parse,
+        ),
+      ),
+    );
   });
 
   test(

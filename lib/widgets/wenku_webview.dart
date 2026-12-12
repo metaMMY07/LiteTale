@@ -179,6 +179,21 @@ class WenkuWebView {
     await _mobile!.setUserAgent(agent);
   }
 
+  /// COPY's desktop login route redirects phone browsers to the H5 homepage.
+  Future<void> useCopyDesktopLogin() async {
+    final controller = _mobile;
+    if (controller == null || !Platform.isIOS) return;
+    final agent = await controller.getUserAgent();
+    if (agent == null || !agent.contains('AppleWebKit/')) return;
+    final desktop = agent
+        .replaceFirst(
+          RegExp(r'\([^)]*\)'),
+          '(Macintosh; Intel Mac OS X 10_15_7)',
+        )
+        .replaceAll(RegExp(r'\sMobile/\S+'), '');
+    await controller.setUserAgent(desktop);
+  }
+
   Future<dynamic> executeScript(String script) async {
     if (_windows != null) return _windows!.executeScript(script);
     final value = await _mobile!.runJavaScriptReturningResult(script);

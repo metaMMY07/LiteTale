@@ -195,6 +195,7 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
                           final comic = state.items[index];
                           return ComicCoverCard(
                             comic: comic,
+                            config: widget.repository.config,
                             onTap:
                                 (heroTag) => openComicDetail(
                                   context,

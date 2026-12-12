@@ -1,26 +1,34 @@
 import 'dart:typed_data';
 
-/// Built-in comic sites are explicit identities. This round exposes COPY only;
-/// a future HOT connector must have its own hosts, headers and credentials and
-/// must never reuse the COPY route or account.
+import '../network/kira_reader_protocol.dart';
+
+/// Built-in comic sites are explicit identities (`copy` and `venera_baozi`).
+/// Future connectors must have their own hosts, headers and credentials and
+/// must never reuse another site's route or account.
 class ComicSite {
   const ComicSite(this.name, {String? label}) : _label = label;
   static const copy = ComicSite('copy', label: '拷贝漫画');
-  static const values = [copy];
+  static const baozi = ComicSite('venera_baozi', label: '包子漫画');
+  static const values = [copy, baozi];
+  static bool isBuiltInId(String id) => id == copy.id || id == baozi.id;
+  bool get isBuiltIn => isBuiltInId(id);
   final String name;
   final String? _label;
   String get id => name;
   String get displayName =>
       _label ?? ComicSourceConfig._configs[name]?.site._label ?? name;
-  factory ComicSite.fromName(String name) =>
-      name == 'copy' ? copy : ComicSite(name);
+  factory ComicSite.fromName(String name) => switch (name) {
+    'copy' => copy,
+    'venera_baozi' => baozi,
+    _ => ComicSite(name),
+  };
   @override
   bool operator ==(Object other) => other is ComicSite && name == other.name;
   @override
   int get hashCode => name.hashCode;
 }
 
-/// COPY discovery/account origins and the public complete-reader node list.
+/// Discovery/account origins and built-in connector defaults.
 ///
 /// The public API works without an account. Account-only endpoints receive a
 /// token only when the user explicitly invokes an account operation.
@@ -29,7 +37,7 @@ class ComicSourceConfig {
   static void register(ComicSourceConfig config) =>
       _configs[config.site.name] = config;
   static ComicSourceConfig forSite(ComicSite site) =>
-      _configs[site.name] ?? copy;
+      _configs[site.name] ?? (site == ComicSite.baozi ? baozi : copy);
   const ComicSourceConfig({
     required this.site,
     required String apiBase,
@@ -41,6 +49,7 @@ class ComicSourceConfig {
     this.loginPath = '/api/kb/web/login',
     this.fullChapterApiBase,
     this.discoveryApiBase,
+    this.accountApiBase,
     this.readerApiBases = const [],
     this.resolveBase,
     this.resolveRevision,
@@ -62,12 +71,21 @@ class ComicSourceConfig {
     userAgent: 'COPY/3.1.1',
     fullChapterApiBase: 'https://api.copy202601.com',
     discoveryApiBase: 'https://api.copy202601.com',
-    readerApiBases: [
-      'https://mapi.hotmangasg.com',
-      'https://mapi.hotmangasd.com',
-      'https://mapi.hotmangasf.com',
-    ],
+    accountApiBase: 'https://api.copy202601.com',
+    readerApiBases: [...kiraReaderRouteOne, ...kiraReaderRouteTwo],
   );
+
+  static const baozi = ComicSourceConfig(
+    site: ComicSite.baozi,
+    apiBase: 'https://cn.webmota.com',
+    webBase: 'https://cn.webmota.com',
+    userAgent: _baoziWebUserAgent,
+  );
+
+  static const _baoziWebUserAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+      'AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/131.0.0.0 Safari/537.36';
 
   final ComicSite site;
   final String _apiBase;
@@ -76,6 +94,7 @@ class ComicSourceConfig {
   final int Function()? resolveRevision;
   final int sourceRevision;
   final String? discoveryApiBase;
+  final String? accountApiBase;
 
   /// Kira's public complete-reader nodes. This is a read route for COPY's
   /// shared comic ids, not a separate source/account connector.
@@ -94,6 +113,7 @@ class ComicSourceConfig {
   String get apiBase => _currentBase ?? _apiBase;
   String get webBase => _currentBase ?? _webBase;
   int get revision => resolveRevision?.call() ?? 0;
+  int get effectiveRevision => resolveRevision?.call() ?? sourceRevision;
   final int platform;
   final String version;
   final String region;
@@ -103,6 +123,9 @@ class ComicSourceConfig {
 
   Uri get apiUri => Uri.parse(apiBase);
   Uri get webUri => Uri.parse(webBase);
+  Uri get accountApiUri => Uri.parse(accountApiBase ?? apiBase);
+  Uri get webLoginUri =>
+      webUri.resolve('/web/login/loginByAccount?url=person%2Fhome');
 
   ComicSourceConfig copyWith({
     String? apiBase,
@@ -114,6 +137,7 @@ class ComicSourceConfig {
     String? loginPath,
     String? fullChapterApiBase,
     String? discoveryApiBase,
+    String? accountApiBase,
     List<String>? readerApiBases,
   }) => ComicSourceConfig(
     site: site,
@@ -126,6 +150,7 @@ class ComicSourceConfig {
     loginPath: loginPath ?? this.loginPath,
     fullChapterApiBase: fullChapterApiBase ?? this.fullChapterApiBase,
     discoveryApiBase: discoveryApiBase ?? this.discoveryApiBase,
+    accountApiBase: accountApiBase ?? this.accountApiBase,
     readerApiBases: readerApiBases ?? this.readerApiBases,
     resolveBase: resolveBase,
     resolveRevision: resolveRevision,
@@ -944,6 +969,16 @@ class ComicTopic {
     brief: json['brief']?.toString() ?? '',
     type: _int(json['type']),
   );
+}
+
+enum CopyFeedSection {
+  recommendations('编辑推荐'),
+  hot('热门连载'),
+  newest('最近更新'),
+  finished('已完结作品');
+
+  const CopyFeedSection(this.title);
+  final String title;
 }
 
 class ComicHomeFeed {

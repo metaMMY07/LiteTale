@@ -7,6 +7,7 @@ import 'package:wild/comics/domain/comic_comments.dart';
 import 'package:wild/comics/domain/comic_library.dart';
 import 'package:wild/comics/domain/comic_models.dart';
 import 'package:wild/comics/network/comic_http.dart';
+import 'package:wild/comics/network/comic_network_settings.dart';
 import 'package:wild/comics/network/copy_app_protocol.dart';
 import 'package:wild/services/read_request.dart';
 import 'package:wild/services/read_result_cache.dart';
@@ -26,6 +27,7 @@ class ComicRepository {
     ComicImageRepository? images,
     SourceSessionAuthority? sessionAuthority,
     SourceCacheStore? diskCache,
+    ComicNetworkSettings? networkSettings,
   }) : _diskCache = diskCache ?? SourceCacheStore.instance {
     ComicSourceConfig.register(config);
     final broker =
@@ -52,6 +54,14 @@ class ComicRepository {
           transport: transport,
           verification: broker,
           accountGeneration: () => account.generation,
+          readerBases:
+              networkSettings == null
+                  ? null
+                  : () => networkSettings.readerBases,
+          readerNetworkRevision:
+              networkSettings == null
+                  ? null
+                  : () => networkSettings.networkRevision,
         );
     this.images =
         images ??
@@ -227,6 +237,7 @@ class ComicRepository {
     ComicHttpTransport? transport,
     SourceVerificationBroker? verification,
     SourceSessionAuthority? sessionAuthority,
+    ComicNetworkSettings? networkSettings,
   }) async {
     final broker = verification ?? SourceVerificationBroker();
     final http = transport ?? ComicHttpTransport();
@@ -246,6 +257,7 @@ class ComicRepository {
       account: account,
       verification: broker,
       sessionAuthority: sessionAuthority,
+      networkSettings: networkSettings,
     );
     if (libraryStore == null) await CopyAppProtocol.instance.prepareIdentity();
     await repository.ensureReady();

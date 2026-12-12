@@ -199,9 +199,12 @@ class _SourceAccessVerificationPageState
         _web.initialize(
           normalBrowserUserAgent: true,
           iosBiliCompatibility: const {
-            'www.bilinovel.com', 'bilinovel.com',
-            'www.linovelib.com', 'linovelib.com',
-            'tw.linovelib.com', 'w.linovelib.com',
+            'www.bilinovel.com',
+            'bilinovel.com',
+            'www.linovelib.com',
+            'linovelib.com',
+            'tw.linovelib.com',
+            'w.linovelib.com',
           }.contains(widget.issue.verificationUri.host.toLowerCase()),
           enableVerificationCookies: true,
           allowMainFrameNavigation: _allowNavigation,
@@ -507,6 +510,7 @@ class SourceAccessRecoveryCard extends StatefulWidget {
     this.sessionAuthority,
     this.verifyOverride,
     this.fallbackWebsiteUrl,
+    this.errorIconColor,
     this.compact = false,
     this.actionsOnly = false,
   });
@@ -518,6 +522,7 @@ class SourceAccessRecoveryCard extends StatefulWidget {
   final Future<bool> Function(BuildContext context, SourceAccessIssue issue)?
   verifyOverride;
   final String? fallbackWebsiteUrl;
+  final Color? errorIconColor;
   final bool compact;
   final bool actionsOnly;
 
@@ -618,7 +623,10 @@ class _SourceAccessRecoveryCardState extends State<SourceAccessRecoveryCard> {
                   ? Icons.verified_user_outlined
                   : Icons.error_outline_rounded,
               size: widget.compact ? 28 : 36,
-              color: theme.colorScheme.primary,
+              color:
+                  canVerifyInApp
+                      ? theme.colorScheme.primary
+                      : widget.errorIconColor ?? theme.colorScheme.primary,
             ),
             const SizedBox(height: 12),
             Text(

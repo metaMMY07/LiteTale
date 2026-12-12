@@ -12,6 +12,7 @@ import 'package:wild/comics/comics.dart';
 import 'package:wild/comics/venera/comic_source_registry.dart';
 import 'package:wild/comics/venera/pixiv_comic_api.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
+import 'package:wild/pages/comics/baozi_source_settings_page.dart';
 import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/sources/book_source.dart' show activeSource, sourceRevision;
 import 'package:wild/sources/source_api.dart' as novel_api;
@@ -90,6 +91,12 @@ void _clearRemovedComicSourceSelection(String identity) {
   }
 }
 
+List<ImportedComicSource> _externalComicEntries(
+  ComicSourceRegistry registry,
+) => registry.entries
+    .where((entry) => !ComicSite.isBuiltInId(entry.identity))
+    .toList(growable: false);
+
 void installComicSourceIntegration() {
   final registry = ComicSourceRegistry.instance;
   final controller = ComicWorkspaceController.instance;
@@ -112,7 +119,7 @@ void installComicSourceIntegration() {
   controller.sourceRepositoryOpener = (value) async {
     await registry.ensureLoaded();
     final source =
-        registry.entries
+        _externalComicEntries(registry)
             .where((s) => 'comics:${s.identity}' == value)
             .firstOrNull;
     if (source == null) return null;
@@ -133,10 +140,11 @@ void installComicSourceIntegration() {
   };
   controller.importedBookmarksLoader = () async {
     await registry.ensureLoaded();
-    if (registry.entries.isEmpty) return const <AllComicShelfEntry>[];
+    final external = _externalComicEntries(registry);
+    if (external.isEmpty) return const <AllComicShelfEntry>[];
     final folder = await registry.directory;
     final entries = <AllComicShelfEntry>[];
-    for (final source in registry.entries) {
+    for (final source in external) {
       final opened = _openedSources[source.identity];
       if (opened != null && opened.entry.digest == source.digest) {
         for (final bookmark in opened.repository.bookmarks) {
@@ -186,10 +194,11 @@ void installComicSourceIntegration() {
   };
   controller.importedHistoryLoader = () async {
     await registry.ensureLoaded();
-    if (registry.entries.isEmpty) return const <AllComicHistoryEntry>[];
+    final external = _externalComicEntries(registry);
+    if (external.isEmpty) return const <AllComicHistoryEntry>[];
     final folder = await registry.directory;
     final entries = <AllComicHistoryEntry>[];
-    for (final source in registry.entries) {
+    for (final source in external) {
       final opened = _openedSources[source.identity];
       if (opened != null && opened.entry.digest == source.digest) {
         for (final progress in opened.repository.history) {
@@ -240,7 +249,7 @@ void installComicSourceIntegration() {
   controller.importedHistoryClearer = (sourceValue) async {
     if (sourceValue == 'all') {
       await registry.ensureLoaded();
-      for (final source in registry.entries) {
+      for (final source in _externalComicEntries(registry)) {
         final opened = _openedSources[source.identity];
         if (opened != null) {
           await opened.repository.clearHistory();
@@ -277,7 +286,7 @@ void installComicSourceIntegration() {
   _installed = true;
   comicDiscoverySourceProvider =
       () => [
-        for (final source in registry.entries)
+        for (final source in _externalComicEntries(registry))
           DiscoverySourceEntry(
             value: 'comics:${source.identity}',
             label: '${source.name}（漫画）',
@@ -294,10 +303,14 @@ void installComicSourceIntegration() {
         await controller.selectCopySource();
         return true;
       }
+      if (value == baoziDiscoverySourceValue) {
+        await controller.selectBaoziSource();
+        return true;
+      }
       await registry.ensureLoaded();
       if (!context.mounted) return true;
       final source =
-          registry.entries
+          _externalComicEntries(registry)
               .where((s) => 'comics:${s.identity}' == value)
               .firstOrNull;
       if (source == null) return false;
@@ -404,11 +417,14 @@ Future<ComicRepository?> openComicRepositoryForSource(
   if (sourceValue == comicDiscoverySourceValue) {
     return ComicWorkspaceController.instance.ensureCopyRepository();
   }
+  if (sourceValue == baoziDiscoverySourceValue) {
+    return ComicWorkspaceController.instance.ensureBaoziRepository();
+  }
   final registry = ComicSourceRegistry.instance;
   await registry.ensureLoaded();
   if (!context.mounted) return null;
   final entry =
-      registry.entries
+      _externalComicEntries(registry)
           .where((s) => 'comics:${s.identity}' == sourceValue)
           .firstOrNull;
   if (entry == null) return null;
@@ -424,6 +440,14 @@ Future<void> openComicSourceSettingsForRepository(
 ) async {
   final registry = ComicSourceRegistry.instance;
   final siteId = repository.config.site.id;
+  if (siteId == ComicSite.baozi.id) {
+    await Navigator.of(context).push(
+      HorizontalCoverPageRoute<void>(
+        builder: (_) => BaoziSourceSettingsPage(repository: repository),
+      ),
+    );
+    return;
+  }
   OpenComicSource? opened =
       _openedSources.values
           .where((s) => identical(s.repository, repository))
@@ -1239,7 +1263,7 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
   Widget build(BuildContext context) {
     final apple = usesAppleGlass;
     final colors = Theme.of(context).colorScheme;
-    final entries = registry.entries;
+    final entries = _externalComicEntries(registry);
 
     final content = LeftAlignedScrollView(
       phoneInset: apple ? 16 : (usesMaterialYou ? 20 : 16),
