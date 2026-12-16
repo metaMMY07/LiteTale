@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +8,6 @@ import 'package:wild/pages/home/bookshelf_cubit.dart';
 import 'package:wild/pages/home/bookshelf_page.dart';
 import 'package:wild/pages/home/history_cubit.dart';
 import 'package:wild/pages/home/history_page.dart';
-import 'package:wild/pages/novel/reader_route.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/services/bookshelf_organization.dart';
 import 'package:wild/sources/book_source.dart';
@@ -726,21 +726,15 @@ void main() {
       );
       expect(
         find.text('本地书籍'),
-        supportsLocalEpub ? findsNWidgets(2) : findsNothing,
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? findsNothing
+            : findsNWidgets(2),
       );
-      if (!supportsLocalEpub) {
-        history.showLocal(true);
-        expect(history.localOnly, isFalse);
-        const aid =
-            'epub:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-        unawaited(
-          navigator.push(
-            novelReaderRoute(const RouteSettings(arguments: {'novelId': aid})),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('此设备无法打开本地 EPUB'), findsOneWidget);
+      expect(supportsLocalEpub, isTrue);
+      expect(api.localShelfSources, isNot(contains(SourceId.localEpub)));
+      expect(api.availableSources, isNot(contains(SourceId.localEpub)));
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        expect(find.byTooltip('本地阅读'), findsOneWidget);
       }
     },
     variant: const TargetPlatformVariant({

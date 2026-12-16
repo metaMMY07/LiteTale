@@ -214,10 +214,47 @@ class LocalEpubOrganizationStore extends ChangeNotifier {
       _data.copy(
         collections: collections.where((c) => c.id != id).toList(),
         members: {..._data.members}..remove(id),
+        orders: {
+          for (final e in _data.orders.entries)
+            if (!e.key.endsWith('/$id'))
+              e.key: e.value.where((item) => item != id).toList(),
+        },
         selected: _data.selected == id ? allEpubs : _data.selected,
       ),
     );
   });
+
+  // Moving a book replaces memberships atomically. Android still uses addBooks.
+  Future<void> moveBooks(String? destination, Iterable<String> books) {
+    final ids = _checkedIds(books);
+    return _serial(() async {
+      if (destination != null) _requireCollection(destination);
+      final members = {
+        for (final e in _data.members.entries)
+          e.key: {...e.value}..removeAll(ids),
+      };
+      if (destination != null) {
+        (members[destination] ??= <String>{}).addAll(ids);
+      }
+      await _commit(_data.copy(members: members));
+    });
+  }
+
+  List<String> orderedShelf(String scope, Iterable<String> items) {
+    final remaining = items.toSet();
+    return [
+      for (final id in _data.orders[scope] ?? const <String>[])
+        if (remaining.remove(id)) id,
+      ...remaining,
+    ];
+  }
+
+  Future<void> saveShelfOrder(String scope, List<String> items) =>
+      _serial(() async {
+        await _commit(
+          _data.copy(orders: {..._data.orders, scope: List.of(items)}),
+        );
+      });
 
   Future<void> addBooks(String id, Iterable<String> books) {
     final ids = _checkedIds(books);
@@ -282,7 +319,8 @@ class LocalEpubOrganizationStore extends ChangeNotifier {
       if (isUnfiled(bookId) &&
           !_data.opened.containsKey(bookId) &&
           !_data.comicTypes.containsKey(bookId) &&
-          !_data.comicMarks.containsKey(bookId)) {
+          !_data.comicMarks.containsKey(bookId) &&
+          !_data.orders.values.any((order) => order.contains(bookId))) {
         return;
       }
       await _commit(
@@ -290,6 +328,10 @@ class LocalEpubOrganizationStore extends ChangeNotifier {
           members: {
             for (final e in _data.members.entries)
               e.key: {...e.value}..remove(bookId),
+          },
+          orders: {
+            for (final e in _data.orders.entries)
+              e.key: e.value.where((item) => item != bookId).toList(),
           },
           opened: {..._data.opened}..remove(bookId),
           comicTypes: {..._data.comicTypes}..remove(bookId),
@@ -436,6 +478,7 @@ class _Data {
     required List<EpubCollection> collections,
     required Map<String, Set<String>> members,
     required Map<String, int> opened,
+    this.orders = const {},
     Map<String, bool> comicTypes = const {},
     Map<String, Map<int, int>> comicMarks = const {},
     required this.selected,
@@ -459,6 +502,7 @@ class _Data {
   final List<EpubCollection> collections;
   final Map<String, Set<String>> members;
   final Map<String, int> opened;
+  final Map<String, List<String>> orders;
   final Map<String, bool> comicTypes;
   final Map<String, Map<int, int>> comicMarks;
   final String selected;
@@ -467,6 +511,7 @@ class _Data {
     List<EpubCollection>? collections,
     Map<String, Set<String>>? members,
     Map<String, int>? opened,
+    Map<String, List<String>>? orders,
     Map<String, bool>? comicTypes,
     Map<String, Map<int, int>>? comicMarks,
     String? selected,
@@ -475,6 +520,7 @@ class _Data {
     collections: collections ?? this.collections,
     members: members ?? this.members,
     opened: opened ?? this.opened,
+    orders: orders ?? this.orders,
     comicTypes: comicTypes ?? this.comicTypes,
     comicMarks: comicMarks ?? this.comicMarks,
     selected: selected ?? this.selected,
@@ -484,6 +530,7 @@ class _Data {
     'collections': collections.map((c) => c.toJson()).toList(),
     'members': members.map((k, v) => MapEntry(k, v.toList()..sort())),
     'opened': opened,
+    if (orders.isNotEmpty) 'orders': orders,
     if (comicTypes.isNotEmpty) 'comicTypes': comicTypes,
     if (comicMarks.isNotEmpty)
       'comicMarks': comicMarks.map(
@@ -590,6 +637,12 @@ class _Data {
       collections: collections,
       members: members,
       opened: opened,
+      orders: {
+        if (raw['orders'] is Map)
+          for (final e in (raw['orders'] as Map).entries)
+            if (e.key is String && e.value is List)
+              e.key as String: (e.value as List).whereType<String>().toList(),
+      },
       comicTypes: types,
       comicMarks: comicMarks,
       selected: selected,

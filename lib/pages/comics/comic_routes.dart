@@ -61,14 +61,16 @@ Future<void> openComicReader(
   return Navigator.of(context).push(
     HorizontalCoverPageRoute<void>(
       settings: const RouteSettings(name: comicReaderRouteName),
-      builder:
-          (_) => ComicReaderPage(
-            repository: repository,
-            detail: detail,
-            initialChapterId: chapterId,
-            initialPageIndex: initialPageIndex,
-            chapters: chapters,
-          ),
+      builder: (_) {
+        final page = ComicReaderPage(
+          repository: repository,
+          detail: detail,
+          initialChapterId: chapterId,
+          initialPageIndex: initialPageIndex,
+          chapters: chapters,
+        );
+        return usesAppleGlass ? AppleDetailGlass(child: page) : page;
+      },
     ),
   );
 }
@@ -114,10 +116,7 @@ Future<void> openComicTopicDetail(
   return Navigator.of(context).push(
     HorizontalCoverPageRoute<void>(
       builder:
-          (_) => ComicTopicDetailPage(
-            repository: repository,
-            topic: topic,
-          ),
+          (_) => ComicTopicDetailPage(repository: repository, topic: topic),
     ),
   );
 }

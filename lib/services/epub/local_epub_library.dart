@@ -127,8 +127,7 @@ class LocalEpubLibrary extends ChangeNotifier {
     final index = comicIndex(id);
     return index != null &&
         index.assets.isNotEmpty &&
-        (defaultTargetPlatform == TargetPlatform.iOS ||
-            (organization.comicOverride(id) ?? index.isComic));
+        (organization.comicOverride(id) ?? index.isComic);
   }
 
   // Older manifests have no image index. Read only verified chapter payloads,
@@ -220,12 +219,6 @@ class LocalEpubLibrary extends ChangeNotifier {
     final stage = _join(base, '.import_${digest}_${_nextUnique()}');
     final parser = _parser;
     final extension = fileName.split('.').last.toLowerCase();
-    final comicsOnly = defaultTargetPlatform == TargetPlatform.iOS;
-    if (comicsOnly &&
-        extension != 'epub' &&
-        !comicArchiveExtensions.contains(extension)) {
-      throw const EpubImportException('请选择漫画 EPUB、CBZ 或 ZIP 文件');
-    }
     final parsed =
         extension == 'pdf'
             ? await _importPdf(base, fileName, bytes, digest)
@@ -246,7 +239,6 @@ class LocalEpubLibrary extends ChangeNotifier {
       importedAtMs,
       existing?.book,
       bytes,
-      comicsOnly,
     ));
     final target = _join(base, digest);
     String? backup;
@@ -750,7 +742,6 @@ _StoredBook _prepareBookJob(
     int,
     LocalEpubBook?,
     Uint8List,
-    bool,
   )
   data,
 ) => _prepareBook(
@@ -762,7 +753,6 @@ _StoredBook _prepareBookJob(
   data.$6,
   data.$7,
   data.$8,
-  data.$9,
 );
 
 EpubPublicationDocument _publicationJob(
@@ -1212,7 +1202,6 @@ _StoredBook _prepareBook(
   int importedAtMs,
   LocalEpubBook? previous,
   Uint8List publication,
-  bool comicsOnly,
 ) {
   if (parsed.digest != digest) {
     throw const EpubImportException('EPUB 文件校验失败');
@@ -1275,9 +1264,6 @@ _StoredBook _prepareBook(
             parsed.chapters.map((c) => c.content),
             imageArchive: comicArchiveExtensions.contains(parsed.format),
           );
-  if (comicsOnly && index.assets.isEmpty) {
-    throw const EpubImportException('本地漫画只显示图片，此书没有可读的图片页');
-  }
   final proposed = _StoredBook(
     LocalEpubBook(
       format: parsed.format,
@@ -1301,9 +1287,7 @@ _StoredBook _prepareBook(
       assetNames: assets.keys.toList(),
       coverAssetName:
           parsed.coverAssetName ??
-          ((index.isComic || comicsOnly)
-              ? assets.keys.elementAt(index.assets.first)
-              : null),
+          (index.isComic ? assets.keys.elementAt(index.assets.first) : null),
       warnings: parsed.warnings,
       formatVersion: 3,
       styleRevision:

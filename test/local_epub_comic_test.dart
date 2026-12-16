@@ -12,6 +12,10 @@ import 'package:wild/services/epub/local_epub_comic.dart';
 import 'package:wild/services/epub/local_epub_library.dart';
 import 'package:wild/services/reading_progress.dart';
 import 'package:wild/widgets/comics/comic_reader_view.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/book_cover_image.dart';
+import 'package:wild/widgets/bookshelf_grid.dart';
+import 'package:wild/widgets/bookshelf_tile.dart';
 
 import 'support/epub_fixture.dart';
 
@@ -212,6 +216,66 @@ void main() {
       expect(await library.readAsset(index.url(book, 0)), epubFixturePng());
     },
   );
+  test(
+    'local moves and custom order survive restart without copying books',
+    () async {
+      final id = (await library.importFile(_comic())).book.id;
+      final org = library.organization;
+      final a = await org.createCollection('单行本');
+      final b = await org.createCollection('合集');
+      await org.moveBooks(a.id, [id]);
+      await org.moveBooks(b.id, [id]);
+      await org.saveShelfOrder('comics/all', [b.id, a.id]);
+      await library.initialize(root.path);
+      expect(org.contains(a.id, id), isFalse);
+      expect(org.contains(b.id, id), isTrue);
+      expect(org.orderedShelf('comics/all', [a.id, b.id]), [b.id, a.id]);
+      await org.moveBooks(null, [id]);
+      expect(org.isUnfiled(id), isTrue);
+      expect(library.books.single.id, id);
+    },
+  );
+
+  testWidgets(
+    'iOS local shelf keeps folders and covers aligned and shows failures inline',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 680);
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        final id = (await library.importFile(_comic())).book.id;
+        final folder = await library.organization.createCollection('单行本');
+        await library.organization.moveBooks(folder.id, [id]);
+        await library.imports.start([
+          XFile.fromData(Uint8List(0), name: 'invalid.epub'),
+        ]);
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LocalEpubLibraryPage(library: library, startInComics: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('单行本'), findsOneWidget);
+      expect(find.text('图画集'), findsNothing);
+      expect(find.byType(BookshelfFolderCover), findsOneWidget);
+      expect(find.text('详情'), findsNothing);
+      expect(find.text('失败 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('重试失败项'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.enterText(
+        find.byKey(const ValueKey('bookshelf-search')),
+        '图画集',
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(BookshelfTile, '图画集'), findsOneWidget);
+      final size = tester.getSize(find.byType(BookshelfBookCover));
+      expect(size.height, closeTo(size.width * 1.5, 0.1));
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
   testWidgets('comic shelf shortcut starts in local comics', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -230,20 +294,34 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.runAsync(() async {
         await library.importFile(_comic());
-        if (defaultTargetPlatform != TargetPlatform.iOS) {
-          await library.importFile(
-            XFile.fromData(buildEpubFixture(), name: '小说.epub'),
-          );
-        }
+        await library.importFile(
+          XFile.fromData(buildEpubFixture(), name: '小说.epub'),
+        );
       });
       await tester.pumpWidget(
-        MaterialApp(home: LocalEpubLibraryPage(library: library)),
+        MaterialApp(
+          home: LocalEpubLibraryPage(
+            library: library,
+            startInComics: defaultTargetPlatform == TargetPlatform.iOS,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       if (defaultTargetPlatform == TargetPlatform.iOS) {
-        expect(find.text('本地漫画'), findsOneWidget);
-        expect(find.byTooltip('导入漫画'), findsOneWidget);
-        expect(find.text('小说'), findsNothing);
+        expect(find.text('本地阅读'), findsOneWidget);
+        expect(find.byTooltip('导入文件'), findsOneWidget);
+        expect(find.byType(BookshelfGrid), findsOneWidget);
+        expect(find.byType(BookshelfTile), findsOneWidget);
+        expect(find.text('分类书架'), findsNothing);
+        expect(find.text('漫画 · 3 页'), findsNothing);
+        expect(find.text('本地测试小说'), findsNothing);
+        final picker = find.byKey(const ValueKey('local-shelf-section'));
+        tester.widget<AppleGlassMenu>(picker).onSelect('novels');
+        await tester.pumpAndSettle();
+        expect(find.text('本地测试小说'), findsOneWidget);
+        expect(find.text('图画集'), findsNothing);
+        tester.widget<AppleGlassMenu>(picker).onSelect('comics');
+        await tester.pumpAndSettle();
       } else {
         await tester.tap(find.text('小说'));
         await tester.pumpAndSettle();
@@ -253,6 +331,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('本地测试小说'), findsNothing);
         expect(find.text('漫画 · 3 页'), findsOneWidget);
+        final image = tester.widget<BookCoverImage>(
+          find.byType(BookCoverImage),
+        );
+        expect(image.fit, BoxFit.cover);
+        expect(image.borderRadius, BorderRadius.circular(24));
+        expect(image.preferPaintedSize, isTrue);
       }
       await tester.tap(find.text('图画集'));
       var recorded = false;

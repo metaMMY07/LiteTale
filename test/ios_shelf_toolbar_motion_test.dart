@@ -507,14 +507,16 @@ void main() {
 
       final barFinder = find.byType(AppleGlassActions);
       final browseRect = tester.getRect(barFinder);
-      expect(browseRect.size, const Size(88, 44));
+      expect(browseRect.size, const Size(132, 44));
+
+      expect(find.byTooltip('本地阅读'), findsOneWidget);
 
       // Enter editing and verify intermediate expanding frame.
       await tester.tap(find.byTooltip('编辑书架'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 110));
       final expandingRect = tester.getRect(barFinder);
-      expect(expandingRect.width, greaterThan(88));
+      expect(expandingRect.width, greaterThan(132));
       expect(expandingRect.width, lessThan(176));
       expect(expandingRect.right, closeTo(browseRect.right, 0.2));
 
@@ -522,7 +524,7 @@ void main() {
       await tester.tap(find.byTooltip('退出编辑'));
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(tester.getSize(barFinder), const Size(88, 44));
+      expect(tester.getSize(barFinder), const Size(132, 44));
 
       // Re-enter editing, settle, verify multi-select + delete enable state + reorder switch.
       await tester.tap(find.byTooltip('编辑书架'));
@@ -547,7 +549,7 @@ void main() {
 
       await tester.tap(find.byTooltip('退出编辑'));
       await tester.pumpAndSettle();
-      expect(tester.getSize(barFinder), const Size(88, 44));
+      expect(tester.getSize(barFinder), const Size(132, 44));
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),

@@ -1,12 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:wild/models/reader_document.dart';
 import 'package:wild/src/rust/api/wenku8.dart' show PageStatsNovelCover;
 import 'package:wild/src/rust/wenku8/models.dart';
 
-bool get supportsLocalEpub =>
-    !Platform.isIOS && defaultTargetPlatform != TargetPlatform.iOS;
+bool get supportsLocalEpub => !kIsWeb;
 
 class SourceId {
   const SourceId._(this.name, this._label);
@@ -20,9 +17,8 @@ class SourceId {
   static final _rules = <String, SourceId>{};
   final String name;
   final String _label;
-  String get label => this == localEpub
-      ? (supportsLocalEpub ? '本地书籍' : '本地漫画')
-      : _rules[name]?._label ?? _label;
+  String get label =>
+      this == localEpub ? '本地书籍' : _rules[name]?._label ?? _label;
   bool get isRule => name.startsWith('rule:');
   String get ruleId => isRule ? name.substring(5) : '';
   static List<SourceId> get values => [

@@ -47,6 +47,40 @@ import WebKit
   private var readerPanel: AppleReaderPanelChannel?
   private var copyImages: CopyImageChannel?
 
+  private let pdfQueue = DispatchQueue(label: "litetale.local-pdf", qos: .userInitiated)
+
+  // Resolve only temporary import probes or publications inside our own library.
+  private static func pdfPage(root: String, file: String, page: Int?) -> [String: Any]? {
+    guard file.range(of: #"^(?:\.probe_[a-zA-Z0-9_-]+|[a-f0-9]{64}/publication\.epub)$"#,
+                     options: .regularExpression) != nil else { return nil }
+    let folder = URL(fileURLWithPath: root, isDirectory: true)
+      .resolvingSymlinksInPath().appendingPathComponent("local_epub", isDirectory: true)
+    let url = folder.appendingPathComponent(file)
+    guard url.resolvingSymlinksInPath().path == url.path,
+          let document = CGPDFDocument(url as CFURL), !document.isEncrypted,
+          (1...10000).contains(document.numberOfPages),
+          (0..<document.numberOfPages).contains(page ?? 0),
+          let sheet = document.page(at: (page ?? 0) + 1) else { return nil }
+    let box = sheet.getBoxRect(.cropBox)
+    guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0 else { return nil }
+    let scale = (page == nil ? CGFloat(600) : CGFloat(2400)) / max(box.width, box.height)
+    guard scale.isFinite, scale > 0 else { return nil }
+    let rotated = sheet.rotationAngle % 180 != 0
+    let width = max(1, Int(((rotated ? box.height : box.width) * scale).rounded()))
+    let height = max(1, Int(((rotated ? box.width : box.height) * scale).rounded()))
+    guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                  bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+    let rect = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
+    context.setFillColor(UIColor.white.cgColor)
+    context.fill(rect)
+    context.concatenate(sheet.getDrawingTransform(.cropBox, rect: rect, rotate: 0, preserveAspectRatio: true))
+    context.drawPDFPage(sheet)
+    guard let image = context.makeImage(),
+          let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.92) else { return nil }
+    return ["count": document.numberOfPages, "image": FlutterStandardTypedData(bytes: data)]
+  }
+
   private var readerSpeech: ReaderSpeechChannel?
 
   override func application(
@@ -71,7 +105,22 @@ import WebKit
 
     let channel = FlutterMethodChannel(name: "methods", binaryMessenger: controller.binaryMessenger)
     channel.setMethodCallHandler { (call, result) in
-            if call.method == "dataRoot" {
+            if call.method == "localPdf", let args = call.arguments as? [String: Any],
+               let file = args["file"] as? String {
+                let page = args["page"] as? Int
+                self.pdfQueue.async {
+                    let payload = autoreleasepool {
+                        AppDelegate.pdfPage(root: applicationSupportsPath, file: file, page: page)
+                    }
+                    DispatchQueue.main.async {
+                        if let payload = payload {
+                            result(payload)
+                        } else {
+                            result(FlutterError(code: "PDF", message: "Cannot read local PDF", details: nil))
+                        }
+                    }
+                }
+            } else if call.method == "dataRoot" {
                 result(applicationSupportsPath)
             } else if call.method == "documentRoot" {
                result(documentsPath)

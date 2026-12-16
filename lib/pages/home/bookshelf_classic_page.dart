@@ -341,7 +341,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                         slivers: [
                           if (!selecting)
                             SliverToBoxAdapter(
-                              child: _ShelfSearchField(
+                              child: BookshelfSearchField(
                                 controller: _search,
                                 onChanged:
                                     (value) => setState(() => _query = value),

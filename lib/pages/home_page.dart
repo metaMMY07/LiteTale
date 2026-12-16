@@ -51,7 +51,8 @@ class _HomePageState extends State<HomePage> {
                   (context, repo) => ComicHomePage(
                     repository: repo,
                     sourceItems: sourcePickerMenuItems(includeComics: true),
-                    sourceSelected: ComicWorkspaceController.instance.selectedSource.value,
+                    sourceSelected:
+                        ComicWorkspaceController.instance.selectedSource.value,
                     onSelectSource:
                         (name) => unawaited(
                           selectDiscoverySourceEntry(context, name),
@@ -69,7 +70,10 @@ class _HomePageState extends State<HomePage> {
                 ? IndexPage(sourceScope: sourceKey)
                 : IndexPage(key: ValueKey('index:$sourceKey')));
     return [
-      discoveryPage,
+      if (comicMode && usesAppleGlass)
+        AppleDetailGlass(child: discoveryPage)
+      else
+        discoveryPage,
       const BookshelfPage(),
       const HistoryPage(),
       MorePage(key: usesAppleGlass ? null : ValueKey(activeSource.value)),
@@ -90,8 +94,12 @@ class _HomePageState extends State<HomePage> {
     });
     wenku8ShelfRevision.addListener(_wenku8ScopeChanged);
     activeSource.addListener(_sourceChanged);
-    ComicWorkspaceController.instance.selectedSource.addListener(_sourceChanged);
-    ComicWorkspaceController.instance.repositoryRevision.addListener(_sourceChanged);
+    ComicWorkspaceController.instance.selectedSource.addListener(
+      _sourceChanged,
+    );
+    ComicWorkspaceController.instance.repositoryRevision.addListener(
+      _sourceChanged,
+    );
     sourceRevision.addListener(_sourceChanged);
     ComicWorkspaceController.instance.comicModeActive.addListener(
       _sourceChanged,
@@ -131,8 +139,12 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     widget.tabSelection?.removeListener(_selectExternalTab);
     activeSource.removeListener(_sourceChanged);
-    ComicWorkspaceController.instance.selectedSource.removeListener(_sourceChanged);
-    ComicWorkspaceController.instance.repositoryRevision.removeListener(_sourceChanged);
+    ComicWorkspaceController.instance.selectedSource.removeListener(
+      _sourceChanged,
+    );
+    ComicWorkspaceController.instance.repositoryRevision.removeListener(
+      _sourceChanged,
+    );
     sourceRevision.removeListener(_sourceChanged);
     ComicWorkspaceController.instance.comicModeActive.removeListener(
       _sourceChanged,

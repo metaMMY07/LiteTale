@@ -344,7 +344,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       ),
                   ],
                   bottom:
-                      !showingComics && supportsLocalEpub
+                      !showingComics && !apple && supportsLocalEpub
                           ? PreferredSize(
                             preferredSize: Size.fromHeight(
                               usesMaterialYou ? 64 : 56,

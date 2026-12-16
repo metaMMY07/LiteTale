@@ -125,30 +125,28 @@ void main() {
         library.isComic((await add('单页.zip', zip({'page.png': first}))).id),
         isTrue,
       );
-      await expectLater(
-        add('无图.txt', utf8.encode('正文')),
-        throwsA(isA<EpubImportException>()),
-      );
-      await expectLater(
-        add(
-          '无图.epub',
-          buildEpubFixture(
-            chapters: const [
-              EpubFixtureChapter(
-                path: 'a.xhtml',
-                title: '正文',
-                body: '<p>正文</p>',
-              ),
-            ],
-          ),
+      final text = await add('无图.txt', utf8.encode('正文'));
+      final prose = await add(
+        '无图.epub',
+        buildEpubFixture(
+          chapters: const [
+            EpubFixtureChapter(path: 'a.xhtml', title: '正文', body: '<p>正文</p>'),
+          ],
         ),
-        throwsA(isA<EpubImportException>()),
       );
+      await library.initialize(root.path);
+      for (final novel in [text, prose]) {
+        expect(library.isComic(novel.id), isFalse);
+        expect(
+          await library.chapter(novel.id, novel.chapterId(0)),
+          contains('正文'),
+        );
+      }
       await expectLater(
         add('无效.cbz', zip({'../page.png': first})),
         throwsA(isA<EpubImportException>()),
       );
-      expect(library.books, hasLength(2));
+      expect(library.books, hasLength(4));
     },
   );
   test(

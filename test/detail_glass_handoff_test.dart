@@ -98,6 +98,13 @@ void main() {
                     ),
                   ],
                 ),
+                AppleGlassToolbar(
+                  source: '拷贝漫画',
+                  onSearch: () {},
+                  onTheme: () {},
+                ),
+                AppleGlassSegments(index: 0, lastLabel: '专题', onSelect: (_) {}),
+                AppleGlassSlider(value: 1, min: 0, max: 5, onChanged: (_) {}),
                 ValueListenableBuilder<bool>(
                   valueListenable: loaded,
                   builder: (_, ready, _) => ready
@@ -120,7 +127,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 230));
       await tester.pump(const Duration(milliseconds: 185));
       expect(route.animation!.value, inExclusiveRange(0, 1));
-      expect(gates, hasLength(2));
+      expect(gates, hasLength(5));
       expect(find.byKey(const ValueKey('glass-preview')), findsNothing);
       // Button previews stay laid out to reserve the hit area. Check paint
       // visibility rather than relying on the glyph being unmounted.
@@ -134,25 +141,26 @@ void main() {
 
       expectHidden(CupertinoIcons.chevron_back);
       expect(_countPlatformViewLayers(tester), 0);
-      gates[0].complete();
-      gates[1].complete();
+      for (final gate in gates) {
+        gate.complete();
+      }
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
-      expect(_countPlatformViewLayers(tester), 2);
+      expect(_countPlatformViewLayers(tester), 5);
       await tester.pumpAndSettle();
 
       loaded.value = true;
       await tester.pump();
-      expect(gates, hasLength(3));
+      expect(gates, hasLength(6));
       expectHidden(CupertinoIcons.bookmark);
-      expect(_countPlatformViewLayers(tester), 2);
+      expect(_countPlatformViewLayers(tester), 5);
       expect(
         tester.getSize(find.byType(ReaderRoundAction).last),
         const Size.square(56),
       );
       gates.last.complete();
       await tester.pumpAndSettle();
-      expect(_countPlatformViewLayers(tester), 3);
+      expect(_countPlatformViewLayers(tester), 6);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),

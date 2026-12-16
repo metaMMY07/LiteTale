@@ -35,6 +35,7 @@ import 'package:wild/widgets/book_grid_delegate.dart';
 import 'package:wild/widgets/bookshelf_grid.dart';
 import 'package:wild/widgets/bookshelf_sheets.dart';
 import 'package:wild/widgets/bookshelf_tile.dart';
+import 'package:wild/widgets/bookshelf_search_field.dart';
 import 'package:wild/widgets/cf_action_loader.dart';
 import 'package:wild/widgets/comics/comic_cover_card.dart';
 import 'package:wild/widgets/ios_top_bar_backdrop.dart';
@@ -309,14 +310,13 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         if (apple && folderId == null)
           AppleGlassAction(
             id: 'local-comics',
-            label: '本地漫画',
+            label: '本地阅读',
             symbol: 'folder',
             fallbackIcon: CupertinoIcons.folder,
             onPressed:
                 () => Navigator.of(context).push(
                   HorizontalCoverPageRoute(
-                    builder:
-                        (_) => const LocalEpubLibraryPage(startInComics: true),
+                    builder: (_) => const LocalEpubLibraryPage(),
                   ),
                 ),
           ),
@@ -559,7 +559,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
           slivers: [
             if (!editing)
               SliverToBoxAdapter(
-                child: _ShelfSearchField(
+                child: BookshelfSearchField(
                   controller: _search,
                   onChanged: (value) => setState(() => _query = value),
                 ),
@@ -1622,67 +1622,6 @@ bool _matchesShelfBook(String query, String title, String author) =>
     query.isEmpty ||
     title.toLowerCase().contains(query) ||
     author.toLowerCase().contains(query);
-
-class _ShelfSearchField extends StatefulWidget {
-  const _ShelfSearchField({required this.controller, required this.onChanged});
-
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_ShelfSearchField> createState() => _ShelfSearchFieldState();
-}
-
-class _ShelfSearchFieldState extends State<_ShelfSearchField> {
-  final _focus = FocusNode();
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-    child: AppTextField(
-      key: const ValueKey('bookshelf-search'),
-      controller: widget.controller,
-      focusNode: _focus,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        prefixIcon:
-            usesAppleGlass
-                ? AppIconButton(
-                  tooltip: '搜索书架',
-                  icon: const Icon(Icons.search),
-                  onPressed: _focus.requestFocus,
-                )
-                : const Icon(Icons.search_rounded),
-        hintText: '查找书名、作者',
-        border:
-            usesMaterialYou
-                ? null
-                : const OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(28)),
-                ),
-        suffixIcon:
-            widget.controller.text.isEmpty
-                ? null
-                : AppIconButton(
-                  tooltip: '清除搜索',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () {
-                    widget.controller.clear();
-                    widget.onChanged('');
-                  },
-                ),
-      ),
-      onChanged: widget.onChanged,
-      onSubmitted: (_) => FocusScope.of(context).unfocus(),
-    ),
-  );
-}
 
 Future<void> _showShelfCapacity(BuildContext context, String tip) =>
     showAdaptiveDialog<void>(

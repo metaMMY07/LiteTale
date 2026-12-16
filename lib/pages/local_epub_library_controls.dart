@@ -312,6 +312,21 @@ class EpubImportPanel extends StatelessWidget {
         queue.items
             .where((i) => i.status == EpubImportStatus.importing)
             .firstOrNull;
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final failures = queue.items.where(
+      (i) => i.status == EpubImportStatus.failed,
+    );
+    final counts = [
+      for (final entry
+          in {
+            '成功': EpubImportStatus.imported,
+            '重复': EpubImportStatus.duplicate,
+            '失败': EpubImportStatus.failed,
+            '停止': EpubImportStatus.cancelled,
+          }.entries)
+        if (queue.count(entry.value) > 0)
+          '${entry.key} ${queue.count(entry.value)}',
+    ];
     return AppleGlassCard(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Padding(
@@ -338,21 +353,46 @@ class EpubImportPanel extends StatelessWidget {
                         : '导入完成',
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
-                  Text(
-                    current?.name ??
-                        '成功 ${queue.count(EpubImportStatus.imported)} · 重复 ${queue.count(EpubImportStatus.duplicate)} · 失败 ${queue.count(EpubImportStatus.failed)} · 停止 ${queue.count(EpubImportStatus.cancelled)}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  if (ios && !queue.isRunning)
+                    Wrap(
+                      spacing: 10,
+                      children: [for (final count in counts) Text(count)],
+                    )
+                  else
+                    Text(
+                      current?.name ??
+                          '成功 ${queue.count(EpubImportStatus.imported)} · 重复 ${queue.count(EpubImportStatus.duplicate)} · 失败 ${queue.count(EpubImportStatus.failed)} · 停止 ${queue.count(EpubImportStatus.cancelled)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  if (ios && !queue.isRunning && failures.isNotEmpty)
+                    Text(
+                      failures.first.error ?? '无法导入文件',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   if (queue.classificationFailures > 0)
                     Text('${queue.classificationFailures} 本分类未保存'),
                 ],
               ),
             ),
-            AppButton.text(
-              onPressed: () => showEpubImportResults(context, queue),
-              child: const Text('详情'),
-            ),
+            if (ios && queue.isRunning)
+              AppIconButton(
+                tooltip: '停止导入',
+                icon: const Icon(Icons.stop_circle_outlined),
+                onPressed: queue.stop,
+              ),
+            if (ios && !queue.isRunning && failures.isNotEmpty)
+              AppIconButton(
+                tooltip: '重试失败项',
+                icon: const Icon(Icons.refresh),
+                onPressed: queue.retryFailed,
+              ),
+            if (!ios)
+              AppButton.text(
+                onPressed: () => showEpubImportResults(context, queue),
+                child: const Text('详情'),
+              ),
             if (!queue.isRunning)
               AppIconButton(
                 tooltip: '关闭导入结果',

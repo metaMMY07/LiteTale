@@ -1607,8 +1607,16 @@ class _AppleChromeState extends State<_AppleChrome> {
     _bindRouteAnimations(route);
     _chromeWarmup = IosPageArrival.chromeWarmupOf(context);
     _nativeDetailControl =
-        context.dependOnInheritedWidgetOfExactType<AppleDetailGlass>() != null &&
-        const {'button', 'actions', 'menu'}.contains(widget.parameters['kind']);
+        context.dependOnInheritedWidgetOfExactType<AppleDetailGlass>() !=
+            null &&
+        const {
+          'button',
+          'actions',
+          'menu',
+          'toolbar',
+          'segments',
+          'slider',
+        }.contains(widget.parameters['kind']);
   }
 
   void _registerChromeWarmup() {
