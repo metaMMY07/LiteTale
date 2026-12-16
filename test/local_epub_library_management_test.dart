@@ -102,7 +102,7 @@ void main() {
     await tester.pumpWidget(
       app(pickFiles: () async => [file('第一本'), file('第二本')]),
     );
-    await tester.tap(find.byTooltip('导入 EPUB'));
+    await tester.tap(find.byTooltip('导入书籍'));
     await settleIo(
       tester,
       () => library.imports.hasResults && !library.imports.isRunning,
@@ -242,7 +242,7 @@ void main() {
     );
     await tester.tap(find.text('进入书库'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('导入 EPUB'));
+    await tester.tap(find.byTooltip('导入书籍'));
     await tester.pump();
     expect(library.imports.isRunning, isTrue);
     await tester.pageBack();
@@ -270,7 +270,7 @@ void main() {
       await tester.pumpWidget(
         app(pickFiles: () async => [file('卷1'), file('卷2')]),
       );
-      await tester.tap(find.byTooltip('导入 EPUB'));
+      await tester.tap(find.byTooltip('导入书籍'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('新系列'));
       await tester.pumpAndSettle();

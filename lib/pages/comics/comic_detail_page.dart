@@ -1323,7 +1323,9 @@ class _ComicCatalogChapterRow extends StatelessWidget {
                   : DetailProgressMotion.progressDuration,
           curve: DetailProgressMotion.progressCurve,
           color:
-              current && !selectionMode
+              selectionMode && selected && usesMaterialYou
+                  ? colors.secondaryContainer.withValues(alpha: 0.45)
+                  : current && !selectionMode
                   ? colors.primaryContainer.withValues(
                     alpha: apple ? 0.36 : 0.45,
                   )
@@ -1332,7 +1334,7 @@ class _ComicCatalogChapterRow extends StatelessWidget {
           child: Row(
             children: [
               if (selectionMode) ...[
-                Checkbox(value: selected, onChanged: (_) => onTap()),
+                AppCheckbox(value: selected, onChanged: (_) => onTap()),
                 const SizedBox(width: 6),
               ],
               Expanded(

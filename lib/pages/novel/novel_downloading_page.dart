@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart' as w8;
 import 'package:wild/src/rust/wenku8/models.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/book_cover_image.dart';
 
 class NovelDownloadingPage extends StatefulWidget {
@@ -108,22 +109,64 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
         title: const Text('选择下载章节'),
         actions: [
           AppIconButton(
+            tooltip: _isSelectingAll ? '取消全选' : '全选未下载',
             icon: Icon(
-              _isSelectingAll ? Icons.check_box : Icons.check_box_outline_blank,
+              _isSelectingAll
+                  ? Icons.check_box_rounded
+                  : Icons.check_box_outline_blank_rounded,
             ),
             onPressed: _toggleSelectAll,
           ),
           AppIconButton(
-            icon: const Icon(Icons.download),
+            tooltip: '开始下载',
+            icon: const Icon(Icons.download_rounded),
             onPressed: _startDownload,
           ),
         ],
       ),
+      bottomNavigationBar:
+          usesMaterialYou
+              ? SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Material(
+                  color: materialRaisedSurface(Theme.of(context).colorScheme),
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: materialTonalOutline(
+                        Theme.of(context).colorScheme,
+                      ),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '已选择 ${_selectedChapters.length} 章',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        AppButton.filledIcon(
+                          onPressed:
+                              _selectedChapters.isEmpty ? null : _startDownload,
+                          icon: const Icon(Icons.download_rounded),
+                          label: const Text('开始下载'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+              : null,
       body: Column(
         children: [
           // 小说信息卡片
           IosSolidCard(
             margin: const EdgeInsets.all(16),
+            clipBehavior: usesMaterialYou ? Clip.antiAlias : Clip.none,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -135,7 +178,9 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
                     width: 80,
                     height: 120,
                     fit: BoxFit.cover,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(
+                      usesMaterialYou ? materialInnerRadius : 4,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -185,6 +230,7 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
                     horizontal: 16,
                     vertical: 8,
                   ),
+                  clipBehavior: usesMaterialYou ? Clip.antiAlias : Clip.none,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -212,9 +258,10 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
                           title: Text(chapter.title),
                           trailing:
                               isDownloaded
-                                  ? const Icon(
-                                    Icons.check_circle,
-                                    color: Colors.green,
+                                  ? Icon(
+                                    Icons.check_circle_rounded,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
                                   )
                                   : AppCheckbox(
                                     value: isSelected,
@@ -230,7 +277,7 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
                                   ? null
                                   : () => _toggleChapterSelection(chapter.cid),
                         );
-                      }).toList(),
+                      }),
                     ],
                   ),
                 );

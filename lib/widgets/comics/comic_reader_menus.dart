@@ -57,9 +57,7 @@ class ComicReaderTopBar extends StatelessWidget {
     final bookmarkLabel = bookmarked ? '移除本页书签' : '添加本页书签';
     final bookmarkPressed = bookmarkBusy ? null : onBookmark;
     final surfaceColor =
-        barBrightness == Brightness.dark
-            ? Colors.black
-            : colors.surface;
+        barBrightness == Brightness.dark ? Colors.black : colors.surface;
 
     final titleText = Text(
       title,
@@ -262,7 +260,10 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
     int? badgeCount,
   }) {
     final disabledColor = foregroundColor.withValues(alpha: 0.35);
-    final Widget iconWidget = Icon(icon, size: AppleGlassActions.defaultIconSize);
+    final Widget iconWidget = Icon(
+      icon,
+      size: AppleGlassActions.defaultIconSize,
+    );
     final Widget decoratedIcon =
         badgeCount != null && badgeCount >= 0
             ? Stack(
@@ -342,7 +343,8 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
     final neutralColor =
         barBrightness == Brightness.dark ? Colors.white : Colors.black;
     final actionForeground = apple ? neutralColor : colors.onSurface;
-    final maxPage = widget.pageCount <= 1 ? 1.0 : (widget.pageCount - 1).toDouble();
+    final maxPage =
+        widget.pageCount <= 1 ? 1.0 : (widget.pageCount - 1).toDouble();
     final current =
         _dragValue ??
         (widget.pageCount <= 0
@@ -364,7 +366,9 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
         key: const ValueKey('comic-reader-bottom-page-label'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+        textScaler: MediaQuery.textScalerOf(
+          context,
+        ).clamp(maxScaleFactor: 1.15),
         style: (theme.textTheme.labelSmall ?? const TextStyle(fontSize: 12))
             .copyWith(
               fontSize: 12,
@@ -395,23 +399,18 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
               )
               : SizedBox(
                 height: 44,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 16,
-                    ),
-                  ),
-                  child: Slider(
-                    value: current.clamp(0.0, maxPage),
-                    min: 0,
-                    max: maxPage,
-                    onChangeStart: (v) => setState(() => _dragValue = v),
-                    onChanged: (v) => setState(() => _dragValue = v),
-                    onChangeEnd: (v) {
-                      setState(() => _dragValue = null);
-                      widget.onSeekPage(v.round());
-                    },
-                  ),
+                child: AppSlider(
+                  value: current.clamp(0.0, maxPage),
+                  min: 0,
+                  max: maxPage,
+                  interactionRevision: widget.revision,
+                  onChangeStart: (v) => setState(() => _dragValue = v),
+                  onChanged: (v) => setState(() => _dragValue = v),
+                  onChangeEnd: (v) {
+                    setState(() => _dragValue = null);
+                    widget.onSeekPage(v.round());
+                  },
+                  onChangeCancel: () => setState(() => _dragValue = null),
                 ),
               );
       progressRow = SizedBox(
@@ -537,7 +536,9 @@ class ComicReaderSettingsBinding {
               'icon': 'book.pages',
               'title': '阅读模式',
               'value': value.mode.label,
-              'choices': [for (final mode in ComicReaderMode.values) mode.label],
+              'choices': [
+                for (final mode in ComicReaderMode.values) mode.label,
+              ],
             },
             {
               'id': 'reverseCatalog',
@@ -679,16 +680,42 @@ class ComicReaderSettingsPanel extends StatelessWidget {
             title: '阅读',
             rows: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('阅读模式', style: theme.textTheme.bodyLarge),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        '阅读模式',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 10),
-                    SegmentedButton<ComicReaderMode>(
+                    AppSegmentedButton<ComicReaderMode>(
+                      showSelectedIcon: false,
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.resolveWith(
+                          (states) =>
+                              states.contains(WidgetState.selected)
+                                  ? colors.primary
+                                  : colors.surfaceContainerHighest.withValues(
+                                    alpha: 0.6,
+                                  ),
+                        ),
+                      ),
                       segments: [
                         for (final mode in ComicReaderMode.values)
-                          ButtonSegment(value: mode, label: Text(mode.label)),
+                          ButtonSegment(
+                            value: mode,
+                            label: Text(
+                              mode.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                       ],
                       selected: {current.mode},
                       onSelectionChanged:
@@ -697,20 +724,32 @@ class ComicReaderSettingsPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              SwitchListTile.adaptive(
-                secondary: const Icon(Icons.swap_vert_rounded),
-                title: const Text('目录倒序'),
-                subtitle: const Text('调整详情页与阅读内章节顺序'),
-                value: current.reverseCatalog,
-                onChanged:
-                    (v) => onChanged(current.copyWith(reverseCatalog: v)),
+              MaterialSettingsRow(
+                icon: Icons.swap_vert_rounded,
+                title: '目录倒序',
+                description: '调整详情页与阅读内章节顺序',
+                onTap:
+                    () => onChanged(
+                      current.copyWith(reverseCatalog: !current.reverseCatalog),
+                    ),
+                trailing: AppSwitch(
+                  value: current.reverseCatalog,
+                  onChanged:
+                      (v) => onChanged(current.copyWith(reverseCatalog: v)),
+                ),
               ),
-              SwitchListTile.adaptive(
-                secondary: const Icon(Icons.brightness_high_outlined),
-                title: const Text('保持屏幕常亮'),
-                value: current.keepScreenOn,
-                onChanged:
-                    (v) => onChanged(current.copyWith(keepScreenOn: v)),
+              MaterialSettingsRow(
+                icon: Icons.brightness_high_outlined,
+                title: '保持屏幕常亮',
+                onTap:
+                    () => onChanged(
+                      current.copyWith(keepScreenOn: !current.keepScreenOn),
+                    ),
+                trailing: AppSwitch(
+                  value: current.keepScreenOn,
+                  onChanged:
+                      (v) => onChanged(current.copyWith(keepScreenOn: v)),
+                ),
               ),
             ],
           ),
@@ -868,11 +907,6 @@ Future<void> showComicReaderSettingsSheet(
   );
 }
 
-final _comicChapterSlide = Tween<Offset>(
-  begin: const Offset(0, 1),
-  end: Offset.zero,
-).chain(CurveTween(curve: readerPanelSlideCurve));
-
 Future<ComicChapter?> showComicChapterPickerSheet(
   BuildContext context, {
   required List<ComicChapter> chapters,
@@ -912,32 +946,8 @@ Future<ComicChapter?> showComicChapterPickerSheet(
     return byId[selection?['id']];
   }
   if (!context.mounted) return null;
-  if (Theme.of(context).platform == TargetPlatform.android) {
-    if (ModalRoute.of(context)?.isCurrent == false) return null;
-    final animate = !MediaQuery.disableAnimationsOf(context);
-    final duration = animate ? readerPanelSlideDuration : Duration.zero;
-    final route = PageRouteBuilder<ComicChapter>(
-      transitionDuration: duration,
-      reverseTransitionDuration: duration,
-      pageBuilder:
-          (_, _, _) => _AndroidComicChapterPage(
-            chapters: list,
-            currentChapterId: currentChapterId,
-          ),
-      transitionsBuilder:
-          (_, animation, _, child) =>
-              animate
-                  ? SlideTransition(
-                    position: animation.drive(_comicChapterSlide),
-                    child: child,
-                  )
-                  : child,
-    );
-    final picked = await Navigator.of(context).push(route);
-    await route.completed;
-    return picked;
-  }
   final sheet = ReaderDraggableSheet(
+    snapToPages: Theme.of(context).platform == TargetPlatform.android,
     handleKey: const ValueKey('comic-reader-chapter-drag-handle'),
     builder:
         (context, controller, handle) => _ComicChapterPanel(
@@ -955,54 +965,7 @@ Future<ComicChapter?> showComicChapterPickerSheet(
       builder: (_) => Material(type: MaterialType.transparency, child: sheet),
     );
   }
-  return showModalBottomSheet<ComicChapter>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    showDragHandle: false,
-    elevation: 0,
-    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
-    builder: (_) => sheet,
-  );
-}
-
-class _AndroidComicChapterPage extends StatefulWidget {
-  const _AndroidComicChapterPage({
-    required this.chapters,
-    required this.currentChapterId,
-  });
-
-  final List<ComicChapter> chapters;
-  final String currentChapterId;
-
-  @override
-  State<_AndroidComicChapterPage> createState() =>
-      _AndroidComicChapterPageState();
-}
-
-class _AndroidComicChapterPageState extends State<_AndroidComicChapterPage> {
-  final _scrollController = ScrollController();
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    key: const ValueKey('comic-reader-chapter-page'),
-    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-    appBar: AppBar(title: const Text('目录')),
-    body: _ComicChapterPanel(
-      chapters: widget.chapters,
-      currentChapterId: widget.currentChapterId,
-      scrollController: _scrollController,
-      fullScreen: true,
-      onSelect: (ch) => Navigator.pop(context, ch),
-    ),
-  );
+  return showReaderMaterialSheet<ComicChapter>(context, sheet);
 }
 
 class _ComicChapterPanel extends StatefulWidget {
@@ -1012,7 +975,6 @@ class _ComicChapterPanel extends StatefulWidget {
     required this.scrollController,
     required this.onSelect,
     this.dragHandle,
-    this.fullScreen = false,
   });
 
   final List<ComicChapter> chapters;
@@ -1020,7 +982,6 @@ class _ComicChapterPanel extends StatefulWidget {
   final ScrollController scrollController;
   final ValueChanged<ComicChapter> onSelect;
   final Widget? dragHandle;
-  final bool fullScreen;
 
   @override
   State<_ComicChapterPanel> createState() => _ComicChapterPanelState();
@@ -1055,17 +1016,16 @@ class _ComicChapterPanelState extends State<_ComicChapterPanel> {
             ? IosSystemColors.color('background', Theme.of(context).brightness)
             : colors.surfaceContainerLow;
     return ClipRRect(
-      borderRadius:
-          widget.fullScreen
-              ? BorderRadius.zero
-              : const BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       child: ColoredBox(
         color: background,
         child: SafeArea(
           top: false,
           child: Column(
             children: [
-              if (!widget.fullScreen) ...[
+              if (Theme.of(context).platform == TargetPlatform.android)
+                widget.dragHandle ?? const SizedBox.shrink()
+              else ...[
                 widget.dragHandle ??
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
@@ -1118,11 +1078,14 @@ class _ComicChapterPanelState extends State<_ComicChapterPanel> {
                           color:
                               selected
                                   ? colors.secondaryContainer
-                                  : widget.fullScreen
+                                  : Theme.of(context).platform ==
+                                      TargetPlatform.android
                                   ? materialRaisedSurface(colors)
                                   : Colors.transparent,
                           borderRadius: BorderRadius.circular(
-                            widget.fullScreen ? 16 : 12,
+                            Theme.of(context).platform == TargetPlatform.android
+                                ? 16
+                                : 12,
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: ListTile(
@@ -1136,8 +1099,7 @@ class _ComicChapterPanelState extends State<_ComicChapterPanel> {
                             selectedColor: colors.onSecondaryContainer,
                             tileColor: Colors.transparent,
                             selectedTileColor: Colors.transparent,
-                            trailing:
-                                selected ? const Icon(Icons.check) : null,
+                            trailing: selected ? const Icon(Icons.check) : null,
                             onTap: () => widget.onSelect(ch),
                           ),
                         ),

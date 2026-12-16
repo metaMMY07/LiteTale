@@ -10,6 +10,7 @@ import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart' as w8;
 import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/ios_top_bar_backdrop.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
@@ -69,10 +70,10 @@ class _NovelDownloadContent extends StatelessWidget {
                 ],
               )
               : AppBar(
-                title: const Text('下载'),
+                title: Text(usesMaterialYou ? '离线下载' : '下载'),
                 actions: [
                   AppIconButton(
-                    icon: const Icon(Icons.refresh),
+                    icon: const Icon(Icons.refresh_rounded),
                     tooltip: '重置失败下载',
                     onPressed: () async {
                       try {
@@ -110,32 +111,58 @@ class _NovelDownloadContent extends StatelessWidget {
 
           if (state.error != null) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(state.error!),
-                  const SizedBox(height: 16),
-                  AppButton.elevated(
-                    onPressed: () {
-                      pageContext.read<NovelDownloadCubit>().loadDownloads();
-                    },
-                    child: const Text('重试'),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(state.error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    usesMaterialYou
+                        ? AppButton.tonal(
+                          onPressed: () {
+                            pageContext
+                                .read<NovelDownloadCubit>()
+                                .loadDownloads();
+                          },
+                          child: const Text('重试'),
+                        )
+                        : AppButton.elevated(
+                          onPressed: () {
+                            pageContext
+                                .read<NovelDownloadCubit>()
+                                .loadDownloads();
+                          },
+                          child: const Text('重试'),
+                        ),
+                  ],
+                ),
               ),
             );
           }
 
           if (state.downloads.isEmpty) {
-            return const Center(child: Text('暂无下载内容'));
+            return const AppEmptyState(
+              icon: Icons.download_for_offline_outlined,
+              message: '暂无下载内容',
+            );
           }
 
           return LeftAlignedListView.builder(
             topInset: 8,
-            bottomInset: 8,
+            bottomInset: 16,
             itemCount: state.downloads.length,
             itemBuilder: (context, index) {
               final download = state.downloads[index];
+              final theme = Theme.of(context);
+              final colors = theme.colorScheme;
+              final coverRadius = BorderRadius.circular(
+                usesMaterialYou ? materialInnerRadius : 8,
+              );
+              final statusPalette = _statusPalette(
+                colors,
+                download.downloadStatus,
+              );
               final row = InkWell(
                 onTap: () async {
                   await pushAndWaitForPageExit(
@@ -157,14 +184,14 @@ class _NovelDownloadContent extends StatelessWidget {
                   child: Row(
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: coverRadius,
                         child: BookCoverImage(
                           url: download.coverUrl,
                           source: sourceOf(download.novelId),
                           width: 80,
                           height: 120,
                           fit: BoxFit.cover,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: coverRadius,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -174,9 +201,8 @@ class _NovelDownloadContent extends StatelessWidget {
                           children: [
                             Text(
                               download.novelName,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -184,9 +210,8 @@ class _NovelDownloadContent extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               download.author,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey[600],
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -197,43 +222,52 @@ class _NovelDownloadContent extends StatelessWidget {
                                 Icon(
                                   Icons.book_outlined,
                                   size: 16,
-                                  color: Colors.grey[600],
+                                  color: colors.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${download.downloadChapterCount}/${download.chooseChapterCount} 章节',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey[600],
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.download_outlined,
-                                  size: 16,
-                                  color: Colors.grey[600],
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _getStatusText(download.downloadStatus),
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: _getStatusColor(
-                                      download.downloadStatus,
-                                    ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: ShapeDecoration(
+                                color: statusPalette.bg,
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    statusPalette.icon,
+                                    size: 14,
+                                    color: statusPalette.fg,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _getStatusText(download.downloadStatus),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(color: statusPalette.fg),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _buildStatusIcon(download.downloadStatus),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ],
                   ),
                 ),
@@ -241,7 +275,7 @@ class _NovelDownloadContent extends StatelessWidget {
               const margin = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
               return IosSolidCard(
                 margin: margin,
-                clipBehavior: Clip.hardEdge,
+                clipBehavior: Clip.antiAlias,
                 pressFeedback: true,
                 child: row,
               );
@@ -252,19 +286,37 @@ class _NovelDownloadContent extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusIcon(int status) {
-    switch (status) {
-      case 0: // DOWNLOAD_STATUS_NOT_DOWNLOAD
-        return const Icon(Icons.download_outlined);
-      case 1: // DOWNLOAD_STATUS_SUCCESS
-        return const Icon(Icons.check_circle_outline, color: Colors.green);
-      case 2: // DOWNLOAD_STATUS_FAILED
-        return const Icon(Icons.error_outline, color: Colors.red);
-      case 3: // DOWNLOAD_STATUS_DELETING
-        return const Icon(Icons.delete_outline, color: Colors.orange);
-      default:
-        return const Icon(Icons.help_outline);
-    }
+  ({Color bg, Color fg, IconData icon}) _statusPalette(
+    ColorScheme colors,
+    int status,
+  ) {
+    return switch (status) {
+      0 => (
+        bg: colors.secondaryContainer,
+        fg: colors.onSecondaryContainer,
+        icon: Icons.schedule_rounded,
+      ),
+      1 => (
+        bg: colors.primaryContainer,
+        fg: colors.onPrimaryContainer,
+        icon: Icons.check_circle_outline_rounded,
+      ),
+      2 => (
+        bg: colors.errorContainer,
+        fg: colors.onErrorContainer,
+        icon: Icons.error_outline_rounded,
+      ),
+      3 => (
+        bg: colors.tertiaryContainer,
+        fg: colors.onTertiaryContainer,
+        icon: Icons.delete_outline_rounded,
+      ),
+      _ => (
+        bg: colors.surfaceContainerHighest,
+        fg: colors.onSurfaceVariant,
+        icon: Icons.help_outline_rounded,
+      ),
+    };
   }
 
   String _getStatusText(int status) {
@@ -279,21 +331,6 @@ class _NovelDownloadContent extends StatelessWidget {
         return '正在删除';
       default:
         return '未知状态';
-    }
-  }
-
-  Color _getStatusColor(int status) {
-    switch (status) {
-      case 0: // DOWNLOAD_STATUS_NOT_DOWNLOAD
-        return Colors.blue;
-      case 1: // DOWNLOAD_STATUS_SUCCESS
-        return Colors.green;
-      case 2: // DOWNLOAD_STATUS_FAILED
-        return Colors.red;
-      case 3: // DOWNLOAD_STATUS_DELETING
-        return Colors.orange;
-      default:
-        return Colors.grey;
     }
   }
 }

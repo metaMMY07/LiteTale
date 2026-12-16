@@ -1,5 +1,6 @@
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/source_website.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/widgets/book_grid_delegate.dart';
@@ -293,7 +294,10 @@ class _SearchPageState extends State<SearchPage> {
     if (_results != null) {
       if (_results!.records.isEmpty &&
           !sourceUsesCatalogSearch(activeSource.value)) {
-        return const Center(child: Text('没有找到相关书籍，试试其他关键词'));
+        return const AppEmptyState(
+          icon: Icons.search_off_rounded,
+          message: '没有找到相关书籍，试试其他关键词',
+        );
       }
       return Column(
         children: [
@@ -359,6 +363,53 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     if (_searchController.text.trim().isEmpty && _histories.isNotEmpty) {
+      if (usesMaterialYou) {
+        final colors = Theme.of(context).colorScheme;
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          itemCount: _histories.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, i) {
+            final history = _histories[i];
+            return Material(
+              color: materialRaisedSurface(colors),
+              borderRadius: BorderRadius.circular(materialControlRadius),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    history.searchType == 'author'
+                        ? Icons.person_outline_rounded
+                        : Icons.history_rounded,
+                    size: 19,
+                    color: colors.onSecondaryContainer,
+                  ),
+                ),
+                title: Text(history.searchKey),
+                subtitle: Text(
+                  history.searchType == 'author' ? '作者搜索' : '书名搜索',
+                ),
+                trailing: Icon(
+                  Icons.north_west_rounded,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                ),
+                onTap: () {
+                  _searchController.text = history.searchKey;
+                  _searchType = history.searchType;
+                  _search();
+                },
+              ),
+            );
+          },
+        );
+      }
       return ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _histories.length,
@@ -381,7 +432,10 @@ class _SearchPageState extends State<SearchPage> {
         },
       );
     }
-    return const Center(child: Text('输入关键词，点击搜索或键盘上的搜索键'));
+    return const AppEmptyState(
+      icon: Icons.manage_search_rounded,
+      message: '输入关键词，点击搜索或键盘上的搜索键',
+    );
   }
 
   @override
@@ -393,8 +447,52 @@ class _SearchPageState extends State<SearchPage> {
         children: [
           if (sourceUsesCatalogSearch(activeSource.value))
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text('此书源按目录逐页查找书名，可继续查找后续目录。'),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child:
+                  usesMaterialYou
+                      ? Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.secondaryContainer.withValues(
+                            alpha: 0.65,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            materialInnerRadius,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              size: 18,
+                              color:
+                                  Theme.of(
+                                    context,
+                                  ).colorScheme.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '此书源按目录逐页查找书名，可继续查找后续目录。',
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodySmall?.copyWith(
+                                  color:
+                                      Theme.of(
+                                        context,
+                                      ).colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                      : const Text('此书源按目录逐页查找书名，可继续查找后续目录。'),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -408,10 +506,24 @@ class _SearchPageState extends State<SearchPage> {
                   icon: const Icon(Icons.search),
                   onPressed: _search,
                 ),
-                suffixIcon: AppIconButton(
-                  tooltip: '执行搜索',
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  onPressed: _search,
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (usesMaterialYou && _searchController.text.isNotEmpty)
+                      AppIconButton(
+                        tooltip: '清空',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          _resetQuery();
+                        },
+                      ),
+                    AppIconButton(
+                      tooltip: '执行搜索',
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      onPressed: _search,
+                    ),
+                  ],
                 ),
               ),
               onChanged: (_) => _resetQuery(),

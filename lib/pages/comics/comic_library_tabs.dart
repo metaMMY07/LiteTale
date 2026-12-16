@@ -37,7 +37,10 @@ class ComicBookshelfView extends StatelessWidget {
       builder: (context, _, _) {
         final local = repository.bookmarks;
         if (local.isEmpty) {
-          return const Center(child: Text('暂无收藏的漫画'));
+          return const AppEmptyState(
+            icon: Icons.collections_bookmark_outlined,
+            message: '暂无收藏的漫画',
+          );
         }
         return CustomScrollView(
           key: const PageStorageKey('bookshelf/comics'),
@@ -137,7 +140,10 @@ class ComicHistoryView extends StatelessWidget {
       builder: (context, _, _) {
         final history = repository.history;
         if (history.isEmpty) {
-          return const Center(child: Text('暂无阅读历史'));
+          return const AppEmptyState(
+            icon: Icons.history_rounded,
+            message: '暂无阅读历史',
+          );
         }
         return ListView.builder(
           key: const PageStorageKey('history/comics'),
@@ -332,7 +338,9 @@ class ComicHistoryEntryCard extends StatelessWidget {
                 child: ComicCoverImage(
                   url: entry.coverUrl,
                   config: ComicSourceConfig.forSite(entry.site),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(
+                    usesMaterialYou ? materialInnerRadius : 4,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -375,6 +383,42 @@ class ComicHistoryEntryCard extends StatelessWidget {
                           ),
                           semanticsLabel: '继续阅读：$capsuleLabel',
                           onPressed: () => unawaited(_resumeChapter(context)),
+                        ),
+                      )
+                    else if (usesMaterialYou)
+                      Material(
+                        color: colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(18),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => unawaited(_resumeChapter(context)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 18,
+                                  color: colorScheme.onSecondaryContainer,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    '继续阅读 - $capsuleLabel',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: colorScheme.onSecondaryContainer,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       )
                     else

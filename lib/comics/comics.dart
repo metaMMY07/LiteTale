@@ -7,6 +7,7 @@ export 'domain/comic_account.dart';
 export 'domain/comic_comments.dart';
 export 'domain/comic_library.dart';
 export 'domain/comic_models.dart';
+export 'domain/comic_reader_source.dart';
 export 'network/comic_http.dart';
 export 'package:wild/services/source_access.dart'
     show

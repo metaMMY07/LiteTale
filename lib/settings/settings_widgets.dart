@@ -353,8 +353,13 @@ class MaterialSettingsSection extends StatelessWidget {
                 child: Text(
                   title,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                    color:
+                        usesMaterialYou
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                    fontWeight:
+                        usesMaterialYou ? FontWeight.w700 : FontWeight.w600,
+                    letterSpacing: usesMaterialYou ? 0.2 : null,
                   ),
                 ),
               ),
@@ -407,24 +412,51 @@ class MaterialSettingsRow extends StatelessWidget {
     Widget row = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: minRowHeight),
       child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          usesMaterialYou ? 12 : 16,
+          0,
+          16,
+          0,
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Center(
-                child: ExcludeSemantics(
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: iconColor ?? colors.onSurfaceVariant,
+            if (usesMaterialYou)
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color:
+                      iconColor != null
+                          ? iconColor!.withValues(alpha: 0.14)
+                          : colors.secondaryContainer.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Center(
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      icon,
+                      size: 19,
+                      color: iconColor ?? colors.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Center(
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      icon,
+                      size: 22,
+                      color: iconColor ?? colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 16),
+            SizedBox(width: usesMaterialYou ? 12 : 16),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -758,15 +790,19 @@ class SettingsSectionLabel extends StatelessWidget {
   const SettingsSectionLabel(this.label, {super.key});
   final String label;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-    child: Text(
-      label,
-      style: Theme.of(
-        context,
-      ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+      child: Text(
+        label,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: usesMaterialYou ? theme.colorScheme.primary : null,
+          fontWeight: usesMaterialYou ? FontWeight.w700 : FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
 
 Future<T?> chooseSetting<T>(
@@ -776,37 +812,77 @@ Future<T?> chooseSetting<T>(
   T selected,
 ) => showAdaptiveDialog<T>(
   context: context,
-  builder:
-      (context) => AlertDialog.adaptive(
-        title: Text(title),
-        contentPadding: const EdgeInsets.symmetric(vertical: 16),
-        content: SizedBox(
-          width: 360,
-          child: Material(
-            type: MaterialType.transparency,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final entry in options.entries)
+  builder: (context) {
+    final colors = Theme.of(context).colorScheme;
+    return AlertDialog.adaptive(
+      title: Text(title),
+      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+      content: SizedBox(
+        width: 360,
+        child: Material(
+          type: MaterialType.transparency,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final entry in options.entries)
+                  if (usesMaterialYou)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 2,
+                      ),
+                      child: Material(
+                        color:
+                            entry.key == selected
+                                ? colors.secondaryContainer.withValues(
+                                  alpha: 0.72,
+                                )
+                                : Colors.transparent,
+                        borderRadius: BorderRadius.circular(
+                          materialInnerRadius,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: AppRadioListTile<T>(
+                          title: Text(
+                            entry.value,
+                            style: TextStyle(
+                              fontWeight:
+                                  entry.key == selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                              color:
+                                  entry.key == selected
+                                      ? colors.onSecondaryContainer
+                                      : colors.onSurface,
+                            ),
+                          ),
+                          value: entry.key,
+                          groupValue: selected,
+                          onChanged: (v) => Navigator.pop(context, v),
+                        ),
+                      ),
+                    )
+                  else
                     AppRadioListTile<T>(
                       title: Text(entry.value),
                       value: entry.key,
                       groupValue: selected,
                       onChanged: (v) => Navigator.pop(context, v),
                     ),
-                ],
-              ),
+              ],
             ),
           ),
         ),
-        actions: [
-          AppButton.text(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-        ],
       ),
+      actions: [
+        AppButton.text(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+      ],
+    );
+  },
 );
 
 Future<double?> promptNumericSettingValue(

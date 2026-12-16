@@ -195,15 +195,17 @@ class _CfActionLoaderState extends State<CfActionLoader> {
             height: 768,
             child: _controller.build(),
           ),
-        const Center(
+        Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppLoadingIndicator(),
-              SizedBox(height: 16),
+              const AppLoadingIndicator(),
+              const SizedBox(height: 16),
               Text(
                 '正在处理，请稍候...',
-                style: TextStyle(fontSize: 14, color: Colors.grey),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),

@@ -295,6 +295,10 @@ void main() {
           ),
         ),
       );
+      expect(find.text('添加与管理书源'), findsNothing);
+      await tester.tap(find.text('导入书源'));
+      await tester.pumpAndSettle();
+      expect(find.text('链接导入'), findsOneWidget);
       await tester.tap(find.text('本地文件'));
       await tester.pumpAndSettle();
       expect(find.text('确认导入书源'), findsOneWidget);

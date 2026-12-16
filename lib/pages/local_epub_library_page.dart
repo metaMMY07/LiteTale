@@ -3,9 +3,16 @@ import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:wild/widgets/ios_top_bar_backdrop.dart';
+import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/settings/settings_widgets.dart' show settingsAppBar;
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/models/book_detail_hint.dart';
 import 'package:wild/services/epub/epub_library_query.dart';
 import 'package:wild/services/epub/epub_models.dart';
+import 'package:wild/services/epub/epub_parser.dart'
+    show comicArchiveExtensions, localDocumentExtensions;
 import 'package:wild/services/epub/local_epub_library.dart';
 import 'package:wild/services/epub/local_epub_organization.dart';
 import 'package:wild/sources/book_source.dart';
@@ -17,9 +24,18 @@ import 'package:wild/widgets/cached_image.dart';
 import 'package:wild/widgets/platform_controls.dart';
 
 import 'local_epub_library_controls.dart';
+import 'local_epub_comic_route.dart';
+
+enum _EpubSection { all, novels, comics }
 
 class LocalEpubLibraryPage extends StatefulWidget {
-  const LocalEpubLibraryPage({super.key, this.library, this.pickFiles});
+  const LocalEpubLibraryPage({
+    super.key,
+    this.library,
+    this.pickFiles,
+    this.startInComics = false,
+  });
+  final bool startInComics;
   final LocalEpubLibrary? library;
   final Future<List<XFile>> Function()? pickFiles;
 
@@ -37,6 +53,40 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
   String? _error;
   String _query = '';
 
+  _EpubSection _section = _EpubSection.all;
+  bool _checkedLegacy = false;
+  bool _opening = false;
+  bool get _ios => Theme.of(context).platform == TargetPlatform.iOS;
+  String get _importLabel =>
+      _ios
+          ? '导入漫画'
+          : _android
+          ? '导入书籍'
+          : '导入 EPUB';
+  bool get _android => Theme.of(context).platform == TargetPlatform.android;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if ((_android || _ios) && !_checkedLegacy) {
+      _checkedLegacy = true;
+      if (_ios || widget.startInComics) _section = _EpubSection.comics;
+      unawaited(_indexOlderBooks());
+    }
+  }
+
+  Future<void> _indexOlderBooks() async {
+    for (final book in _library.books) {
+      if (!mounted) return;
+      if (_library.comicIndex(book.id) != null) continue;
+      try {
+        await _library.ensureComicIndex(book.id);
+      } catch (_) {
+        // A damaged book must not block the rest of the library.
+      }
+    }
+  }
+
   bool get _canEdit => !_busy && !_picking && !_queue.isRunning;
 
   Future<void> _import() async {
@@ -49,16 +99,35 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
       final files =
           await (widget.pickFiles?.call() ??
               openFiles(
-                acceptedTypeGroups: const [
+                acceptedTypeGroups: [
                   XTypeGroup(
-                    label: 'EPUB 电子书',
-                    extensions: ['epub'],
-                    mimeTypes: [
+                    label: _ios ? '本地漫画' : '本地书籍',
+                    extensions: [
+                      'epub',
+                      if (_ios || _android) ...comicArchiveExtensions,
+                      if (_android) ...[...localDocumentExtensions, 'pdf'],
+                    ],
+                    mimeTypes: const [
                       'application/epub+zip',
                       'application/zip',
                       'application/octet-stream',
+                      'application/vnd.comicbook+zip',
+                      'application/x-cbz',
+                      'application/pdf',
+                      'text/plain',
+                      'text/markdown',
+                      'text/html',
+                      'application/xhtml+xml',
+                      'application/xml',
+                      'application/x-fictionbook+xml',
+                      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                     ],
-                    uniformTypeIdentifiers: ['org.idpf.epub-container'],
+                    // Files providers can expose CBZ as untyped data. The
+                    // library checks the extension and validates every page.
+                    uniformTypeIdentifiers:
+                        _ios
+                            ? const ['public.data']
+                            : const ['org.idpf.epub-container'],
                   ),
                 ],
               ));
@@ -69,7 +138,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
         target = await chooseEpubCollection(
           context,
           _organization,
-          title: '导入 ${files.length} 本 EPUB',
+          title: '导入 ${files.length} 本',
           initial: _organization.selectedCollection,
           allowUnfiled: true,
         );
@@ -101,6 +170,18 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
         collectionId: target == '' ? null : target,
         afterImport: _invalidateImportedPresentation,
       );
+      if (mounted && _android && _section != _EpubSection.all) {
+        final imported =
+            _queue.items
+                .map((item) => item.result?.book)
+                .whereType<LocalEpubBook>();
+        if (imported.any(
+          (book) =>
+              _library.isComic(book.id) != (_section == _EpubSection.comics),
+        )) {
+          setState(() => _section = _EpubSection.all);
+        }
+      }
     } catch (error) {
       if (mounted) {
         setState(
@@ -186,12 +267,23 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
   }
 
   Future<void> _open(LocalEpubBook book) async {
-    if (!mounted || !_library.contains(book.id)) return;
+    if (!mounted || _opening || !_library.contains(book.id)) return;
     if (_organization.isReady) {
       unawaited(_organization.recordOpened(book.id).catchError((Object _) {}));
     }
-    BookDetailHint.remember(book.id, book.title, book.coverUrl);
-    await Navigator.pushNamed(context, '/novel/info', arguments: book.id);
+    _opening = true;
+    try {
+      if (await tryOpenLocalComic(context, _library, book.id)) return;
+      if (!mounted ||
+          ModalRoute.of(context)?.isCurrent == false ||
+          !identical(_library.book(book.id), book)) {
+        return;
+      }
+      BookDetailHint.remember(book.id, book.title, book.coverUrl);
+      await Navigator.pushNamed(context, '/novel/info', arguments: book.id);
+    } finally {
+      _opening = false;
+    }
   }
 
   Future<void> _remove(LocalEpubBook book) async {
@@ -201,7 +293,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
       builder:
           (ctx) => AlertDialog.adaptive(
             title: const Text('移除本地书籍'),
-            content: Text('移除《${book.title}》及其本机阅读记录？原 EPUB 文件会保留。'),
+            content: Text('移除《${book.title}》及其本机阅读记录？原文件会保留。'),
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -251,8 +343,11 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
             content: SingleChildScrollView(
               child: Text(
                 [
-                  '作者：${book.author}',
-                  '章节：${book.chapters.length}',
+                  if (book.author.isNotEmpty) '作者：${book.author}',
+                  if ((_android || _ios) && _library.isComic(book.id))
+                    '页数：${_library.comicIndex(book.id)!.assets.length}'
+                  else
+                    '章节：${book.chapters.length}',
                   '文件：${book.fileName}',
                   if (book.language.isNotEmpty) '语言：${book.language}',
                   '分类：${categories.isEmpty ? '未分类' : categories}',
@@ -285,7 +380,17 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([_library, _organization, _queue]),
     builder: (context, _) {
-      final all = _library.books;
+      final libraryBooks = _library.books;
+      final all =
+          (!_android && !_ios) || _section == _EpubSection.all
+              ? libraryBooks
+              : libraryBooks
+                  .where(
+                    (b) =>
+                        _library.isComic(b.id) ==
+                        (_section == _EpubSection.comics),
+                  )
+                  .toList();
       _selected.removeWhere((id) => !_library.contains(id));
       final books = queryLocalEpubs(all, _organization, query: _query);
       final active =
@@ -293,72 +398,171 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
       final error =
           _error ?? _library.initializationError ?? _organization.loadError;
       final colors = Theme.of(context).colorScheme;
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(_selecting ? '已选 ${_selected.length} 本' : '本地书籍'),
-          leading:
-              _selecting
-                  ? AppIconButton(
-                    tooltip: '退出多选',
-                    icon: const Icon(Icons.close),
-                    onPressed:
-                        () => setState(() {
-                          _selecting = false;
-                          _selected.clear();
-                        }),
-                  )
-                  : null,
-          actions: [
-            if (_selecting)
-              AppButton.text(
-                onPressed:
-                    () => setState(() {
-                      if (books.every((b) => _selected.contains(b.id))) {
-                        _selected.clear();
-                      } else {
-                        _selected.addAll(books.map((b) => b.id));
-                      }
-                    }),
-                child: Text(
-                  books.isNotEmpty &&
-                          books.every((b) => _selected.contains(b.id))
-                      ? '取消全选'
-                      : '全选',
+      return IosTopBarScaffold(
+        appBar:
+            _ios && !_selecting
+                ? settingsAppBar(
+                  context,
+                  '本地漫画',
+                  actions: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 12),
+                      child: AppleGlassActions(
+                        actions: [
+                          if (all.isNotEmpty)
+                            AppleGlassAction(
+                              id: 'select',
+                              label: '多选书籍',
+                              symbol: 'checkmark.circle',
+                              fallbackIcon: CupertinoIcons.check_mark_circled,
+                              onPressed:
+                                  _canEdit
+                                      ? () => setState(() => _selecting = true)
+                                      : null,
+                            ),
+                          AppleGlassAction(
+                            id: 'import',
+                            label: _importLabel,
+                            symbol: 'plus',
+                            fallbackIcon: CupertinoIcons.add,
+                            onPressed:
+                                _canEdit && _library.initializationError == null
+                                    ? _import
+                                    : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+                : AppBar(
+                  title: Text(_selecting ? '已选 ${_selected.length} 本' : '本地书籍'),
+                  leading:
+                      _selecting
+                          ? AppIconButton(
+                            tooltip: '退出多选',
+                            icon: const Icon(Icons.close),
+                            onPressed:
+                                () => setState(() {
+                                  _selecting = false;
+                                  _selected.clear();
+                                }),
+                          )
+                          : null,
+                  actions: [
+                    if (_selecting)
+                      AppButton.text(
+                        onPressed:
+                            () => setState(() {
+                              if (books.every(
+                                (b) => _selected.contains(b.id),
+                              )) {
+                                _selected.clear();
+                              } else {
+                                _selected.addAll(books.map((b) => b.id));
+                              }
+                            }),
+                        child: Text(
+                          books.isNotEmpty &&
+                                  books.every((b) => _selected.contains(b.id))
+                              ? '取消全选'
+                              : '全选',
+                        ),
+                      ),
+                    if (!_selecting && all.isNotEmpty)
+                      AppIconButton(
+                        tooltip: '多选书籍',
+                        icon: const Icon(Icons.checklist_rounded),
+                        onPressed:
+                            _canEdit
+                                ? () => setState(() => _selecting = true)
+                                : null,
+                      ),
+                    if (!_selecting)
+                      AppIconButton(
+                        tooltip: _importLabel,
+                        icon: const Icon(Icons.file_open_outlined),
+                        onPressed:
+                            _canEdit && _library.initializationError == null
+                                ? _import
+                                : null,
+                      ),
+                  ],
                 ),
-              ),
-            if (!_selecting && all.isNotEmpty)
-              AppIconButton(
-                tooltip: '多选书籍',
-                icon: const Icon(Icons.checklist_rounded),
-                onPressed:
-                    _canEdit ? () => setState(() => _selecting = true) : null,
-              ),
-            if (!_selecting)
-              AppIconButton(
-                tooltip: '导入 EPUB',
-                icon: const Icon(Icons.file_open_outlined),
-                onPressed:
-                    _canEdit && _library.initializationError == null
-                        ? _import
-                        : null,
-              ),
-          ],
-        ),
         body: SafeArea(
           top: false,
           child: CustomScrollView(
             slivers: [
+              if (_android)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                    child: AppSegmentedButton<_EpubSection>(
+                      key: const ValueKey('epub-sections'),
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: _EpubSection.all,
+                          label: Text('全部书籍'),
+                        ),
+                        ButtonSegment(
+                          value: _EpubSection.novels,
+                          label: Text('小说'),
+                        ),
+                        ButtonSegment(
+                          value: _EpubSection.comics,
+                          label: Text('漫画'),
+                        ),
+                      ],
+                      selected: {_section},
+                      onSelectionChanged:
+                          _busy
+                              ? null
+                              : (value) => setState(() {
+                                _section = value.single;
+                                _selected.clear();
+                                _selecting = false;
+                              }),
+                    ),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: AppTextField(
                     controller: _search,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search_rounded),
+                    decoration: InputDecoration(
+                      prefixIcon:
+                          _ios
+                              ? Icon(
+                                CupertinoIcons.search,
+                                color: colors.primary,
+                                size: 24,
+                              )
+                              : const Icon(Icons.search_rounded),
                       hintText: '查找本地书名、作者',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(28)),
-                      ),
+                      border:
+                          usesMaterialYou
+                              ? null
+                              : const OutlineInputBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(28),
+                                ),
+                              ),
+                      suffixIcon:
+                          (usesMaterialYou || _ios) && _query.isNotEmpty
+                              ? AppIconButton(
+                                tooltip: '清除搜索',
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () {
+                                  _search.clear();
+                                  setState(() {
+                                    _query = '';
+                                    _selected.clear();
+                                  });
+                                },
+                              )
+                              : null,
                     ),
                     onChanged:
                         (value) => setState(() {
@@ -578,7 +782,11 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                             _query.trim().isNotEmpty
                                 ? '没有找到这本书'
                                 : all.isEmpty
-                                ? '把喜欢的故事放进书架'
+                                ? switch (_section) {
+                                  _EpubSection.comics => '还没有本地漫画',
+                                  _EpubSection.novels => '还没有本地小说',
+                                  _EpubSection.all => '把喜欢的故事放进书架',
+                                }
                                 : '这个分类还没有书籍',
                             style: Theme.of(context).textTheme.titleLarge,
                             textAlign: TextAlign.center,
@@ -588,7 +796,13 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                             _query.trim().isNotEmpty
                                 ? '试试其他书名或作者。'
                                 : all.isEmpty
-                                ? '可一次选择多本 EPUB，离线保留原书排版。'
+                                ? _section == _EpubSection.comics
+                                    ? _ios
+                                        ? '支持 EPUB、CBZ 和 ZIP。仅显示书中图片，可连续阅读。'
+                                        : '导入漫画 EPUB、CBZ、ZIP 或 PDF，按页连续阅读。'
+                                    : _android
+                                    ? '支持 EPUB、TXT、PDF、Markdown、HTML、DOCX、FB2、CBZ 和 ZIP。'
+                                    : '可一次选择多本 EPUB，离线保留原书排版。'
                                 : '在「全部」中长按书籍，即可批量加入分类。',
                             textAlign: TextAlign.center,
                           ),
@@ -597,13 +811,13 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                             AppButton.filledIcon(
                               onPressed: _canEdit ? _import : null,
                               icon: const Icon(Icons.add_rounded),
-                              label: const Text('导入 EPUB'),
+                              label: Text(_importLabel),
                             ),
                           if (all.isEmpty)
                             const Padding(
                               padding: EdgeInsets.only(top: 16),
                               child: Text(
-                                '支持无 DRM 的 EPUB，每本最大 128 MB。',
+                                '仅支持未加密文件，每本最大 128 MB。',
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -672,6 +886,30 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                           fit: BoxFit.contain,
                           cacheWidth: 480,
                         ),
+                    if ((_android || _ios) &&
+                        _library.isComic(book.id) &&
+                        !_selecting)
+                      Positioned(
+                        bottom: 6,
+                        right: 6,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            child: Text(
+                              '${book.format == 'pdf' ? 'PDF' : '漫画'} · ${_library.comicIndex(book.id)!.assets.length} 页',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: colors.onPrimaryContainer),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (_selecting)
                       Positioned(
                         top: 8,
@@ -724,6 +962,25 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                         onSelected: (action) {
                           if (action == 'remove') {
                             unawaited(_remove(book));
+                          } else if (action == 'switch-type') {
+                            unawaited(
+                              _organize(() async {
+                                final comic = !_library.isComic(book.id);
+                                await _organization.setComicType(
+                                  book.id,
+                                  comic,
+                                );
+                                if (mounted && _section != _EpubSection.all) {
+                                  setState(
+                                    () =>
+                                        _section =
+                                            comic
+                                                ? _EpubSection.comics
+                                                : _EpubSection.novels,
+                                  );
+                                }
+                              }),
+                            );
                           } else if (action == 'classify') {
                             unawaited(_addToCollection({book.id}));
                           } else {
@@ -731,13 +988,30 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                           }
                         },
                         itemBuilder:
-                            (_) => const [
-                              PopupMenuItem(
+                            (_) => [
+                              if (_android &&
+                                  book.format == 'epub' &&
+                                  _organization.isReady &&
+                                  _library
+                                          .comicIndex(book.id)
+                                          ?.assets
+                                          .isNotEmpty ==
+                                      true)
+                                PopupMenuItem(
+                                  value: 'switch-type',
+                                  child: Text(
+                                    _library.isComic(book.id) ? '移到小说' : '移到漫画',
+                                  ),
+                                ),
+                              const PopupMenuItem(
                                 value: 'classify',
                                 child: Text('加入分类'),
                               ),
-                              PopupMenuItem(value: 'info', child: Text('书籍信息')),
-                              PopupMenuItem(
+                              const PopupMenuItem(
+                                value: 'info',
+                                child: Text('书籍信息'),
+                              ),
+                              const PopupMenuItem(
                                 value: 'remove',
                                 child: Text('移除书籍'),
                               ),

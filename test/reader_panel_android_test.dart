@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:wild/comics/comics.dart';
+import 'package:wild/widgets/comics/comic_reader_menus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/theme/material_you.dart';
@@ -19,7 +21,7 @@ void main() {
       final volumes = [
         Volume(
           id: 'main',
-          title: '正文',
+          title: '目录',
           chapters: List.generate(
             100,
             (i) => Chapter(aid: 'bili:1', cid: '$i', title: '章节 $i', url: ''),
@@ -51,7 +53,7 @@ void main() {
       await tester.pump();
       // Navigator prepares a new route offstage for its first frame.
       await tester.pump(const Duration(milliseconds: 16));
-      final directory = find.byKey(const ValueKey('reader-chapter-page'));
+      final directory = find.byType(ReaderChapterPanel);
       final start = tester.getTopLeft(directory);
       expect(start.dx, 0);
       expect(start.dy, greaterThan(0));
@@ -60,15 +62,21 @@ void main() {
       expect(entering.dx, 0);
       expect(entering.dy, allOf(greaterThan(0), lessThan(start.dy)));
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(directory), Offset.zero);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(find.byType(ReaderDraggableSheet), findsNothing);
-      expect(
-        find.byKey(const ValueKey('reader-chapter-drag-handle')),
-        findsNothing,
-      );
+      expect(tester.getSize(directory).height, 300);
+      expect(find.byType(ReaderDraggableSheet), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('目录'), findsNothing);
+      expect(find.byTooltip('关闭目录'), findsNothing);
+      final handle = find.byKey(const ValueKey('reader-chapter-drag-handle'));
       expect(find.text('章节 80'), findsOneWidget);
-      await tester.pageBack();
+      await tester.drag(handle, const Offset(0, -65));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(directory).height, 600);
+      expect(find.text('章节 80'), findsOneWidget);
+      await tester.drag(handle, const Offset(0, 65));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(directory).height, 300);
+      await tester.drag(handle, const Offset(0, 65));
       await tester.pumpAndSettle();
       expect(selection, null);
       expect(find.text('open'), findsOneWidget);
@@ -85,6 +93,58 @@ void main() {
       expect(selection?.cid, '80');
       expect(directory, findsNothing);
       expect(tester.takeException(), null);
+      await tester.pumpWidget(const SizedBox());
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  testWidgets(
+    'Android comic directory uses the same draggable handle and selection',
+    (tester) async {
+      ComicChapter? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder:
+                  (context) => TextButton(
+                    onPressed: () async {
+                      selected = await showComicChapterPickerSheet(
+                        context,
+                        chapters: List.generate(
+                          90,
+                          (i) => ComicChapter(
+                            site: ComicSite.copy,
+                            comicId: 'book',
+                            id: '$i',
+                            groupId: 'main',
+                            index: i,
+                            name: '第 $i 话',
+                          ),
+                        ),
+                        currentChapterId: '60',
+                        reverseOrder: true,
+                      );
+                    },
+                    child: const Text('打开'),
+                  ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      final handle = find.byKey(
+        const ValueKey('comic-reader-chapter-drag-handle'),
+      );
+      expect(find.byType(AppBar), findsNothing);
+      expect(tester.getTopLeft(handle).dy, greaterThan(300));
+      await tester.drag(handle, const Offset(0, -60));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(handle).dy, lessThan(50));
+      await tester.tap(find.byKey(const ValueKey('comic-reader-chapter-29')));
+      await tester.pumpAndSettle();
+      expect(selected?.id, '60');
       await tester.pumpWidget(const SizedBox());
       debugDefaultTargetPlatformOverride = null;
     },

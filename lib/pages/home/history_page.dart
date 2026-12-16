@@ -30,6 +30,8 @@ import 'package:wild/widgets/source_settings.dart'
     show comicDiscoverySourceValue, discoverySourceShortLabel;
 
 import 'history_cubit.dart';
+import 'package:wild/services/epub/local_epub_library.dart';
+import 'package:wild/pages/local_epub_comic_route.dart';
 
 enum _HistoryTabSegment { novel, localEpub }
 
@@ -362,7 +364,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                   ),
                                   const ButtonSegment(
                                     value: _HistoryTabSegment.localEpub,
-                                    label: Text('本地 EPUB'),
+                                    label: Text('本地书籍'),
                                   ),
                                 ],
                                 selected: {selectedSegment},
@@ -428,7 +430,10 @@ class _HistoryPageState extends State<HistoryPage> {
         return const CenteredLoadingIndicator();
       }
       if (filteredComics.isEmpty) {
-        return const Center(child: Text('暂无阅读历史'));
+        return const AppEmptyState(
+          icon: Icons.history_rounded,
+          message: '暂无阅读历史',
+        );
       }
       return RefreshIndicator.adaptive(
         onRefresh: _loadAllComicHistory,
@@ -471,7 +476,10 @@ class _HistoryPageState extends State<HistoryPage> {
               .where((h) => w8.trySourceOf(h.novelId) == targetSource)
               .toList();
       if (filtered.isEmpty) {
-        return const Center(child: Text('暂无阅读历史'));
+        return const AppEmptyState(
+          icon: Icons.history_rounded,
+          message: '暂无阅读历史',
+        );
       }
       final indexes = {
         for (var i = 0; i < filtered.length; i++) filtered[i].novelId: i,
@@ -480,7 +488,7 @@ class _HistoryPageState extends State<HistoryPage> {
         onRefresh: () => cubit.load(),
         child: ListView.builder(
           cacheExtent: apple ? 160 : null,
-          padding: apple ? listPadding : null,
+          padding: apple || usesMaterialYou ? listPadding : null,
           itemCount: filtered.length,
           findChildIndexCallback:
               (key) => key is ValueKey<String> ? indexes[key.value] : null,
@@ -523,7 +531,10 @@ class _HistoryPageState extends State<HistoryPage> {
       if (loadingNovels || !_comicHistoryLoaded) {
         return const CenteredLoadingIndicator();
       }
-      return const Center(child: Text('暂无阅读历史'));
+      return const AppEmptyState(
+        icon: Icons.history_rounded,
+        message: '暂无阅读历史',
+      );
     }
 
     return RefreshIndicator.adaptive(
@@ -688,7 +699,14 @@ class _HistoryItem extends StatelessWidget {
       final scope = bookNavigationScope(history.novelId);
       final selection = w8.historySelectedSource.value;
       final local = historyCubit.localOnly;
-      await navigate();
+      final handled =
+          source == SourceId.localEpub &&
+          await tryOpenLocalComic(
+            context,
+            LocalEpubLibrary.instance,
+            history.novelId,
+          );
+      if (!handled && context.mounted) await navigate();
       if (context.mounted &&
           ModalRoute.of(context)?.isCurrent != false &&
           selection == w8.historySelectedSource.value &&
@@ -778,7 +796,9 @@ class _HistoryItem extends StatelessWidget {
                   height: 120,
                   decoration: BoxDecoration(
                     color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(
+                      usesMaterialYou ? materialInnerRadius : 4,
+                    ),
                   ),
                   child: Icon(
                     Icons.menu_book_rounded,
@@ -792,7 +812,9 @@ class _HistoryItem extends StatelessWidget {
                   width: 80,
                   height: 120,
                   fit: BoxFit.cover,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(
+                    usesMaterialYou ? materialInnerRadius : 4,
+                  ),
                 ),
               const SizedBox(width: 12),
               Expanded(
@@ -831,16 +853,16 @@ class _HistoryItem extends StatelessWidget {
                       builder: (context) {
                         Future<void> resumeChapter() async {
                           try {
-                            final detail = await historyCubit.loadDetail(
-                              history.novelId,
-                            );
-                            final novelInfo = detail.info,
-                                volumes = detail.volumes;
+                            await open(() async {
+                              final detail = await historyCubit.loadDetail(
+                                history.novelId,
+                              );
+                              final novelInfo = detail.info,
+                                  volumes = detail.volumes;
 
-                            if (!context.mounted) return;
+                              if (!context.mounted) return;
 
-                            await open(
-                              () => pushNovelReader(
+                              await pushNovelReader(
                                 context,
                                 RouteSettings(
                                   name: novelReaderRouteName,
@@ -858,8 +880,8 @@ class _HistoryItem extends StatelessWidget {
                                   },
                                 ),
                                 fromDetail: false,
-                              ),
-                            );
+                              );
+                            });
                           } catch (e) {
                             if (e is ReadCancelled) return;
                             if (!context.mounted) return;
@@ -893,6 +915,47 @@ class _HistoryItem extends StatelessWidget {
                               ),
                               semanticsLabel: '继续阅读：$chapterLabel',
                               onPressed: resumeChapter,
+                            ),
+                          );
+                        }
+
+                        if (usesMaterialYou) {
+                          return Material(
+                            color: colorScheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(18),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: resumeChapter,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.play_arrow_rounded,
+                                      size: 18,
+                                      color: colorScheme.onSecondaryContainer,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '继续阅读 - ${history.chapterTitle}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.labelLarge?.copyWith(
+                                          color:
+                                              colorScheme.onSecondaryContainer,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           );
                         }

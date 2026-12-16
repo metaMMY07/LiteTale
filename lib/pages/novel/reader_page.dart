@@ -555,6 +555,7 @@ class _ReaderViewState extends State<_ReaderView> {
     _marks.clear();
     final openMarks = await showReaderSettingsPanel(
       panelContext,
+      speech: ReaderSpeechScope.actionOf(context),
       localEpub: _bookSource == SourceId.localEpub,
       includeMarks: true,
       footerPreferences: panelContext.read<SettingsPreferencesCubit?>(),

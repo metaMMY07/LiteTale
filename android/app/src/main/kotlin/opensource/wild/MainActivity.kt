@@ -181,6 +181,7 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "methods").setMethodCallHandler { call, result ->
             result.withCoroutine {
                 when (call.method) {
+                    "localPdf" -> LocalPdf.read(androidDataLocal(), call)
                     "dataRoot" -> {
                         androidDataLocal()
                     }

@@ -1116,30 +1116,63 @@ class BookDetailTagsButton extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (final label in labels)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap:
-                            onTag == null
-                                ? null
-                                : () => Navigator.pop(sheetContext, label),
-                        child: Ink(
-                          decoration: BoxDecoration(
-                            color: Theme.of(sheetContext).colorScheme.surface,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Theme.of(sheetContext).dividerColor,
-                              width: 0,
+                      if (usesMaterialYou)
+                        Material(
+                          color:
+                              Theme.of(
+                                sheetContext,
+                              ).colorScheme.secondaryContainer,
+                          shape: const StadiumBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap:
+                                onTag == null
+                                    ? null
+                                    : () => Navigator.pop(sheetContext, label),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Text(
+                                label,
+                                style: Theme.of(
+                                  sheetContext,
+                                ).textTheme.labelLarge?.copyWith(
+                                  color:
+                                      Theme.of(
+                                        sheetContext,
+                                      ).colorScheme.onSecondaryContainer,
+                                ),
+                              ),
                             ),
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
+                        )
+                      else
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap:
+                              onTag == null
+                                  ? null
+                                  : () => Navigator.pop(sheetContext, label),
+                          child: Ink(
+                            decoration: BoxDecoration(
+                              color: Theme.of(sheetContext).colorScheme.surface,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: Theme.of(sheetContext).dividerColor,
+                                width: 0,
+                              ),
                             ),
-                            child: Text(label),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              child: Text(label),
+                            ),
                           ),
                         ),
-                      ),
                   ],
                 ),
               ],

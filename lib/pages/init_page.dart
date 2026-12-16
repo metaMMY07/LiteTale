@@ -8,7 +8,6 @@ import 'package:wild/cubits/reader_curl_cubit.dart';
 import 'package:wild/cubits/font_settings_cubit.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/sources/source_api.dart' show loadSourceSelection;
-import 'package:wild/sources/book_source.dart' show supportsLocalEpub;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -84,10 +83,9 @@ class _InitPageState extends State<InitPage> {
     if (!mounted) return;
     await Future.wait([
       if (Platform.isIOS) AppleReaderPanel.available.then<void>((_) {}),
-      if (supportsLocalEpub)
-        LocalEpubLibrary.instance.initialize(root).catchError((Object _) {
-          // Local library exposes a retryable error; online reading still starts.
-        }),
+      LocalEpubLibrary.instance.initialize(root).catchError((Object _) {
+        // Local library exposes a retryable error; online reading still starts.
+      }),
       SourceCacheStore.instance.initialize(root).catchError((Object _) {
         // Optional disk cache initialization failure never blocks reading.
       }),

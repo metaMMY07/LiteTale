@@ -139,7 +139,7 @@ Future<void> clearAllAppCaches() async {
 
 /// Account identity for an opened book; changing discovery alone is unrelated.
 int readerSessionGeneration(String aid) =>
-    supportsLocalEpub && sourceOf(aid) == SourceId.localEpub
+    sourceOf(aid) == SourceId.localEpub
         ? LocalEpubLibrary.instance.revisionFor(aid)
         : sourceOf(aid) == SourceId.lightNovelShelf
         ? ShelfSession.instance.generation
@@ -1323,8 +1323,8 @@ Future<List<w8.ReadingHistory>> listAllReadingHistory({
       chunk.where((h) {
         final source = trySourceOf(h.novelId);
         return source != SourceId.localEpub ||
-            (supportsLocalEpub &&
-                LocalEpubLibrary.instance.contains(h.novelId));
+            (LocalEpubLibrary.instance.contains(h.novelId) &&
+                (supportsLocalEpub || LocalEpubLibrary.instance.isComic(h.novelId)));
       }),
     );
     if (chunk.length < 100) break;

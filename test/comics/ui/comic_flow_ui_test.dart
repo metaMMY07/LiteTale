@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -7,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wild/comics/comics.dart';
+import 'package:wild/comics/network/comic_cover_provider.dart';
+import 'package:wild/widgets/book_cover_motion.dart';
+import 'package:wild/widgets/comics/comic_cover_card.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/pages/auth_cubit.dart';
 import 'package:wild/pages/comics/comic_account_page.dart';
@@ -495,6 +499,71 @@ void main() {
       const ComicReaderSettings(),
     );
   });
+
+  testWidgets(
+    'iOS Copy keeps the tapped recommendation on cancelled swipe and pop',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(402, 874);
+      addTearDown(tester.view.reset);
+      final env = _buildMockEnv();
+      await env.repo.ensureReady();
+      addTearDown(env.repo.close);
+      Future<Uint8List> loader(String _) async => base64Decode(_pngBase64);
+      final site = ComicSite.copy.id;
+      ComicCoverSources.register(site, loader, revision: () => 1);
+      addTearDown(() => ComicCoverSources.unregister(site, loader));
+      await tester.pumpWidget(
+        BlocProvider(
+          create: (_) => ThemeCubit(),
+          child: MaterialApp(
+            theme: iosGlassTheme(Brightness.light),
+            home: ComicHomePage(repository: env.repo),
+          ),
+        ),
+      );
+      final card = find.byType(ComicCoverCard).first;
+      final reveal = find.descendant(
+        of: card,
+        matching: find.byKey(const ValueKey('cover-reveal')),
+      );
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 20 && reveal.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      final initial = tester.element(reveal);
+      for (var visit = 0; visit < 2; visit++) {
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        final detail = find.byType(AppleDetailGlass);
+        final route = ModalRoute.of(tester.element(detail))!;
+        expect(route, isA<BookCoverRoute<void>>());
+        expect(find.text('开始阅读'), findsOneWidget);
+        if (visit == 0) {
+          final gesture = await tester.startGesture(const Offset(1, 320));
+          await gesture.moveBy(const Offset(30, 0));
+          await tester.pump();
+          await gesture.moveBy(const Offset(52, 0));
+          await tester.pump(const Duration(milliseconds: 180));
+          expect(route.popGestureInProgress, isTrue);
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(route.isCurrent, isTrue);
+          expect(initial.mounted, isTrue);
+        }
+        Navigator.of(tester.element(detail)).pop();
+        await tester.pumpAndSettle();
+        expect(tester.element(reveal), same(initial));
+        expect(tester.widget<FadeTransition>(reveal).opacity.value, 1);
+        expect(tester.takeException(), isNull);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets(
     'COPY 编辑推荐更多 opens the real recommendation list',

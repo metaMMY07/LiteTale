@@ -250,10 +250,41 @@ class LocalEpubOrganizationStore extends ChangeNotifier {
     });
   }
 
+  bool? comicOverride(String bookId) => _data.comicTypes[bookId];
+  Map<int, int> comicBookmarks(String bookId) =>
+      _data.comicMarks[bookId] ?? const {};
+
+  Future<void> setComicType(String bookId, bool comic) {
+    _checkedIds([bookId]);
+    return _serial(
+      () =>
+          _commit(_data.copy(comicTypes: {..._data.comicTypes, bookId: comic})),
+    );
+  }
+
+  Future<bool> toggleComicBookmark(String bookId, int page) {
+    _checkedIds([bookId]);
+    if (page < 0 || page >= 100000) throw RangeError.value(page);
+    return _serial(() async {
+      final marks = {...comicBookmarks(bookId)};
+      final add = marks.remove(page) == null;
+      if (add) marks[page] = _now().millisecondsSinceEpoch;
+      final all = {..._data.comicMarks}..remove(bookId);
+      if (marks.isNotEmpty) all[bookId] = marks;
+      await _commit(_data.copy(comicMarks: all));
+      return add;
+    });
+  }
+
   Future<void> forgetBook(String bookId) {
     _checkedIds([bookId]);
     return _serial(() async {
-      if (isUnfiled(bookId) && !_data.opened.containsKey(bookId)) return;
+      if (isUnfiled(bookId) &&
+          !_data.opened.containsKey(bookId) &&
+          !_data.comicTypes.containsKey(bookId) &&
+          !_data.comicMarks.containsKey(bookId)) {
+        return;
+      }
       await _commit(
         _data.copy(
           members: {
@@ -261,6 +292,8 @@ class LocalEpubOrganizationStore extends ChangeNotifier {
               e.key: {...e.value}..remove(bookId),
           },
           opened: {..._data.opened}..remove(bookId),
+          comicTypes: {..._data.comicTypes}..remove(bookId),
+          comicMarks: {..._data.comicMarks}..remove(bookId),
         ),
       );
     });
@@ -403,11 +436,17 @@ class _Data {
     required List<EpubCollection> collections,
     required Map<String, Set<String>> members,
     required Map<String, int> opened,
+    Map<String, bool> comicTypes = const {},
+    Map<String, Map<int, int>> comicMarks = const {},
     required this.selected,
     required this.sort,
   }) : collections = List.unmodifiable(collections),
        members = Map.unmodifiable(
          members.map((k, v) => MapEntry(k, Set<String>.unmodifiable(v))),
+       ),
+       comicTypes = Map.unmodifiable(comicTypes),
+       comicMarks = Map.unmodifiable(
+         comicMarks.map((k, v) => MapEntry(k, Map<int, int>.unmodifiable(v))),
        ),
        opened = Map.unmodifiable(opened);
   factory _Data.empty() => _Data(
@@ -420,18 +459,24 @@ class _Data {
   final List<EpubCollection> collections;
   final Map<String, Set<String>> members;
   final Map<String, int> opened;
+  final Map<String, bool> comicTypes;
+  final Map<String, Map<int, int>> comicMarks;
   final String selected;
   final EpubLibrarySort sort;
   _Data copy({
     List<EpubCollection>? collections,
     Map<String, Set<String>>? members,
     Map<String, int>? opened,
+    Map<String, bool>? comicTypes,
+    Map<String, Map<int, int>>? comicMarks,
     String? selected,
     EpubLibrarySort? sort,
   }) => _Data(
     collections: collections ?? this.collections,
     members: members ?? this.members,
     opened: opened ?? this.opened,
+    comicTypes: comicTypes ?? this.comicTypes,
+    comicMarks: comicMarks ?? this.comicMarks,
     selected: selected ?? this.selected,
     sort: sort ?? this.sort,
   );
@@ -439,6 +484,14 @@ class _Data {
     'collections': collections.map((c) => c.toJson()).toList(),
     'members': members.map((k, v) => MapEntry(k, v.toList()..sort())),
     'opened': opened,
+    if (comicTypes.isNotEmpty) 'comicTypes': comicTypes,
+    if (comicMarks.isNotEmpty)
+      'comicMarks': comicMarks.map(
+        (key, marks) => MapEntry(
+          key,
+          marks.map((page, time) => MapEntry(page.toString(), time)),
+        ),
+      ),
     'selected': selected,
     'sort': sort.name,
   });
@@ -501,6 +554,29 @@ class _Data {
       }
       opened[entry.key as String] = entry.value as int;
     }
+    final types = Map<String, bool>.from(raw['comicTypes'] ?? const {});
+    if (!types.keys.every(_bookId.hasMatch)) {
+      throw const FormatException('comicTypes');
+    }
+    final comicMarks = <String, Map<int, int>>{};
+    for (final entry in ((raw['comicMarks'] ?? const {}) as Map).entries) {
+      if (!_bookId.hasMatch(entry.key as String)) {
+        throw const FormatException('comicMarks');
+      }
+      final pages = <int, int>{};
+      for (final mark in (entry.value as Map).entries) {
+        final page = int.parse(mark.key as String);
+        final timestamp = mark.value as int;
+        if (page < 0 ||
+            page >= 100000 ||
+            timestamp < 0 ||
+            timestamp > 8640000000000000) {
+          throw const FormatException('comic mark');
+        }
+        pages[page] = timestamp;
+      }
+      comicMarks[entry.key as String] = pages;
+    }
     final selected = raw['selected'] as String;
     if (selected != allEpubs &&
         selected != unfiledEpubs &&
@@ -514,6 +590,8 @@ class _Data {
       collections: collections,
       members: members,
       opened: opened,
+      comicTypes: types,
+      comicMarks: comicMarks,
       selected: selected,
       sort: sort,
     );

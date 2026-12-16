@@ -109,10 +109,20 @@ class _FluidNavigationBarState extends State<FluidNavigationBar>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: Material(
+            elevation: usesMaterialYou ? 3 : 0,
+            shadowColor: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.dark ? 0.42 : 0.14,
+            ),
+            surfaceTintColor: Colors.transparent,
             color:
                 theme.navigationBarTheme.backgroundColor ??
                 materialRaisedSurface(colors),
-            shape: const StadiumBorder(),
+            shape: StadiumBorder(
+              side:
+                  usesMaterialYou
+                      ? BorderSide(color: materialTonalOutline(colors))
+                      : BorderSide.none,
+            ),
             clipBehavior: Clip.antiAlias,
             child: _navigationContent(context, theme),
           ),

@@ -337,7 +337,7 @@ void main() {
               .widget<AppleGlassActions>(find.byType(AppleGlassActions))
               .actions
               .map((action) => action.symbol),
-          ['folder.badge.plus', 'square.and.pencil'],
+          ['folder', 'folder.badge.plus', 'square.and.pencil'],
         );
       }
       Finder book(String title) => find.widgetWithText(
@@ -724,9 +724,10 @@ void main() {
           ),
         ),
       );
-      final count = supportsLocalEpub ? findsOneWidget : findsNothing;
-      expect(find.text('本地书籍'), count);
-      expect(find.text('本地 EPUB'), count);
+      expect(
+        find.text('本地书籍'),
+        supportsLocalEpub ? findsNWidgets(2) : findsNothing,
+      );
       if (!supportsLocalEpub) {
         history.showLocal(true);
         expect(history.localOnly, isFalse);

@@ -387,7 +387,9 @@ void main() {
       expect(library.books, hasLength(100));
       final id = library.imports.items.first.result!.book.id;
       expect(
-        await (await library.originalFileForOpening(id)).readAsBytes(),
+        await File(
+          '${root.path}/local_epub/${library.book(id)!.digest}/publication.epub',
+        ).readAsBytes(),
         first,
       );
       await library.organization.renameCollection(c.id, '重新分类');

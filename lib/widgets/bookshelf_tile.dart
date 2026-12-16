@@ -158,7 +158,7 @@ class BookshelfBookCover extends StatelessWidget {
 class BookshelfFolderCover extends StatelessWidget {
   const BookshelfFolderCover(this.previews, {super.key});
 
-  final List<ShelfCover> previews;
+  final List<Widget> previews;
 
   @override
   Widget build(BuildContext context) {
@@ -188,9 +188,7 @@ class BookshelfFolderCover extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(5),
                                   child:
                                       row * 2 + col < previews.length
-                                          ? BookshelfBookCover(
-                                            previews[row * 2 + col],
-                                          )
+                                          ? previews[row * 2 + col]
                                           : ColoredBox(
                                             color: colors.surfaceContainerHigh,
                                           ),

@@ -225,7 +225,7 @@ class _LocalEpubCollectionsPageState extends State<LocalEpubCollectionsPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text('一本书可以加入多个分类。整理分类不会复制或移动 EPUB，也不会改变阅读记录。'),
+              const Text('一本书可以加入多个分类。整理分类不会复制或移动文件，也不会改变阅读记录。'),
               const SizedBox(height: 16),
               AppButton.filledIcon(
                 onPressed: enabled ? _create : null,

@@ -5,10 +5,12 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 
 import '../../models/reader_document.dart';
 import '../read_result_cache.dart';
 import 'epub_models.dart';
+import 'epub_comic_index.dart';
 import 'epub_parser.dart';
 import 'epub_artwork_renderer.dart';
 import 'epub_publication_document.dart';
@@ -120,6 +122,32 @@ class LocalEpubLibrary extends ChangeNotifier {
 
   LocalEpubBook? book(String id) => _records[id]?.book;
   bool contains(String id) => _records.containsKey(id);
+  EpubComicIndex? comicIndex(String id) => _records[id]?.comicIndex;
+  bool isComic(String id) {
+    final index = comicIndex(id);
+    return index != null &&
+        index.assets.isNotEmpty &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            (organization.comicOverride(id) ?? index.isComic));
+  }
+
+  // Older manifests have no image index. Read only verified chapter payloads,
+  // on demand outside app startup. Never rewrite the original EPUB or its IDs.
+  Future<EpubComicIndex> ensureComicIndex(String id) async {
+    final record = _record(id);
+    if (record.comicIndex != null) return record.comicIndex!;
+    final revision = revisionFor(id);
+    await _awaitPublication(record);
+    final result = await _background(_legacyComicIndex, (
+      _requireBase(),
+      record,
+    ));
+    _assertCurrent(record, revision);
+    record.comicIndex = result;
+    notifyListeners();
+    return result;
+  }
+
   int revisionFor(String id) => _revisions[id] ?? 0;
 
   Future<void> initialize(String root) => _mutate(() async {
@@ -174,11 +202,11 @@ class LocalEpubLibrary extends ChangeNotifier {
     final base = _requireBase();
     final length = await input.length();
     if (length <= 0 || length > maxEpubInputBytes) {
-      throw const EpubImportException('请选择有效的 EPUB 文件（最大 128 MB）');
+      throw const EpubImportException('请选择有效的书籍文件（最大 128 MB）');
     }
     final bytes = await input.readAsBytes();
     if (bytes.isEmpty || bytes.length > maxEpubInputBytes) {
-      throw const EpubImportException('请选择有效的 EPUB 文件（最大 128 MB）');
+      throw const EpubImportException('请选择有效的书籍文件（最大 128 MB）');
     }
     final digest = await _background(_hashInput, bytes);
     final existing = _records['epub:$digest'];
@@ -191,7 +219,17 @@ class LocalEpubLibrary extends ChangeNotifier {
         existing?.book.importedAtMs ?? _now().millisecondsSinceEpoch;
     final stage = _join(base, '.import_${digest}_${_nextUnique()}');
     final parser = _parser;
-    final parsed = await _background(_parseBookJob, (bytes, fileName, parser));
+    final extension = fileName.split('.').last.toLowerCase();
+    final comicsOnly = defaultTargetPlatform == TargetPlatform.iOS;
+    if (comicsOnly &&
+        extension != 'epub' &&
+        !comicArchiveExtensions.contains(extension)) {
+      throw const EpubImportException('请选择漫画 EPUB、CBZ 或 ZIP 文件');
+    }
+    final parsed =
+        extension == 'pdf'
+            ? await _importPdf(base, fileName, bytes, digest)
+            : await _background(_parseBookJob, (bytes, fileName, parser));
     if (parsed.digest != digest) {
       throw const EpubImportException('EPUB 文件校验失败');
     }
@@ -208,6 +246,7 @@ class LocalEpubLibrary extends ChangeNotifier {
       importedAtMs,
       existing?.book,
       bytes,
+      comicsOnly,
     ));
     final target = _join(base, digest);
     String? backup;
@@ -271,6 +310,80 @@ class LocalEpubLibrary extends ChangeNotifier {
 
   Future<String> chapter(String bookId, String chapterId) async =>
       (await chapterData(bookId, chapterId)).content;
+
+  static const _native = MethodChannel('methods');
+
+  Future<({int count, Uint8List image})> _pdf(String file, [int? page]) async {
+    try {
+      final data = await _native.invokeMapMethod<String, Object>('localPdf', {
+        'file': file,
+        if (page != null) 'page': page,
+      });
+      final count = data?['count'], image = data?['image'];
+      if (count is int &&
+          count > 0 &&
+          count <= 10000 &&
+          image is Uint8List &&
+          image.isNotEmpty) {
+        return (count: count, image: image);
+      }
+    } on PlatformException {
+      throw const EpubImportException('无法读取 PDF，请确认文件完整、未加密且不超过 10000 页');
+    }
+    throw const EpubImportException('PDF 页面无效');
+  }
+
+  Future<ParsedEpubBook> _importPdf(
+    String base,
+    String name,
+    Uint8List bytes,
+    String digest,
+  ) async {
+    final probe = '.probe_${_nextUnique()}';
+    final file = File(_join(base, probe));
+    await file.create(exclusive: true);
+    try {
+      await file.writeAsBytes(bytes, flush: true);
+      final result = await _pdf(probe);
+      final key = '${sha256.convert(result.image)}.jpg';
+      final title = name.substring(0, name.length - 4).trim();
+      return ParsedEpubBook(
+        format: 'pdf',
+        pdfPages: result.count,
+        digest: digest,
+        title: title.isEmpty ? 'PDF' : title,
+        author: '',
+        description: '',
+        language: '',
+        subjects: const [],
+        coverAssetName: key,
+        assets: {key: result.image},
+        chapters: [
+          EpubChapterData(
+            title: 'PDF',
+            href: 'pdf',
+            content: '共 ${result.count} 页',
+          ),
+        ],
+      );
+    } finally {
+      await file.delete();
+    }
+  }
+
+  Future<Uint8List> pdfPage(String id, int page) async {
+    final record = _record(id);
+    final count = record.comicIndex?.assets.length ?? 0;
+    if (record.book.format != 'pdf' || page < 0 || page >= count) {
+      throw const EpubImportException('PDF 页码无效');
+    }
+    await _awaitPublication(record);
+    final result = await _pdf('${record.book.digest}/publication.epub', page);
+    if (result.count != count || !identical(record, _records[id])) {
+      throw const EpubImportException('PDF 已移除或变更');
+    }
+    return result.image;
+  }
 
   Future<EpubPublicationDocument> publication(
     String bookId,
@@ -530,6 +643,30 @@ String _hashInput(Uint8List bytes) => sha256.convert(bytes).toString();
 
 // Only top-level callbacks and explicit data cross isolate boundaries. A closure
 // created in an async library method can implicitly capture this and its queue.
+EpubComicIndex _legacyComicIndex((String, _StoredBook) input) {
+  final (base, record) = input;
+  final book = record.book;
+  final directory = _join(base, book.digest);
+  _checkOwnedDirectory(base, directory);
+  Iterable<String> contents() sync* {
+    if (book.assetNames.isEmpty) return;
+    for (final entry in record.chapters) {
+      final file = _checkedFile(directory, entry.file);
+      if (file.lengthSync() != entry.length) {
+        throw const EpubImportException('本地章节文件已损坏');
+      }
+      final bytes = file.readAsBytesSync();
+      _verifyBytes(bytes, entry.length, entry.digest);
+      final text = utf8.decode(bytes);
+      yield book.formatVersion == 1
+          ? text
+          : jsonDecode(text)['content'] as String;
+    }
+  }
+
+  return EpubComicIndex.build(book.digest, book.assetNames, contents());
+}
+
 _LoadedChapter _decodeChapterJob(
   (Uint8List, int, String, int, String, String, String, List<String>) data,
 ) {
@@ -613,6 +750,7 @@ _StoredBook _prepareBookJob(
     int,
     LocalEpubBook?,
     Uint8List,
+    bool,
   )
   data,
 ) => _prepareBook(
@@ -624,6 +762,7 @@ _StoredBook _prepareBookJob(
   data.$6,
   data.$7,
   data.$8,
+  data.$9,
 );
 
 EpubPublicationDocument _publicationJob(
@@ -636,7 +775,12 @@ EpubPublicationDocument _publicationJob(
 );
 
 ParsedEpubBook _parseBookJob((Uint8List, String, EpubBookParser) data) =>
-    data.$3(data.$1, fallbackTitle: data.$2);
+    [
+          ...localDocumentExtensions,
+          ...comicArchiveExtensions,
+        ].contains(data.$2.split('.').last.toLowerCase())
+        ? parseLocalDocument(data.$1, data.$2)
+        : data.$3(data.$1, fallbackTitle: data.$2);
 
 bool _removeKnownFilesJob((String, String, _StoredBook) data) =>
     _removeKnownFiles(data.$1, data.$2, data.$3);
@@ -696,7 +840,14 @@ class _OwnedEntry {
 }
 
 class _StoredBook {
-  _StoredBook(this.book, this.chapters, this.assets, [this.publication]);
+  _StoredBook(
+    this.book,
+    this.chapters,
+    this.assets, [
+    this.publication,
+    this.comicIndex,
+  ]);
+  EpubComicIndex? comicIndex;
   final LocalEpubBook book;
   final List<_OwnedEntry> chapters;
   final Map<String, _OwnedEntry> assets;
@@ -710,6 +861,11 @@ class _StoredBook {
   Map<String, Object?> toJson() => {
     'schema': book.formatVersion,
     'styleRevision': book.styleRevision,
+    if (book.format != 'epub') 'format': book.format,
+    if (book.format == 'pdf')
+      'pdfPages': comicIndex!.assets.length
+    else if (comicIndex != null)
+      'comicIndex': comicIndex!.toJson(),
     'digest': book.digest,
     'title': book.title,
     'author': book.author,
@@ -981,7 +1137,20 @@ _StoredBook _readManifest(Object? value, String expectedDigest) {
   if (styleRevision is! int || styleRevision < 1 || styleRevision > 100000) {
     throw const FormatException('invalid style revision');
   }
+  final format = value['format'] ?? 'epub';
+  if (format is! String ||
+      ![
+        'epub',
+        'pdf',
+        ...localDocumentExtensions,
+        ...comicArchiveExtensions,
+      ].contains(format) ||
+      (format == 'pdf' &&
+          (value['pdfPages'] is! int || chapters.length != 1))) {
+    throw const FormatException('invalid local format');
+  }
   final book = LocalEpubBook(
+    format: format,
     digest: expectedDigest,
     title: text('title'),
     author: text('author'),
@@ -1011,6 +1180,13 @@ _StoredBook _readManifest(Object? value, String expectedDigest) {
     List.unmodifiable(chapterEntries),
     assets,
     publication,
+    format == 'pdf'
+        ? EpubComicIndex.pdf(value['pdfPages'] as int)
+        : EpubComicIndex.decode(
+          value['comicIndex'],
+          assets.length,
+          chapters.length,
+        ),
   );
 }
 
@@ -1036,6 +1212,7 @@ _StoredBook _prepareBook(
   int importedAtMs,
   LocalEpubBook? previous,
   Uint8List publication,
+  bool comicsOnly,
 ) {
   if (parsed.digest != digest) {
     throw const EpubImportException('EPUB 文件校验失败');
@@ -1089,8 +1266,21 @@ _StoredBook _prepareBook(
       asset.key.substring(0, 64),
     );
   }
+  final index =
+      parsed.format == 'pdf'
+          ? EpubComicIndex.pdf(parsed.pdfPages)
+          : EpubComicIndex.build(
+            digest,
+            assets.keys,
+            parsed.chapters.map((c) => c.content),
+            imageArchive: comicArchiveExtensions.contains(parsed.format),
+          );
+  if (comicsOnly && index.assets.isEmpty) {
+    throw const EpubImportException('本地漫画只显示图片，此书没有可读的图片页');
+  }
   final proposed = _StoredBook(
     LocalEpubBook(
+      format: parsed.format,
       digest: digest,
       title: parsed.title,
       author: parsed.author,
@@ -1109,7 +1299,11 @@ _StoredBook _prepareBook(
           ),
       ],
       assetNames: assets.keys.toList(),
-      coverAssetName: parsed.coverAssetName,
+      coverAssetName:
+          parsed.coverAssetName ??
+          ((index.isComic || comicsOnly)
+              ? assets.keys.elementAt(index.assets.first)
+              : null),
       warnings: parsed.warnings,
       formatVersion: 3,
       styleRevision:
@@ -1120,6 +1314,7 @@ _StoredBook _prepareBook(
     chapterEntries,
     assets,
     _OwnedEntry('publication.epub', publication.length, digest),
+    index,
   );
   // The same strict schema is used for imports and persisted metadata.
   final record = _readManifest(proposed.toJson(), digest);

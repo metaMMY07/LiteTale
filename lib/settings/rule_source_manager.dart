@@ -6,6 +6,8 @@ import 'package:wild/sources/source_website.dart';
 import 'dart:math' as math;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:wild/settings/settings_widgets.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/rule_source_registry.dart';
 import 'package:wild/sources/rules/rule_source.dart';
@@ -137,11 +139,126 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
     }
   }
 
+  Future<void> _choose([InstalledRuleSource? entry]) async {
+    final choices =
+        entry == null
+            ? {'file': '本地文件', 'link': '链接导入'}
+            : {
+              if (entry.enabled) 'use': '使用此书源',
+              'website': '原站验证',
+              'rename': '重命名',
+              'enable': entry.enabled ? '停用' : '启用',
+              if (entry.builtIn) 'remove': '移除规则',
+            };
+    final result = await showCupertinoModalPopup<String>(
+      context: context,
+      builder:
+          (dialog) => CupertinoActionSheet(
+            title: Text(entry?.definition.name ?? '导入书源'),
+            message:
+                entry == null
+                    ? null
+                    : Text(
+                      '${entry.builtIn ? '内置' : '导入'} · ${entry.definition.version} · ${entry.enabled ? '已启用' : '已停用'}\n${entry.definition.baseUrl.origin}',
+                    ),
+            actions: [
+              for (final choice in choices.entries)
+                CupertinoActionSheetAction(
+                  isDestructiveAction: choice.key == 'remove',
+                  onPressed: () => Navigator.pop(dialog, choice.key),
+                  child: Text(choice.value),
+                ),
+            ],
+            cancelButton: CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('取消'),
+            ),
+          ),
+    );
+    if (!mounted || result == null || busy) return;
+    if (entry == null) {
+      await _import(_SourceImportInput.values.byName(result));
+    } else {
+      await _action(entry, result);
+    }
+  }
+
+  Widget _appleSources(
+    BuildContext context,
+    List<InstalledRuleSource> entries,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    return SliverToBoxAdapter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (registry.warning != null) Text(registry.warning!),
+          if (loading) const Center(child: AppLoadingIndicator(size: 24)),
+          IosSettingsSection(
+            title: '导入',
+            rows: [
+              IosSettingsRow(
+                icon: CupertinoIcons.add,
+                title: '导入书源',
+                onTap: busy ? null : () => _choose(),
+              ),
+            ],
+          ),
+          if (entries.isNotEmpty)
+            IosSettingsSection(
+              title: '已添加书源',
+              rows: [
+                for (final entry in entries)
+                  IosSettingsRow(
+                    key: ValueKey('rule-source-${entry.definition.id}'),
+                    icon:
+                        entry.enabled
+                            ? CupertinoIcons.book
+                            : CupertinoIcons.pause_circle,
+                    title: entry.definition.name,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!entry.builtIn)
+                          CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minSize: 32,
+                            onPressed:
+                                busy ? null : () => _action(entry, 'remove'),
+                            child: Icon(
+                              CupertinoIcons.trash,
+                              size: 19,
+                              color: colors.error,
+                              semanticLabel: '移除规则',
+                            ),
+                          ),
+                        const CupertinoListTileChevron(),
+                      ],
+                    ),
+                    onTap: busy ? null : () => _choose(entry),
+                  ),
+              ],
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
+            child: Text(
+              '支持从本地文件或链接导入 LiteTale JSON 和部分阅读书源规则。预览后可选择要保存的书源。',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: registry,
     builder: (context, _) {
       final entries = registry.entries;
+      if (usesAppleGlass) return _appleSources(context, entries);
       return SliverMainAxisGroup(
         slivers: [
           SliverToBoxAdapter(

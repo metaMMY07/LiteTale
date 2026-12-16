@@ -21,12 +21,12 @@ class LocalEpubSource implements BookSource {
 
   @override
   Future<PageStatsNovelCover> search(String keyword, String type, int page) =>
-      Future.error(const EpubImportException('请在本地书籍中查找已导入的 EPUB'));
+      Future.error(const EpubImportException('请在本地书籍中查找已导入的书籍'));
 
   @override
   Future<SourceBookDetail> detail(String bookId) async {
     final book = library.book(bookId);
-    if (book == null) throw const EpubImportException('这本 EPUB 已移除，请重新导入');
+    if (book == null) throw const EpubImportException('这本书已移除，请重新导入');
     final imported = DateTime.fromMillisecondsSinceEpoch(book.importedAtMs);
     return SourceBookDetail(
       NovelInfo(
@@ -39,7 +39,7 @@ class LocalEpubSource implements BookSource {
         introduce: const HtmlEscape()
             .convert(book.description)
             .replaceAll('\n', '<br>'),
-        tags: ['EPUB', ...book.subjects],
+        tags: [book.format.toUpperCase(), ...book.subjects],
         heat: '',
         trending: '',
         isAnimated: false,

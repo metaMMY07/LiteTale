@@ -6,6 +6,34 @@ import 'package:flutter/material.dart';
 const readerPanelSlideDuration = Duration(milliseconds: 250);
 const readerPanelSlideCurve = Cubic(.32, .72, 0, 1);
 
+/// Wait for the reverse transition before opening another reader or chapter.
+Future<T?> showReaderMaterialSheet<T>(
+  BuildContext context,
+  Widget child,
+) async {
+  if (ModalRoute.of(context)?.isCurrent == false) return null;
+  final navigator = Navigator.of(context);
+  final route = ModalBottomSheetRoute<T>(
+    builder: (_) => child,
+    capturedThemes: InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
+    ),
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
+    enableDrag: Theme.of(context).platform != TargetPlatform.android,
+    elevation: 0,
+    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
+  );
+  final selection = await navigator.push(route);
+  await route.completed;
+  return selection;
+}
+
 /// List gestures use Flutter's normal sheet/scroll handoff. The header handle
 /// resizes the same sheet directly, even with the current chapter far down the
 /// list; expanding must not first scroll all the way back to chapter one.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/app_motion.dart';
 import 'package:wild/widgets/material_control_motion.dart';
@@ -157,7 +158,8 @@ class ReaderToolbar extends StatelessWidget {
         motion: MaterialReaderMotion.settings,
         icon: apple ? CupertinoIcons.gear : Icons.settings_outlined,
       ),
-      if (speech case (visible: true, :final open)) ...[
+      if (Theme.of(context).platform != TargetPlatform.android &&
+          speech.visible) ...[
         if (!apple) const SizedBox(width: 8),
         ReaderRoundAction(
           key: const ValueKey('reader-speech'),
@@ -167,11 +169,11 @@ class ReaderToolbar extends StatelessWidget {
           grouped: apple,
           color:
               apple
-                  ? (open == null
+                  ? (speech.open == null
                       ? neutralColor.withValues(alpha: .35)
                       : neutralColor)
                   : null,
-          onPressed: open,
+          onPressed: speech.open,
           icon: apple ? CupertinoIcons.headphones : Icons.headphones_outlined,
         ),
       ],
@@ -206,20 +208,22 @@ class ReaderToolbar extends StatelessWidget {
                 ),
               ),
             )
-            : ReaderControlSurface(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+            : SizedBox(
+              height: 48,
+              child: ReaderControlSurface(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Center(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -239,11 +243,15 @@ class ReaderToolbar extends StatelessWidget {
                 keepGlassInSheets: true,
               )
             else
-              ReaderControlSurface(
-                child: AppIconButton(
-                  tooltip: '返回',
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back),
+              SizedBox.square(
+                dimension: 48,
+                child: ReaderControlSurface(
+                  child: AppIconButton(
+                    tooltip: '返回',
+                    padding: EdgeInsets.zero,
+                    onPressed: onBack,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
                 ),
               ),
             const SizedBox(width: 10),
@@ -457,9 +465,19 @@ class ReaderControlSurface extends StatelessWidget {
           )
           : Material(
             color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            surfaceTintColor: Colors.transparent,
             elevation: 2,
             shadowColor: Colors.black26,
-            shape: const StadiumBorder(),
+            shape: StadiumBorder(
+              side:
+                  usesMaterialYou
+                      ? BorderSide(
+                        color: materialTonalOutline(
+                          Theme.of(context).colorScheme,
+                        ),
+                      )
+                      : BorderSide.none,
+            ),
             clipBehavior: Clip.antiAlias,
             child: child,
           );

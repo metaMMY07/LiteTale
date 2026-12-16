@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:crypto/crypto.dart';
+import 'package:enough_convert/enough_convert.dart' show GbkCodec;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 import 'package:xml/xml.dart';
@@ -14,6 +15,8 @@ import 'epub_css.dart';
 import 'epub_artwork_document.dart';
 import 'epub_models.dart';
 import 'epub_publication_document.dart';
+
+part 'local_formats.dart';
 
 const _maxEntries = 10000;
 const _maxExpandedBytes = 384 * 1024 * 1024;
@@ -80,8 +83,20 @@ EpubPublicationDocument readEpubPublication(
     },
   );
   final end = _resolve('', endHref);
+  final data = parser.zip.read(
+    ref.path,
+    maxBytes: fixedLayout ? _maxImageBytes : _maxChapterBytes,
+  );
+  final raster = fixedLayout ? _rasterExtension(data) : null;
+  if (raster == null && data.length > _maxChapterBytes) {
+    throw const EpubImportException('EPUB 单章内容过大');
+  }
   return builder.build(
-    parser._html(ref.path, _maxChapterBytes),
+    raster == null
+        ? parser._parseHtml(_decode(data))
+        : html.parse(
+          '<html><body><img src="${Uri.encodeComponent(ref.path.split('/').last)}"></body></html>',
+        ),
     ref.path,
     fixedLayout: fixedLayout,
     startFragment: ref.fragment,
@@ -478,7 +493,13 @@ class _EpubParser {
       if (item == null || !zip.entries.containsKey(item.path)) {
         throw const EpubImportException('EPUB 的正文资源缺失，无法完整导入');
       }
-      if (navPaths.contains(item.path) || !seenPaths.add(item.path)) continue;
+      if (navPaths.contains(item.path) ||
+          (!_isRasterPage(item) && !seenPaths.add(item.path))) {
+        continue;
+      }
+      if (spine.length >= _maxEntries) {
+        throw const EpubImportException('EPUB 阅读顺序中的条目过多');
+      }
       spine.add(
         _SpineItem(
           item,
@@ -521,6 +542,22 @@ class _EpubParser {
     ];
     for (final spineItem in ordered) {
       final item = spineItem.item;
+      if (_isRasterPage(item)) {
+        final name = _asset(item.path);
+        if (name == null) throw const EpubImportException('EPUB 图片页损坏或格式不支持');
+        final url = epubAssetUrl(digest, name);
+        final page = ReaderDocument([ReaderBlock(imageUrl: url)]);
+        chapters.add(
+          EpubChapterData(
+            title: '第 ${chapters.length + 1} 页',
+            href: item.path,
+            content: page.content,
+            document: page,
+            fixedLayout: true,
+          ),
+        );
+        continue;
+      }
       final document = _html(item.path, _maxChapterBytes);
       final rendered = _render(document, item.path);
       if (rendered.content.trim().isEmpty) continue;
@@ -621,11 +658,22 @@ class _EpubParser {
     );
   }
 
-  bool _isReadable(_ManifestItem item) => const {
-    'application/xhtml+xml',
-    'text/html',
-    'image/svg+xml',
+  bool _isRasterPage(_ManifestItem item) => const {
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+    'image/bmp',
+    'image/avif',
   }.contains(item.mediaType);
+
+  bool _isReadable(_ManifestItem item) =>
+      _isRasterPage(item) ||
+      const {
+        'application/xhtml+xml',
+        'text/html',
+        'image/svg+xml',
+      }.contains(item.mediaType);
 
   String _text(String path, int limit) =>
       _decode(zip.read(path, maxBytes: limit));
@@ -638,8 +686,9 @@ class _EpubParser {
     return XmlDocument.parse(source);
   }
 
-  dom.Document _html(String path, int limit) {
-    final source = _text(path, limit);
+  dom.Document _html(String path, int limit) => _parseHtml(_text(path, limit));
+
+  dom.Document _parseHtml(String source) {
     // Excessively dense markup is not useful to the text reader and can make a
     // small compressed chapter allocate a disproportionately large DOM tree.
     if (RegExp('<').allMatches(source).take(120001).length > 120000) {

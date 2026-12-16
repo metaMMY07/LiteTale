@@ -1029,44 +1029,84 @@ Future<int?> _showMaterialSelectSheet(
   return showModalBottomSheet<int>(
     context: context,
     showDragHandle: true,
-    builder:
-        (sheetContext) => SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.65,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                  child: Text(
-                    title,
-                    style: Theme.of(sheetContext).textTheme.titleMedium,
-                  ),
+    isScrollControlled: true,
+    useSafeArea: usesMaterialYou,
+    builder: (sheetContext) {
+      final theme = Theme.of(sheetContext);
+      final colors = theme.colorScheme;
+      return SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.68,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(title, style: theme.textTheme.titleLarge),
+                    ),
+                    AppIconButton(
+                      tooltip: '关闭',
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
                 ),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.only(bottom: 8),
-                    itemCount: options.length,
-                    itemBuilder:
-                        (context, i) => ListTile(
-                          title: Text(options[i]),
-                          trailing:
-                              i == selectedIndex
-                                  ? const Icon(Icons.check_rounded)
-                                  : null,
-                          onTap: () => Navigator.pop(sheetContext, i),
+              ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  itemCount: options.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, i) {
+                    final selected = i == selectedIndex;
+                    return Material(
+                      color:
+                          selected
+                              ? colors.secondaryContainer
+                              : materialRaisedSurface(colors),
+                      borderRadius: BorderRadius.circular(
+                        materialControlRadius,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        selected: selected,
+                        title: Text(
+                          options[i],
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w400,
+                            color:
+                                selected
+                                    ? colors.onSecondaryContainer
+                                    : colors.onSurface,
+                          ),
                         ),
-                  ),
+                        trailing:
+                            selected
+                                ? Icon(
+                                  Icons.check_rounded,
+                                  color: colors.onSecondaryContainer,
+                                )
+                                : null,
+                        onTap: () => Navigator.pop(sheetContext, i),
+                      ),
+                    );
+                  },
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
+      );
+    },
   );
 }
 
@@ -1511,20 +1551,32 @@ class _ImportedComicSourceSettingsPageState
           builder:
               (dialogContext) => AlertDialog(
                 title: const Text('登录账号'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: user,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: '账号'),
-                    ),
-                    TextField(
-                      controller: password,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: '密码'),
-                    ),
-                  ],
+                content: SizedBox(
+                  width: 340,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: user,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: '账号',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: password,
+                        obscureText: true,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => Navigator.pop(dialogContext, true),
+                        decoration: const InputDecoration(
+                          labelText: '密码',
+                          prefixIcon: Icon(Icons.lock_outline_rounded),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 actions: [
                   AppButton.text(

@@ -245,8 +245,11 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
           child: filters,
         ),
         actions: [
-          if (supportsLocalEpub && !selecting && !showingComics)
-            _shelfLocalLibraryButton(context),
+          if (supportsLocalEpub &&
+              !selecting &&
+              (!showingComics ||
+                  Theme.of(context).platform == TargetPlatform.android))
+            _shelfLocalLibraryButton(context, comics: showingComics),
           if (selecting) ...[
             AppIconButton(
               icon: const Icon(Icons.delete_outline),
@@ -573,20 +576,23 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
   }
 }
 
-Widget _shelfLocalLibraryButton(BuildContext context) {
+Widget _shelfLocalLibraryButton(BuildContext context, {bool comics = false}) {
+  final label = comics ? '本地漫画' : '本地书籍';
   void openLibrary() => Navigator.of(context).push(
-    HorizontalCoverPageRoute(builder: (_) => const LocalEpubLibraryPage()),
+    HorizontalCoverPageRoute(
+      builder: (_) => LocalEpubLibraryPage(startInComics: comics),
+    ),
   );
   if (MediaQuery.sizeOf(context).width < 600) {
     return AppIconButton(
-      tooltip: '本地书籍',
+      tooltip: label,
       icon: const Icon(Icons.folder_open_rounded),
       onPressed: openLibrary,
     );
   }
   return AppButton.textIcon(
     icon: const Icon(Icons.folder_open_rounded),
-    label: const Text('本地书籍'),
+    label: Text(label),
     onPressed: openLibrary,
   );
 }

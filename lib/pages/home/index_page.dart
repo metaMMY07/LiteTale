@@ -145,7 +145,9 @@ class _IndexPageState extends State<IndexPage>
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       child: Material(
         color: materialRaisedSurface(colors),
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(
+          side: BorderSide(color: materialTonalOutline(colors)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: tabs,
       ),
@@ -238,28 +240,32 @@ class _IndexPageState extends State<IndexPage>
                       title: Text(usesMaterialYou ? '发现' : '轻小说文库'),
                       actions: [
                         if (usesMaterialYou)
-                          IconButton(
-                            key: _themeButtonKey,
-                            style: IconButton.styleFrom(
-                              backgroundColor:
-                                  Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainer,
-                              foregroundColor:
-                                  Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                            ),
-                            icon: Icon(
-                              Theme.of(context).brightness == Brightness.dark
-                                  ? Icons.light_mode_rounded
-                                  : Icons.dark_mode_rounded,
-                            ),
-                            tooltip:
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: IconButton(
+                              key: _themeButtonKey,
+                              style: IconButton.styleFrom(
+                                backgroundColor:
+                                    Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainer,
+                                foregroundColor:
+                                    Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                              ),
+                              icon: Icon(
                                 Theme.of(context).brightness == Brightness.dark
-                                    ? '切换浅色模式'
-                                    : '切换深色模式',
-                            onPressed: _switchTheme,
+                                    ? Icons.light_mode_rounded
+                                    : Icons.dark_mode_rounded,
+                              ),
+                              tooltip:
+                                  Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? '切换浅色模式'
+                                      : '切换深色模式',
+                              onPressed: _switchTheme,
+                            ),
                           )
                         else
                           AppIconButton(
@@ -369,32 +375,73 @@ class _IndexPageState extends State<IndexPage>
             body:
                 activeSource.value == SourceId.wenku8 && !signedIn
                     ? Center(
-                      child: Padding(
+                      child: SingleChildScrollView(
                         padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.auto_stories_outlined, size: 48),
-                            const SizedBox(height: 16),
-                            const Text('欢迎使用 LiteTale'),
-                            const SizedBox(height: 8),
-                            const Text(
-                              '选择书源后即可开始；需要账号的书源可在同一页面登录。',
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 16),
-                            AppButton.tonal(
-                              onPressed:
-                                  () => Navigator.push(
-                                    context,
-                                    HorizontalCoverPageRoute(
-                                      builder:
-                                          (_) => const SourceSettingsPage(),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 400),
+                          child: Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 64,
+                                    height: 64,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.primaryContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        materialControlRadius,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.auto_stories_rounded,
+                                      size: 32,
+                                      color:
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.onPrimaryContainer,
                                     ),
                                   ),
-                              child: const Text('选择书源'),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    '欢迎使用 LiteTale',
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '选择书源后即可开始；需要账号的书源可在同一页面登录。',
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  AppButton.tonal(
+                                    onPressed:
+                                        () => Navigator.push(
+                                          context,
+                                          HorizontalCoverPageRoute(
+                                            builder:
+                                                (_) =>
+                                                    const SourceSettingsPage(),
+                                          ),
+                                        ),
+                                    child: const Text('选择书源'),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     )
@@ -635,7 +682,10 @@ class _ToplistPageState extends State<ToplistPage> {
                     requestKey: _request,
                   )
                   : _currentPage!.records.isEmpty
-                  ? const Center(child: Text('暂无排行书目'))
+                  ? const AppEmptyState(
+                    icon: Icons.leaderboard_outlined,
+                    message: '暂无排行书目',
+                  )
                   : NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification is ScrollEndNotification &&

@@ -37,6 +37,8 @@ import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/apple_reader_panel.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/reader_controls.dart';
+import 'package:wild/widgets/reader_settings_panel.dart';
+import 'reader_controls_test.dart' show providers;
 import 'package:wild/widgets/reader_listening_voice_panel.dart';
 import 'package:wild/widgets/reader_speech_scope.dart';
 import 'package:wild/widgets/wavy_slider_track_shape.dart';
@@ -665,15 +667,27 @@ void main() {
                                             info: _book,
                                             offset: 8,
                                           ),
-                                      child: Scaffold(
-                                        body: ReaderMenuMotion(
-                                          visible: true,
-                                          child: ReaderToolbar(
-                                            title: '正文',
-                                            onBack: () {},
-                                            onCatalog: () {},
-                                            onSettings: () {},
-                                          ),
+                                      child: providers(
+                                        Builder(
+                                          builder:
+                                              (readerContext) => Scaffold(
+                                                body: ReaderMenuMotion(
+                                                  visible: true,
+                                                  child: ReaderToolbar(
+                                                    title: '正文',
+                                                    onBack: () {},
+                                                    onCatalog: () {},
+                                                    onSettings:
+                                                        () => showReaderSettingsPanel(
+                                                          readerContext,
+                                                          speech:
+                                                              ReaderSpeechScope.actionOf(
+                                                                readerContext,
+                                                              ),
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
                                         ),
                                       ),
                                     ),
@@ -689,32 +703,20 @@ void main() {
       );
       await tester.tap(find.text('详情'));
       await tester.pumpAndSettle();
-      Color? actionColor(String id) =>
-          tester
-              .widget<Material>(
-                find
-                    .descendant(
-                      of: find.byKey(ValueKey(id)),
-                      matching: find.byType(Material),
-                    )
-                    .first,
-              )
-              .color;
-      final disabledColor = actionColor('reader-speech');
-      expect(
-        tester
-            .widget<ReaderRoundAction>(
-              find.byKey(const ValueKey('reader-speech')),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.byKey(const ValueKey('reader-speech')), findsNothing);
+      final setting = find.byKey(const ValueKey('reader-settings'));
+      final speech = find.byKey(const ValueKey('reader-settings-speech'));
+      await tester.tap(setting);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(speech).enabled, isFalse);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       chapter.value = _chapter;
       await tester.pumpAndSettle();
-      expect(actionColor('reader-speech'), actionColor('reader-catalog'));
-      expect(actionColor('reader-speech'), actionColor('reader-settings'));
-      expect(actionColor('reader-speech'), isNot(disabledColor));
-      await tester.tap(find.byTooltip('听书'));
+      await tester.tap(setting);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(speech).enabled, isTrue);
+      await tester.tap(speech);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       expect(handedOff, isNull);

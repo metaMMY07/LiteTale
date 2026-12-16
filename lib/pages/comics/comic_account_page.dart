@@ -228,20 +228,25 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
                       TextField(
                         controller: _userController,
                         enabled: !_busy,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: '用户名 / 账号',
-                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.person_outline_rounded),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: _passController,
                         enabled: !_busy,
                         obscureText: _obscure,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted:
+                            (_) => _busy ? null : unawaited(_loginWithPassword()),
                         decoration: InputDecoration(
                           labelText: '密码',
-                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
+                            tooltip: _obscure ? '显示密码' : '隐藏密码',
                             onPressed:
                                 () => setState(() => _obscure = !_obscure),
                             icon: Icon(

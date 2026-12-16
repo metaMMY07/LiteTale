@@ -5,11 +5,6 @@ import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/apple_reader_panel.dart';
 import 'package:wild/widgets/reader_draggable_sheet.dart';
 
-final _chapterSlide = Tween<Offset>(
-  begin: const Offset(0, 1),
-  end: Offset.zero,
-).chain(CurveTween(curve: readerPanelSlideCurve));
-
 /// Directory selection returns a value. Dismissing the directory presentation
 /// never pops the reader, and chapter loading starts after dismissal completes.
 Future<Chapter?> showReaderChapterSheet(
@@ -52,92 +47,20 @@ Future<Chapter?> showReaderChapterSheet(
     return chapters[selection?['id']];
   }
   if (!context.mounted) return null;
-  if (Theme.of(context).platform == TargetPlatform.android) {
-    if (ModalRoute.of(context)?.isCurrent == false) return null;
-    final animate = !MediaQuery.disableAnimationsOf(context);
-    final duration = animate ? readerPanelSlideDuration : Duration.zero;
-    final route = PageRouteBuilder<Chapter>(
-      transitionDuration: duration,
-      reverseTransitionDuration: duration,
-      pageBuilder:
-          (_, __, ___) => _AndroidChapterPage(
+  return showReaderMaterialSheet<Chapter>(
+    context,
+    ReaderDraggableSheet(
+      snapToPages: Theme.of(context).platform == TargetPlatform.android,
+      handleKey: const ValueKey('reader-chapter-drag-handle'),
+      builder:
+          (context, controller, handle) => ReaderChapterPanel(
             volumes: volumes,
             currentAid: currentAid,
             currentCid: currentCid,
+            scrollController: controller,
+            dragHandle: handle,
+            onSelect: (chapter) => Navigator.pop(context, chapter),
           ),
-      transitionsBuilder:
-          (_, animation, __, child) =>
-              animate
-                  ? SlideTransition(
-                    position: animation.drive(_chapterSlide),
-                    child: child,
-                  )
-                  : child,
-    );
-    final chapter = await Navigator.of(context).push(route);
-    // Keep chapter loading off the closing animation's frames.
-    await route.completed;
-    return chapter;
-  }
-  return showModalBottomSheet<Chapter>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    // The draggable content owns the one handle; the theme also enables one.
-    showDragHandle: false,
-    elevation: 0,
-    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
-    builder:
-        (_) => ReaderDraggableSheet(
-          handleKey: const ValueKey('reader-chapter-drag-handle'),
-          builder:
-              (context, controller, handle) => ReaderChapterPanel(
-                volumes: volumes,
-                currentAid: currentAid,
-                currentCid: currentCid,
-                scrollController: controller,
-                dragHandle: handle,
-                onSelect: (chapter) => Navigator.pop(context, chapter),
-              ),
-        ),
-  );
-}
-
-/// Android's directory is a complete page; only reading settings need a live
-/// preview of the paper underneath. Return the selected chapter to the reader.
-class _AndroidChapterPage extends StatefulWidget {
-  const _AndroidChapterPage({
-    required this.volumes,
-    required this.currentAid,
-    required this.currentCid,
-  });
-  final List<Volume> volumes;
-  final String currentAid, currentCid;
-  @override
-  State<_AndroidChapterPage> createState() => _AndroidChapterPageState();
-}
-
-class _AndroidChapterPageState extends State<_AndroidChapterPage> {
-  final _scrollController = ScrollController();
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    key: const ValueKey('reader-chapter-page'),
-    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-    appBar: AppBar(title: const Text('目录')),
-    body: ReaderChapterPanel(
-      volumes: widget.volumes,
-      currentAid: widget.currentAid,
-      currentCid: widget.currentCid,
-      scrollController: _scrollController,
-      fullScreen: true,
-      onSelect: (chapter) => Navigator.pop(context, chapter),
     ),
   );
 }
@@ -151,14 +74,12 @@ class ReaderChapterPanel extends StatefulWidget {
     required this.scrollController,
     required this.onSelect,
     this.dragHandle,
-    this.fullScreen = false,
   });
   final List<Volume> volumes;
   final String currentAid, currentCid;
   final ScrollController scrollController;
   final ValueChanged<Chapter> onSelect;
   final Widget? dragHandle;
-  final bool fullScreen;
   @override
   State<ReaderChapterPanel> createState() => _ReaderChapterPanelState();
 }
@@ -171,7 +92,9 @@ class _ReaderChapterPanelState extends State<ReaderChapterPanel> {
     super.initState();
     _rows = [
       for (final volume in widget.volumes) ...[
-        volume.title,
+        if (volume.title.trim().isNotEmpty &&
+            !(widget.volumes.length == 1 && volume.title.trim() == '目录'))
+          volume.title,
         ...volume.chapters,
       ],
     ];
@@ -202,17 +125,16 @@ class _ReaderChapterPanelState extends State<ReaderChapterPanel> {
       });
     }
     return ClipRRect(
-      borderRadius:
-          widget.fullScreen
-              ? BorderRadius.zero
-              : const BorderRadius.vertical(top: Radius.circular(28)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       child: ColoredBox(
         color: colors.surfaceContainerLow,
         child: SafeArea(
           top: false,
           child: Column(
             children: [
-              if (!widget.fullScreen) ...[
+              if (Theme.of(context).platform == TargetPlatform.android)
+                widget.dragHandle ?? const SizedBox.shrink()
+              else ...[
                 widget.dragHandle ??
                     Padding(
                       padding: const EdgeInsets.only(top: 10),
@@ -285,11 +207,14 @@ class _ReaderChapterPanelState extends State<ReaderChapterPanel> {
                           color:
                               selected
                                   ? colors.secondaryContainer
-                                  : widget.fullScreen
+                                  : Theme.of(context).platform ==
+                                      TargetPlatform.android
                                   ? materialRaisedSurface(colors)
                                   : Colors.transparent,
                           borderRadius: BorderRadius.circular(
-                            widget.fullScreen ? 16 : 12,
+                            Theme.of(context).platform == TargetPlatform.android
+                                ? 16
+                                : 12,
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: ListTile(

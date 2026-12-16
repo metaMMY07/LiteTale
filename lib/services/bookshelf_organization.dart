@@ -18,11 +18,20 @@ class BookshelfFolder {
   final String? sourceName;
   final List<String> books;
 
-  bool accepts(String bookId) =>
-      sourceName == null || sourceOf(bookId).name == sourceName;
+  bool accepts(String bookId) {
+    final name = sourceName;
+    if (name == null) return true;
+    if (bookId.startsWith('comic:')) {
+      return name.startsWith('comics:') &&
+          bookId.startsWith('comic:${name.substring(7)}:');
+    }
+    return !name.startsWith('comics:') && sourceOf(bookId).name == name;
+  }
 
-  bool visibleFor(SourceId? source) =>
-      source == null || sourceName == null || sourceName == source.name;
+  bool visibleFor(SourceId? source, {String? comicSource}) =>
+      (source == null && comicSource == null) ||
+      sourceName == null ||
+      sourceName == (comicSource ?? source?.name);
 
   BookshelfFolder withBooks(Iterable<String> ids) =>
       BookshelfFolder(id: id, title: title, sourceName: sourceName, books: ids);
@@ -99,11 +108,15 @@ class BookshelfOrganization extends ChangeNotifier {
     _rootOrder = List.unmodifiable(order);
   }
 
-  List<String> rootKeys(Iterable<String> bookIds, {SourceId? source}) {
+  List<String> rootKeys(
+    Iterable<String> bookIds, {
+    SourceId? source,
+    String? comicSource,
+  }) {
     final filed = {for (final folder in folders) ...folder.books};
     final visible = {
       for (final folder in folders)
-        if (folder.visibleFor(source)) folder.id,
+        if (folder.visibleFor(source, comicSource: comicSource)) folder.id,
       for (final id in bookIds)
         if (!filed.contains(id)) id,
     };
@@ -114,20 +127,23 @@ class BookshelfOrganization extends ChangeNotifier {
     ];
   }
 
-  Future<void> createFolder(String title, {SourceId? source}) =>
-      _edit((folders, order) {
-        var next = DateTime.now().microsecondsSinceEpoch;
-        while (folders.containsKey('folder:$next')) {
-          next++;
-        }
-        final id = 'folder:$next';
-        folders[id] = BookshelfFolder(
-          id: id,
-          title: _name(title),
-          sourceName: source?.name,
-        );
-        order.insert(0, id);
-      });
+  Future<void> createFolder(
+    String title, {
+    SourceId? source,
+    String? comicSource,
+  }) => _edit((folders, order) {
+    var next = DateTime.now().microsecondsSinceEpoch;
+    while (folders.containsKey('folder:$next')) {
+      next++;
+    }
+    final id = 'folder:$next';
+    folders[id] = BookshelfFolder(
+      id: id,
+      title: _name(title),
+      sourceName: comicSource ?? source?.name,
+    );
+    order.insert(0, id);
+  });
 
   Future<void> renameFolder(String id, String title) => _edit((folders, _) {
     final current = folders[id];

@@ -52,7 +52,7 @@ Future<void> openComicDetail(
 
 Future<void> openComicReader(
   BuildContext context, {
-  required ComicRepository repository,
+  required ComicReaderSource repository,
   required ComicDetail detail,
   required String chapterId,
   int initialPageIndex = 0,

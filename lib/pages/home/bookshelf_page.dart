@@ -51,6 +51,7 @@ enum _ShelfMode { browse, select, reorder }
 typedef _ShelfScope =
     ({
       SourceId? source,
+      String? comicSource,
       String? folder,
       String? group,
       int revision,
@@ -68,15 +69,20 @@ class BookshelfPage extends StatelessWidget {
 }
 
 class _OrganizedBookshelfPage extends StatefulWidget {
-  const _OrganizedBookshelfPage() : folderId = null, initialSource = null;
+  const _OrganizedBookshelfPage()
+    : folderId = null,
+      initialSource = null,
+      initialComicSource = null;
 
   const _OrganizedBookshelfPage.folder({
     required this.folderId,
     required this.initialSource,
+    required this.initialComicSource,
   });
 
   final String? folderId;
   final SourceId? initialSource;
+  final String? initialComicSource;
 
   @override
   State<_OrganizedBookshelfPage> createState() =>
@@ -100,7 +106,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
   void initState() {
     super.initState();
     unawaited(_organization.load());
-    if (widget.folderId == null && widget.initialSource == null) {
+    if (widget.initialSource == null) {
       final comics = ComicWorkspaceController.instance;
       _allComicEntries = comics.peekOpenBookmarks();
       unawaited(_loadAllComics());
@@ -116,7 +122,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
   @override
   void dispose() {
     _search.dispose();
-    if (widget.folderId == null && widget.initialSource == null) {
+    if (widget.initialSource == null) {
       final comics = ComicWorkspaceController.instance;
       bookshelfSelectedSource.removeListener(_onBookshelfSourceChanged);
       sourceRevision.removeListener(_onLibraryOrRepoChanged);
@@ -183,15 +189,14 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         (state.wenku8Enabled && state.status == BookshelfStatus.initial);
     final effectiveValue =
         folderId != null
-            ? (widget.initialSource?.name ?? 'all')
+            ? (widget.initialComicSource ?? widget.initialSource?.name ?? 'all')
             : (saved == 'all' ||
                 sourceEntries.any((e) => e.value == saved) ||
                 stillLoading)
             ? saved
             : 'all';
-    final isAllSources = folderId == null && effectiveValue == 'all';
-    final showingComics =
-        folderId == null && effectiveValue.startsWith('comics:');
+    final isAllSources = effectiveValue == 'all';
+    final showingComics = effectiveValue.startsWith('comics:');
     final SourceId? source =
         folderId != null
             ? widget.initialSource
@@ -213,6 +218,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         !showingComics && state.wenku8Enabled && (source == null || wenku8Only);
     final scope = (
       source: source,
+      comicSource: showingComics ? effectiveValue : null,
       folder: folderId,
       group: wenku8Only ? state.currentCaseId : null,
       revision: sourceRevision.value,
@@ -252,49 +258,37 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                 .where((entry) => entry.sourceValue == effectiveValue)
                 .toList()
             : const <AllComicShelfEntry>[];
+    final comicByKey = {for (final entry in visibleComics) entry.key: entry};
     final ids =
-        showingComics
-            ? const <String>[]
-            : folderId == null
-            ? _organization.rootKeys(books.keys, source: source)
+        folderId == null
+            ? _organization.rootKeys(
+              [...books.keys, ...comicByKey.keys],
+              source: source,
+              comicSource: scope.comicSource,
+            )
             : [
               for (final id in folder?.books ?? const <String>[])
-                if (books.containsKey(id)) id,
+                if (books.containsKey(id) || comicByKey.containsKey(id)) id,
             ];
     final query = editing ? '' : _query.trim().toLowerCase();
     final searching = query.isNotEmpty;
-    // Search the books inside folders too, without changing their membership
-    // or saved order. Editing always uses the complete, unfiltered shelf.
-    final matchingIds =
+    bool matches(String id) {
+      final book = books[id]?.book;
+      final comic = comicByKey[id]?.bookmark.comic;
+      return book != null
+          ? _matchesShelfBook(query, book.title, book.author)
+          : comic != null &&
+              _matchesShelfBook(query, comic.title, comic.authorLabel);
+    }
+
+    final gridIds =
         !searching
             ? ids
             : [
               for (final id in ids)
                 for (final bookId in _organization.folder(id)?.books ?? [id])
-                  if (books[bookId] case final entry?)
-                    if (_matchesShelfBook(
-                      query,
-                      entry.book.title,
-                      entry.book.author,
-                    ))
-                      bookId,
+                  if (matches(bookId)) bookId,
             ];
-    final comicByKey = {for (final entry in visibleComics) entry.key: entry};
-    final comicIds = [
-      for (final entry in visibleComics)
-        if (_matchesShelfBook(
-          query,
-          entry.bookmark.comic.title,
-          entry.bookmark.comic.authorLabel,
-        ))
-          entry.key,
-    ];
-    final gridIds =
-        showingComics
-            ? comicIds
-            : isAllSources && mode != _ShelfMode.reorder
-            ? [...matchingIds, ...comicIds]
-            : matchingIds;
     final selected =
         mode == _ShelfMode.select
             ? gridIds.where(_selection.contains).toSet()
@@ -304,17 +298,28 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
     final selectedFolders = selected
         .difference(selectedBooks)
         .difference(selectedComics);
+    final movable = {...selectedBooks, ...selectedComics};
     final destinations =
-        selectedBooks.isEmpty ||
-                selectedFolders.isNotEmpty ||
-                selectedComics.isNotEmpty
+        movable.isEmpty || selectedFolders.isNotEmpty
             ? const <BookshelfDestination>[]
-            : _destinations(state, scope, selectedBooks);
+            : _destinations(state, scope, movable);
     final editAvailable = _organization.isReady && !_busy;
     final actions = <AppleGlassAction>[
-      if (showingComics)
-        ...[]
-      else if (!editing) ...[
+      if (!editing) ...[
+        if (apple && folderId == null)
+          AppleGlassAction(
+            id: 'local-comics',
+            label: '本地漫画',
+            symbol: 'folder',
+            fallbackIcon: CupertinoIcons.folder,
+            onPressed:
+                () => Navigator.of(context).push(
+                  HorizontalCoverPageRoute(
+                    builder:
+                        (_) => const LocalEpubLibraryPage(startInComics: true),
+                  ),
+                ),
+          ),
         AppleGlassAction(
           id: folderId == null ? 'new-folder' : 'rename-folder',
           label: folderId == null ? '新建文件夹' : '重命名文件夹',
@@ -377,7 +382,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
               apple ? CupertinoIcons.folder : Icons.drive_file_move_outline,
           onPressed:
               editAvailable && destinations.isNotEmpty
-                  ? () => _move(scope, selectedBooks, destinations)
+                  ? () => _move(scope, movable, destinations)
                   : null,
         ),
         AppleGlassAction(
@@ -449,7 +454,11 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         ),
         centerTitle: apple && !editing,
         titleSpacing:
-            !apple && MediaQuery.sizeOf(context).width < 600 ? 12 : null,
+            apple && MediaQuery.sizeOf(context).width < 360
+                ? 4
+                : !apple && MediaQuery.sizeOf(context).width < 600
+                ? 12
+                : null,
         automaticallyImplyLeading: folderId != null,
         leadingWidth: sourceLeading ? sourceLeadingWidth : null,
         leading:
@@ -500,8 +509,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
             if (!editing &&
                 folderId == null &&
                 supportsLocalEpub &&
-                !showingComics)
-              _shelfLocalLibraryButton(context),
+                (!showingComics ||
+                    Theme.of(context).platform == TargetPlatform.android))
+              _shelfLocalLibraryButton(context, comics: showingComics),
             for (final action in actions)
               IconButton(
                 tooltip: action.label,
@@ -554,7 +564,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                   onChanged: (value) => setState(() => _query = value),
                 ),
               ),
-            if (!showingComics && _organization.loadFailed)
+            if (_organization.loadFailed)
               SliverToBoxAdapter(
                 child: _notice('书架文件夹暂时无法读取', _organization.load),
               ),
@@ -624,7 +634,10 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                         () => _organization.reorder(
                           order,
                           folderId: folderId,
-                          allRootKeys: _organization.rootKeys(allBooks.keys),
+                          allRootKeys: _organization.rootKeys([
+                            ...allBooks.keys,
+                            for (final comic in _allComicEntries) comic.key,
+                          ]),
                         ),
                       ),
                   tile: (context, id) {
@@ -707,12 +720,25 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                       );
                     }
                     final tileFolder = _organization.folder(id)!;
-                    final previews =
-                        tileFolder.books
-                            .where(books.containsKey)
-                            .take(4)
-                            .map((bookId) => _shelfCover(books[bookId]!))
-                            .toList();
+                    final previews = <Widget>[
+                      for (final bookId in tileFolder.books
+                          .where(
+                            (id) =>
+                                books.containsKey(id) ||
+                                comicByKey.containsKey(id),
+                          )
+                          .take(4))
+                        if (comicByKey[bookId]?.bookmark.comic
+                            case final comic?)
+                          ComicCoverImage(
+                            url: comic.coverUrl,
+                            config: ComicSourceConfig.forSite(comic.site),
+                            borderRadius: BorderRadius.zero,
+                            preferPaintedSize: true,
+                          )
+                        else
+                          BookshelfBookCover(_shelfCover(books[bookId]!)),
+                    ];
                     return BookshelfTile(
                       title: tileFolder.title,
                       cover: BookshelfFolderCover(previews),
@@ -726,7 +752,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                               ? () => _toggle(id)
                               : editing
                               ? null
-                              : () => _openFolder(tileFolder, source),
+                              : () => _openFolder(tileFolder, scope),
                     );
                   },
                 ),
@@ -790,6 +816,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
   bool _stillCurrent(_ShelfScope scope) =>
       mounted &&
       scope.revision == sourceRevision.value &&
+      (scope.folder != null ||
+          scope.comicSource == null ||
+          scope.comicSource == bookshelfSelectedSource.value) &&
       (scope.account == null ||
           (_cubit.state.wenku8Enabled &&
               scope.account == _cubit.wenku8Scope)) &&
@@ -822,7 +851,11 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
     await _save(
       () =>
           folder == null
-              ? _organization.createFolder(title, source: scope.source)
+              ? _organization.createFolder(
+                title,
+                source: scope.source,
+                comicSource: scope.comicSource,
+              )
               : _organization.renameFolder(folder.id, title),
     );
   }
@@ -836,7 +869,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
       (title: '书架根目录', folderId: null, siteGroupId: null),
     for (final folder in _organization.folders)
       if (folder.id != scope.folder &&
-          folder.visibleFor(scope.source) &&
+          folder.visibleFor(scope.source, comicSource: scope.comicSource) &&
           ids.every(folder.accepts))
         (title: folder.title, folderId: folder.id, siteGroupId: null),
     if (scope.source == SourceId.wenku8 && scope.group != null)
@@ -934,6 +967,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
           // Keep failed comic items selected so the user can retry.
         }
       }
+      if (removedComics.isNotEmpty) {
+        await _organization.removeItems(books: removedComics);
+      }
       if (comics.isNotEmpty) {
         await _loadAllComics();
       }
@@ -952,7 +988,10 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
       entry,
       onError: () => _message('未能移除漫画，请重试。'),
     );
-    if (removed && mounted) await _loadAllComics();
+    if (removed && mounted) {
+      await _save(() => _organization.removeItems(books: {entry.key}));
+      if (mounted) await _loadAllComics();
+    }
   }
 
   Future<void> _openComic(
@@ -999,13 +1038,14 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
     }
   }
 
-  void _openFolder(BookshelfFolder folder, SourceId? source) =>
+  void _openFolder(BookshelfFolder folder, _ShelfScope scope) =>
       Navigator.of(context).push(
         HorizontalCoverPageRoute(
           builder:
               (_) => _OrganizedBookshelfPage.folder(
                 folderId: folder.id,
-                initialSource: source,
+                initialSource: scope.source,
+                initialComicSource: scope.comicSource,
               ),
         ),
       );
@@ -1620,9 +1660,12 @@ class _ShelfSearchFieldState extends State<_ShelfSearchField> {
                 )
                 : const Icon(Icons.search_rounded),
         hintText: '查找书名、作者',
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(28)),
-        ),
+        border:
+            usesMaterialYou
+                ? null
+                : const OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(28)),
+                ),
         suffixIcon:
             widget.controller.text.isEmpty
                 ? null
@@ -1645,9 +1688,16 @@ Future<void> _showShelfCapacity(BuildContext context, String tip) =>
     showAdaptiveDialog<void>(
       context: context,
       builder:
-          (_) => AlertDialog.adaptive(
+          (dialogContext) => AlertDialog.adaptive(
             title: const Text('书架容量'),
             content: Text(tip),
+            actions: [
+              if (usesMaterialYou)
+                AppButton.text(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('知道了'),
+                ),
+            ],
           ),
     );
 

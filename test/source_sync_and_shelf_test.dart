@@ -1058,8 +1058,69 @@ void main() {
           await tester.pumpAndSettle();
           final grid = tester.widget<BookshelfGrid>(find.byType(BookshelfGrid));
           expect(grid.reordering, isTrue);
-          expect(grid.ids, originalOrder);
+          expect(grid.ids, [...originalOrder, 'comic:copy:search-comic']);
           await tester.tap(find.byTooltip('退出编辑'));
+          await tester.pumpAndSettle();
+        }
+        if (style != 'classic') {
+          Future<void> press(Finder finder) async {
+            await tester.tap(finder);
+            await tester.pumpAndSettle();
+          }
+
+          await press(find.byTooltip('编辑书架'));
+          await press(find.text('星空漫画'));
+          await press(find.byTooltip('移动所选书籍'));
+          await press(find.widgetWithText(ListTile, '小说文件夹'));
+          expect(organization.folder(folderId)!.books, [
+            'bili:search',
+            'comic:copy:search-comic',
+          ]);
+          await press(find.byTooltip('退出编辑'));
+          expect(find.text('星空漫画'), findsNothing);
+          await press(find.text('小说文件夹'));
+          expect(find.text('星空漫画'), findsOneWidget);
+          await press(find.byTooltip('编辑书架'));
+          await press(find.text('星空漫画'));
+          await press(find.byTooltip('移动所选书籍'));
+          await press(find.widgetWithText(ListTile, '书架根目录'));
+          await press(find.byTooltip('退出编辑'));
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.text('星空漫画'), findsOneWidget);
+          await api.selectBookshelfSource('comics:copy');
+          await tester.pumpAndSettle();
+          await press(find.byTooltip('新建文件夹'));
+          await tester.enterText(
+            find.byWidgetPredicate(
+              (w) => w is TextField && w.decoration?.hintText == '请输入文件夹名称',
+            ),
+            '漫画收藏',
+          );
+          await tester.pump();
+          await press(find.text('创建文件夹'));
+          expect(
+            organization.folders
+                .firstWhere((e) => e.title == '漫画收藏')
+                .sourceName,
+            'comics:copy',
+          );
+          await press(find.byTooltip('编辑书架'));
+          await press(find.text('星空漫画'));
+          await press(find.byTooltip('移动所选书籍'));
+          await press(find.widgetWithText(ListTile, '漫画收藏'));
+          await press(find.byTooltip('退出编辑'));
+          await press(find.text('漫画收藏'));
+          expect(find.text('星空漫画'), findsOneWidget);
+          expect(find.text('星空小说'), findsNothing);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await organization.removeItems(
+            folderIds: {
+              organization.folders.firstWhere((e) => e.title == '漫画收藏').id,
+            },
+          );
+          await api.selectBookshelfSource('all');
           await tester.pumpAndSettle();
         }
         await query('星空');

@@ -131,7 +131,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('本地书籍'), findsOneWidget);
-    expect(find.text('导入 EPUB'), findsOneWidget);
+    expect(find.text('导入书籍'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

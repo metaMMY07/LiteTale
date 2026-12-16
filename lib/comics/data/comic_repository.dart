@@ -3,6 +3,7 @@ import 'package:wild/comics/data/comic_account_service.dart';
 import 'package:wild/comics/data/comic_api.dart';
 import 'package:wild/comics/data/comic_image_repository.dart';
 import 'package:wild/comics/domain/comic_account.dart';
+import 'package:wild/comics/domain/comic_reader_source.dart';
 import 'package:wild/comics/domain/comic_comments.dart';
 import 'package:wild/comics/domain/comic_library.dart';
 import 'package:wild/comics/domain/comic_models.dart';
@@ -15,7 +16,7 @@ import 'package:wild/services/source_cache_store.dart';
 
 /// The core service Neon binds to. Every method returns real network or local
 /// state; there are no UI-only stubs.
-class ComicRepository {
+class ComicRepository with ComicReaderSource {
   ComicRepository({
     required this.config,
     required this.transport,
@@ -571,6 +572,7 @@ class ComicRepository {
     return false;
   }
 
+  @override
   Future<ComicChapterContent> chapter(
     String comicId,
     String chapterId, {
@@ -693,6 +695,7 @@ class ComicRepository {
     );
   }
 
+  @override
   Future<ComicImageBytes> image(ComicImage page, {bool forceRefresh = false}) =>
       images.load(page, forceRefresh: forceRefresh);
 
@@ -718,13 +721,16 @@ class ComicRepository {
     return library.bookmarkFor(comicId) != null;
   }
 
+  @override
   bool isPageBookmarked(String comicId, String chapterId, int pageIndex) =>
       library.pageBookmarkFor(config.site, comicId, chapterId, pageIndex) !=
       null;
 
+  @override
   List<ComicPageBookmark> pageBookmarks(String comicId) =>
       library.pageBookmarksFor(config.site, comicId);
 
+  @override
   Future<bool> togglePageBookmark(ComicProgress location) =>
       library.togglePageBookmark(location);
 
@@ -732,33 +738,9 @@ class ComicRepository {
   List<ComicProgress> get history => library.history;
   ComicProgress? get continueReading => library.continueReading;
 
+  @override
   Future<void> saveProgress(ComicProgress progress) =>
       library.recordProgress(progress);
-
-  /// Builds the exact local progress record from a loaded detail/chapter. UI
-  /// should call this only after a real page change so source/account switches
-  /// cannot write a stale page.
-  ComicProgress progressFor({
-    required ComicDetail detail,
-    required ComicChapterContent content,
-    required int pageIndex,
-  }) {
-    final count = content.pages.length;
-    final safeIndex = count <= 0 ? pageIndex : pageIndex.clamp(0, count - 1);
-    return ComicProgress(
-      site: detail.comic.site,
-      comicId: detail.comic.pathWord,
-      comicTitle: detail.comic.title,
-      coverUrl: detail.comic.coverUrl,
-      chapterId: content.chapter.id,
-      chapterName: content.chapter.name,
-      groupId: content.chapter.groupId,
-      pageIndex: safeIndex,
-      pageCount: count,
-      updatedAt: DateTime.now(),
-      isLong: content.isLong,
-    );
-  }
 
   Future<void> removeBookmark(String comicId) async {
     await library.removeBookmark(comicId);

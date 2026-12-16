@@ -283,18 +283,37 @@ class _LoginPageState extends State<LoginPage> {
                                 state.checkcode!.isEmpty) {
                               return _buildRetryButton(context);
                             }
-                            return GestureDetector(
-                              onTap:
-                                  state.status == AuthStatus.loading
-                                      ? null
-                                      : _refreshCaptcha,
-                              child: Image.memory(
-                                state.checkcode!,
-                                width: 200,
-                                height: 50,
-                                fit: BoxFit.contain,
-                                errorBuilder:
-                                    (_, __, ___) => _buildRetryButton(context),
+                            return Center(
+                              child: Material(
+                                color:
+                                    Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(
+                                  materialInnerRadius,
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap:
+                                      state.status == AuthStatus.loading
+                                          ? null
+                                          : _refreshCaptcha,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    child: Image.memory(
+                                      state.checkcode!,
+                                      width: 200,
+                                      height: 50,
+                                      fit: BoxFit.contain,
+                                      errorBuilder:
+                                          (_, __, ___) =>
+                                              _buildRetryButton(context),
+                                    ),
+                                  ),
+                                ),
                               ),
                             );
                           case CheckcodeStatus.error:
@@ -385,16 +404,40 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildRetryButton(BuildContext context) {
-    return InkWell(
-      onTap: _refreshCaptcha,
-      child: Container(
-        width: 200,
-        height: 50,
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey),
-          borderRadius: BorderRadius.circular(4),
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: Material(
+        color: colors.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(materialInnerRadius),
+          side: BorderSide(color: colors.outlineVariant),
         ),
-        child: const Center(child: Text('验证码未加载 · 点此刷新')),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _refreshCaptcha,
+          child: SizedBox(
+            width: 220,
+            height: 52,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.refresh_rounded,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '验证码未加载 · 点此刷新',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

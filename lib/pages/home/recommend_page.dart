@@ -20,6 +20,7 @@ import 'package:wild/services/bili_browser.dart';
 import 'package:wild/services/huanmeng_api_session.dart';
 import 'package:wild/sources/huanmeng_source.dart';
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/utils/wenku8_network_error.dart';
 import 'package:wild/sources/rule_source_registry.dart';
 import 'package:wild/pages/search_page.dart';
@@ -108,7 +109,7 @@ class RecommendPage extends StatelessWidget {
                   RuleSourceRegistry
                       .instance[activeSource.value.ruleId]
                       ?.definition;
-              if (usesAppleGlass &&
+              if ((usesAppleGlass || usesMaterialYou) &&
                   rule != null &&
                   !rule.capabilities.discover &&
                   rule.capabilities.search) {

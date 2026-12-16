@@ -986,6 +986,8 @@ class AppChip extends StatelessWidget {
         avatar: avatar,
         backgroundColor: backgroundColor,
         padding: padding,
+        shape: capsule ? const StadiumBorder() : null,
+        side: capsule ? BorderSide.none : null,
       );
     }
     final colors = Theme.of(context).colorScheme;
@@ -1030,6 +1032,113 @@ class AppCheckbox extends StatelessWidget {
       usesAppleGlass
           ? CupertinoCheckbox(value: value, onChanged: onChanged)
           : Checkbox(value: value, onChanged: onChanged);
+}
+
+/// Shared expressive empty/placeholder view that upgrades Android Material You
+/// empty states with a tonal icon container while staying overflow-safe in
+/// short/landscape viewports and keeping exact text labels for widget finders.
+class AppEmptyState extends StatelessWidget {
+  const AppEmptyState({
+    super.key,
+    required this.icon,
+    required this.message,
+    this.subtitle,
+    this.action,
+  });
+
+  final IconData icon;
+  final String message;
+  final String? subtitle;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    if (!usesMaterialYou) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              if (subtitle != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  subtitle!,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              if (action != null) ...[const SizedBox(height: 16), action!],
+            ],
+          ),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.hasBoundedHeight && constraints.maxHeight < 180;
+        return Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: compact ? 8 : 24,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!compact) ...[
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: colors.secondaryContainer.withValues(
+                          alpha: 0.78,
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          materialControlRadius,
+                        ),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 30,
+                        color: colors.onSecondaryContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle!,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (action != null) ...[const SizedBox(height: 16), action!],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 Future<T?> showAppBottomSheet<T>({

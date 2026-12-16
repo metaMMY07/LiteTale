@@ -35,7 +35,7 @@ import 'package:wild/widgets/reader_curl_setting.dart';
 import 'package:wild/widgets/reader_settings_binding.dart';
 import 'package:wild/widgets/reader_draggable_sheet.dart';
 
-enum _ReaderSheetSelection { marks, reloadChapter }
+enum _ReaderSheetSelection { marks, reloadChapter, speech }
 
 Future<bool> showReaderSettingsPanel(
   BuildContext context, {
@@ -44,6 +44,7 @@ Future<bool> showReaderSettingsPanel(
   bool localEpub = false,
   AutoScrollConfigCubit? autoScroll,
   bool includeMarks = false,
+  ({bool visible, VoidCallback? open})? speech,
   SettingsPreferencesCubit? footerPreferences,
 }) async {
   final canReloadChapter = onReloadChapter != null && !localEpub;
@@ -103,6 +104,10 @@ Future<bool> showReaderSettingsPanel(
             localEpub: localEpub,
             autoScroll: autoScroll,
             includeMarks: includeMarks,
+            speech:
+                Theme.of(context).platform == TargetPlatform.android
+                    ? speech
+                    : null,
             includeReloadChapter: canReloadChapter,
             footerPreferences: footerPreferences,
           ),
@@ -116,17 +121,14 @@ Future<bool> showReaderSettingsPanel(
       builder: (_) => Material(type: MaterialType.transparency, child: panel),
     );
   } else {
-    selection = await showModalBottomSheet<_ReaderSheetSelection>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      showDragHandle: false,
-      enableDrag: Theme.of(context).platform != TargetPlatform.android,
-      elevation: 0,
-      useSafeArea: true,
-      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
-      builder: (_) => panel,
+    selection = await showReaderMaterialSheet<_ReaderSheetSelection>(
+      context,
+      panel,
     );
+  }
+  if (selection == _ReaderSheetSelection.speech && context.mounted) {
+    speech?.open?.call();
+    return false;
   }
   if (canReloadChapter && selection == _ReaderSheetSelection.reloadChapter) {
     if (context.mounted && ModalRoute.of(context)?.isCurrent != false) {
@@ -147,6 +149,7 @@ class ReaderSettingsPanel extends StatelessWidget {
     this.autoScroll,
     this.dragHandle,
     this.includeMarks = false,
+    this.speech,
     this.includeReloadChapter = false,
     this.footerPreferences,
     this.section,
@@ -157,6 +160,7 @@ class ReaderSettingsPanel extends StatelessWidget {
   final AutoScrollConfigCubit? autoScroll;
   final Widget? dragHandle;
   final bool includeMarks;
+  final ({bool visible, VoidCallback? open})? speech;
   final bool includeReloadChapter;
   final SettingsPreferencesCubit? footerPreferences;
   final ReaderSettingsSection? section;
@@ -574,7 +578,9 @@ class ReaderSettingsPanel extends StatelessWidget {
                 ),
               ),
         if (includeAll &&
-            (includeMarks || (includeReloadChapter && !localEpub)))
+            (includeMarks ||
+                speech?.visible == true ||
+                (includeReloadChapter && !localEpub)))
           ReaderSettingGroup(
             children: [
               if (includeMarks)
@@ -603,6 +609,24 @@ class ReaderSettingsPanel extends StatelessWidget {
                             _ReaderSheetSelection.marks,
                           ),
                     ),
+              if (speech?.visible == true)
+                ListTile(
+                  key: const ValueKey('reader-settings-speech'),
+                  leading: Icon(
+                    Icons.headphones_outlined,
+                    color: colors.primary,
+                  ),
+                  title: const Text('听书'),
+                  enabled: speech?.open != null,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap:
+                      speech?.open == null
+                          ? null
+                          : () => Navigator.pop(
+                            context,
+                            _ReaderSheetSelection.speech,
+                          ),
+                ),
               if (includeReloadChapter && !localEpub)
                 usesAppleGlass
                     ? IosSettingsRow(

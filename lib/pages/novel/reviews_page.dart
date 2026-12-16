@@ -7,6 +7,7 @@ import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart' as api;
 import 'package:wild/settings/settings_widgets.dart' show settingsAppBar;
 import 'package:wild/theme/horizontal_page_transitions.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart' show usesAppleGlass;
 import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
@@ -304,8 +305,11 @@ class _ReviewsPageState extends State<ReviewsPage> {
                         _notice == null &&
                         _error == null)
                       const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(child: Text('暂无评论')),
+                        padding: EdgeInsets.symmetric(vertical: 28),
+                        child: AppEmptyState(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          message: '暂无评论',
+                        ),
                       ),
                     for (final comment in _items)
                       _CommentTile(
@@ -504,10 +508,16 @@ class _CommentTileState extends State<_CommentTile> {
                           margin: const EdgeInsets.only(top: 8),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.05,
+                            color:
+                                usesMaterialYou
+                                    ? theme.colorScheme.surfaceContainerHighest
+                                        .withValues(alpha: 0.55)
+                                    : theme.colorScheme.onSurface.withValues(
+                                      alpha: 0.05,
+                                    ),
+                            borderRadius: BorderRadius.circular(
+                              usesMaterialYou ? materialInnerRadius : 12,
                             ),
-                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

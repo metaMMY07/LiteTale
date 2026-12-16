@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:wild/theme/ios_dock_insets.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/apple_reader_panel.dart';
 import 'package:wild/widgets/bookshelf_tile.dart';
@@ -197,10 +198,13 @@ class _FolderNameFieldState extends State<_FolderNameField> {
             hintText: '请输入文件夹名称',
             filled: true,
             fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-            border: OutlineInputBorder(
-              borderSide: BorderSide.none,
-              borderRadius: BorderRadius.circular(14),
-            ),
+            border:
+                usesMaterialYou
+                    ? null
+                    : OutlineInputBorder(
+                      borderSide: BorderSide.none,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
           ),
         ),
         const SizedBox(height: 10),

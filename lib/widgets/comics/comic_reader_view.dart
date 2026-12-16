@@ -34,7 +34,7 @@ class ComicReaderView extends StatefulWidget {
   final Map<int, ComicPageImageState> pageStates;
   final int currentPage;
   final ComicReaderMode mode;
-  final SourceVerificationBroker broker;
+  final SourceVerificationBroker? broker;
   final ValueChanged<int> onPageChanged;
   final Future<void> Function(int index) onRetryPage;
   final VoidCallback onToggleMenu;
@@ -447,7 +447,7 @@ class _ZoomableSinglePage extends StatefulWidget {
   final int index;
   final int total;
   final ComicPageImageState? state;
-  final SourceVerificationBroker broker;
+  final SourceVerificationBroker? broker;
   final Future<void> Function() onRetry;
   final ValueChanged<Offset> onSingleTap;
   final ValueChanged<bool> onZoomChanged;
@@ -748,7 +748,7 @@ class _ComicPageTile extends StatefulWidget {
   final int index;
   final int total;
   final ComicPageImageState? state;
-  final SourceVerificationBroker broker;
+  final SourceVerificationBroker? broker;
   final bool verticalStrip;
   final Future<void> Function() onRetry;
   final ValueChanged<bool> onZoomChanged;
@@ -781,7 +781,7 @@ class _ComicPageTileState extends State<_ComicPageTile> {
 
   ComicPageImageState? get state => widget.state;
   bool get verticalStrip => widget.verticalStrip;
-  SourceVerificationBroker get broker => widget.broker;
+  SourceVerificationBroker? get broker => widget.broker;
   Future<void> Function() get onRetry => widget.onRetry;
   int get index => widget.index;
   int get total => widget.total;

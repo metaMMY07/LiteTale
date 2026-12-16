@@ -167,7 +167,10 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
 
             final Widget content;
             if (state.query.isEmpty) {
-              content = const Center(child: Text('输入漫画名或作者进行搜索'));
+              content = const AppEmptyState(
+                icon: Icons.manage_search_rounded,
+                message: '输入漫画名或作者进行搜索',
+              );
             } else if (state.loading && state.items.isEmpty) {
               content = const CenteredLoadingIndicator();
             } else if (state.error != null && state.items.isEmpty) {
@@ -182,7 +185,10 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
                 ),
               );
             } else if (state.items.isEmpty) {
-              content = const Center(child: Text('未找到相关漫画'));
+              content = const AppEmptyState(
+                icon: Icons.search_off_rounded,
+                message: '未找到相关漫画',
+              );
             } else {
               content = CustomScrollView(
                 controller: _scrollController,

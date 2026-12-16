@@ -49,6 +49,7 @@ class _ReaderSpeechScopeState extends State<ReaderSpeechScope>
   }
 
   Future<void> _open() async {
+    if (!mounted) return;
     final chapter = widget.chapter;
     final route = ModalRoute.of(context);
     final navigator = Navigator.of(context);

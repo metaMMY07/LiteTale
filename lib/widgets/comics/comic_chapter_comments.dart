@@ -232,7 +232,10 @@ class ComicChapterCommentsPanel extends StatelessWidget {
     if (state.items.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: Text('这一话还没有评论')),
+        child: AppEmptyState(
+          icon: Icons.chat_bubble_outline_rounded,
+          message: '这一话还没有评论',
+        ),
       );
     }
     return state.hasMore
@@ -340,7 +343,7 @@ class ComicChapterCommentsPanel extends StatelessWidget {
                       AppIconButton(
                         key: const ValueKey('comic-comments-close'),
                         tooltip: '关闭评论',
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.maybePop(context),
                       ),
                   ],

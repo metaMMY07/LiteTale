@@ -26,7 +26,7 @@ class ComicReaderPage extends StatefulWidget {
     this.chapters = const [],
   });
 
-  final ComicRepository repository;
+  final ComicReaderSource repository;
   final ComicDetail detail;
   final String initialChapterId;
   final int initialPageIndex;
@@ -38,6 +38,10 @@ class ComicReaderPage extends StatefulWidget {
 
 class _ComicReaderPageState extends State<ComicReaderPage> {
   late final ComicReaderCubit _cubit;
+  ComicRepository? get _online =>
+      widget.repository is ComicRepository
+          ? widget.repository as ComicRepository
+          : null;
   final _readerViewKey = GlobalKey<ComicReaderViewState>();
   bool _menuVisible = true;
   bool _bookmarkBusy = false;
@@ -47,7 +51,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   @override
   void initState() {
     super.initState();
-    widget.repository.retain();
+    _online?.retain();
     ComicWorkspaceController.instance.readerSettings.addListener(
       _syncScreenPreference,
     );
@@ -58,7 +62,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       initialChapterId: widget.initialChapterId,
       initialPageIndex: widget.initialPageIndex,
       chaptersFallback: widget.chapters,
-      onProgressSaved: ComicWorkspaceController.instance.notifyLibraryChanged,
+      onProgressSaved:
+          _online == null
+              ? null
+              : ComicWorkspaceController.instance.notifyLibraryChanged,
     )..loadChapter();
   }
 
@@ -70,7 +77,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     unawaited(setKeepScreenUpOnComics(false));
     unawaited(_commentsSubscription?.cancel());
     unawaited(_comments?.close());
-    unawaited(_cubit.close().whenComplete(widget.repository.release));
+    final online = _online;
+    unawaited(_cubit.close().whenComplete(() => online?.release()));
     super.dispose();
   }
 
@@ -121,7 +129,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   }
 
   void _syncComments(ComicReaderState state) {
-    if (!widget.repository.api.supportsChapterComments) return;
+    final online = _online;
+    if (online == null || !online.api.supportsChapterComments) return;
     final chapterId = state.content?.chapter.id;
     if (_comments?.chapterId == chapterId) return;
     unawaited(_commentsSubscription?.cancel());
@@ -131,7 +140,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     if (chapterId == null) return;
     final comments =
         _comments = ComicCommentsCubit(
-          repository: widget.repository,
+          repository: online,
           comicId: widget.detail.comic.pathWord,
           chapterId: chapterId,
         );
@@ -164,7 +173,9 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     setState(() => _bookmarkBusy = true);
     try {
       final saved = await widget.repository.togglePageBookmark(location);
-      ComicWorkspaceController.instance.notifyLibraryChanged();
+      if (_online != null) {
+        ComicWorkspaceController.instance.notifyLibraryChanged();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -255,9 +266,11 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                             padding: const EdgeInsets.all(24),
                             child: SourceAccessRecoveryCard(
                               error: state.error,
-                              broker: widget.repository.verification,
+                              broker: _online?.verification,
                               fallbackWebsiteUrl:
-                                  '${widget.repository.config.webBase}/h5/details/comic/${Uri.encodeComponent(widget.detail.comic.pathWord)}',
+                                  _online == null
+                                      ? null
+                                      : '${_online!.config.webBase}/h5/details/comic/${Uri.encodeComponent(widget.detail.comic.pathWord)}',
                               onRetry: () => _cubit.loadChapter(refresh: true),
                             ),
                           ),
@@ -271,7 +284,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                             pageStates: state.pages,
                             currentPage: state.pageIndex,
                             mode: readerSettings.mode,
-                            broker: widget.repository.verification,
+                            broker: _online?.verification,
                             hasPreviousChapter: prevId.isNotEmpty,
                             hasNextChapter: nextId.isNotEmpty,
                             onPageChanged:
@@ -349,7 +362,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                               onNextChapter: () => unawaited(_switchTo(nextId)),
                               onCatalog: () => unawaited(_openCatalog(state)),
                               onComments:
-                                  widget.repository.api.supportsChapterComments
+                                  _online?.api.supportsChapterComments == true
                                       ? () => unawaited(_openComments(state))
                                       : null,
                               onSettings: () => unawaited(_openSettings()),

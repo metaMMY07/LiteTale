@@ -64,6 +64,8 @@ class ParsedEpubBook {
     this.coverAssetName,
     this.warnings = const [],
     this.artworkNeedsRetry = false,
+    this.format = 'epub',
+    this.pdfPages = 0,
   });
   final String digest, title, author, description, language;
   final List<String> subjects;
@@ -74,6 +76,8 @@ class ParsedEpubBook {
   final String? coverAssetName;
   final List<String> warnings;
   final bool artworkNeedsRetry;
+  final String format;
+  final int pdfPages;
 }
 
 class LocalEpubChapter {
@@ -102,16 +106,18 @@ class LocalEpubBook {
     required this.assetNames,
     this.coverAssetName,
     this.warnings = const [],
+    this.format = 'epub',
     this.formatVersion = 1,
     this.styleRevision = 1,
   });
   final String digest, title, author, description, language, fileName;
   final int importedAtMs;
+  final String format;
   final int formatVersion;
   final int styleRevision;
   bool get needsStyleUpgrade =>
       formatVersion < 3 || styleRevision < currentEpubStyleRevision;
-  bool get hasPublication => formatVersion >= 3;
+  bool get hasPublication => format == 'epub' && formatVersion >= 3;
   final List<String> subjects;
   final List<LocalEpubChapter> chapters;
   final List<String> assetNames;

@@ -2,6 +2,7 @@ import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/sources/shelf_session.dart';
 import 'package:wild/sources/source_api.dart' show clearShelfSessionCache;
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
 
 /// Native provider login; only the returned refresh token is retained.
@@ -68,11 +69,28 @@ class _ShelfLoginPageState extends State<ShelfLoginPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.auto_stories_rounded,
-                  size: 56,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                if (usesMaterialYou)
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Icon(
+                        Icons.auto_stories_rounded,
+                        size: 36,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    Icons.auto_stories_rounded,
+                    size: 56,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 const SizedBox(height: 20),
                 Text(
                   '轻书架账号',
@@ -131,20 +149,64 @@ class _ShelfLoginPageState extends State<ShelfLoginPage> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
-                    child: Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                    child:
+                        usesMaterialYou
+                            ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    Theme.of(
+                                      context,
+                                    ).colorScheme.errorContainer,
+                                borderRadius: BorderRadius.circular(
+                                  materialInnerRadius,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline_rounded,
+                                    size: 18,
+                                    color:
+                                        Theme.of(
+                                          context,
+                                        ).colorScheme.onErrorContainer,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _error!,
+                                      style: TextStyle(
+                                        color:
+                                            Theme.of(
+                                              context,
+                                            ).colorScheme.onErrorContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                            : Text(
+                              _error!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
                   ),
                 const SizedBox(height: 24),
                 AppButton.filled(
                   onPressed: _busy ? null : _submit,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: Text(_busy ? '正在登录…' : '登录'),
-                  ),
+                  child:
+                      usesMaterialYou
+                          ? Text(_busy ? '正在登录…' : '登录')
+                          : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Text(_busy ? '正在登录…' : '登录'),
+                          ),
                 ),
               ],
             ),

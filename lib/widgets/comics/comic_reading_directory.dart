@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/settings/settings_widgets.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/apple_reader_panel.dart';
 import 'package:wild/widgets/comics/comic_reader_menus.dart';
@@ -91,38 +92,88 @@ Future<ComicReadingLocation?> showComicReadingDirectory(
     transitionDuration: animate ? readerPanelSlideDuration : Duration.zero,
     reverseTransitionDuration:
         animate ? readerPanelSlideDuration : Duration.zero,
-    pageBuilder:
-        (context, _, _) => IosTopBarScaffold(
-          appBar: settingsAppBar(context, '目录与书签'),
-          body: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 24),
-            itemCount: markRows.length + chapterRows.length + 2,
-            itemBuilder: (context, index) {
-              if (index == 0 || index == markRows.length + 1) {
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    index == 0 ? '页书签' : '目录',
-                    style: Theme.of(context).textTheme.titleSmall,
+    pageBuilder: (context, _, _) {
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      return IosTopBarScaffold(
+        backgroundColor:
+            usesMaterialYou ? colors.surfaceContainerLow : null,
+        appBar: settingsAppBar(context, '目录与书签'),
+        body: ListView.builder(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+          itemCount: markRows.length + chapterRows.length + 2,
+          itemBuilder: (context, index) {
+            if (index == 0 || index == markRows.length + 1) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
+                child: Text(
+                  index == 0 ? '页书签' : '目录',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: usesMaterialYou ? colors.primary : null,
+                    fontWeight:
+                        usesMaterialYou ? FontWeight.w700 : FontWeight.w600,
                   ),
-                );
-              }
-              final row =
-                  index <= markRows.length
-                      ? markRows[index - 1]
-                      : chapterRows[index - markRows.length - 2];
+                ),
+              );
+            }
+            final isMark = index <= markRows.length;
+            final row =
+                isMark
+                    ? markRows[index - 1]
+                    : chapterRows[index - markRows.length - 2];
+            final selected = row['value'] == true;
+            if (!usesMaterialYou) {
               return ListTile(
                 title: Text(row['title'] as String),
-                selected: row['value'] == true,
-                leading:
-                    index <= markRows.length
-                        ? const Icon(Icons.bookmark)
-                        : null,
+                selected: selected,
+                leading: isMark ? const Icon(Icons.bookmark) : null,
                 onTap: () => Navigator.pop(context, byId[row['id']]),
               );
-            },
-          ),
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Material(
+                color:
+                    selected
+                        ? colors.secondaryContainer
+                        : materialRaisedSurface(colors),
+                borderRadius: BorderRadius.circular(materialInnerRadius),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  title: Text(
+                    row['title'] as String,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  selected: selected,
+                  selectedColor: colors.onSecondaryContainer,
+                  tileColor: Colors.transparent,
+                  selectedTileColor: Colors.transparent,
+                  leading:
+                      isMark
+                          ? Icon(
+                            Icons.bookmark_rounded,
+                            color:
+                                selected
+                                    ? colors.onSecondaryContainer
+                                    : colors.primary,
+                          )
+                          : null,
+                  trailing:
+                      selected
+                          ? Icon(
+                            Icons.check_rounded,
+                            color: colors.onSecondaryContainer,
+                          )
+                          : null,
+                  onTap: () => Navigator.pop(context, byId[row['id']]),
+                ),
+              ),
+            );
+          },
         ),
+      );
+    },
     transitionsBuilder:
         (_, animation, _, child) =>
             animate

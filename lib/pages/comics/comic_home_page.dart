@@ -197,7 +197,9 @@ class _ComicHomePageState extends State<ComicHomePage>
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       child: Material(
         color: materialRaisedSurface(colors),
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(
+          side: BorderSide(color: materialTonalOutline(colors)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: tabs,
       ),
@@ -285,19 +287,22 @@ class _ComicHomePageState extends State<ComicHomePage>
                   title: Text(usesMaterialYou ? '发现' : '漫画'),
                   actions: [
                     if (usesMaterialYou)
-                      IconButton(
-                        key: _themeButtonKey,
-                        style: IconButton.styleFrom(
-                          backgroundColor: colors.surfaceContainer,
-                          foregroundColor: colors.onSurfaceVariant,
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: IconButton(
+                          key: _themeButtonKey,
+                          style: IconButton.styleFrom(
+                            backgroundColor: colors.surfaceContainer,
+                            foregroundColor: colors.onSurfaceVariant,
+                          ),
+                          icon: Icon(
+                            dark
+                                ? Icons.light_mode_rounded
+                                : Icons.dark_mode_rounded,
+                          ),
+                          tooltip: dark ? '切换浅色模式' : '切换深色模式',
+                          onPressed: () => unawaited(_switchTheme()),
                         ),
-                        icon: Icon(
-                          dark
-                              ? Icons.light_mode_rounded
-                              : Icons.dark_mode_rounded,
-                        ),
-                        tooltip: dark ? '切换浅色模式' : '切换深色模式',
-                        onPressed: () => unawaited(_switchTheme()),
                       )
                     else
                       AppIconButton(
@@ -512,8 +517,11 @@ class _ComicRecommendTab extends StatelessWidget {
                   )
               else if (feed.sections.isNotEmpty)
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(child: Text('暂无推荐内容')),
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: AppEmptyState(
+                    icon: Icons.explore_outlined,
+                    message: '暂无推荐内容',
+                  ),
                 )
               else ...[
                 if (feed.recommendations.isNotEmpty)
@@ -582,7 +590,9 @@ class _ComicRecommendTab extends StatelessWidget {
                           height: 44,
                           child: ComicCoverImage(
                             url: topic.coverUrl,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(
+                              usesMaterialYou ? materialCompactRadius : 8,
+                            ),
                           ),
                         ),
                         title: Text(topic.title),
@@ -605,8 +615,11 @@ class _ComicRecommendTab extends StatelessWidget {
                 ],
                 if (!hasLegacy)
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Center(child: Text('暂无推荐内容')),
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: AppEmptyState(
+                      icon: Icons.explore_outlined,
+                      message: '暂无推荐内容',
+                    ),
                   ),
               ],
             ],

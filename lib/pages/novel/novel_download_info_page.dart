@@ -12,6 +12,7 @@ import 'package:wild/services/reading_progress.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:wild/theme/app_fonts.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
 
 class NovelDownloadInfoPage extends StatelessWidget {
@@ -33,7 +34,8 @@ class NovelDownloadInfoPage extends StatelessWidget {
                   return const SizedBox.shrink();
                 }
                 return AppIconButton(
-                  icon: const Icon(Icons.delete_outline),
+                  tooltip: '删除下载',
+                  icon: const Icon(Icons.delete_outline_rounded),
                   onPressed: () async {
                     final confirmed = await showAdaptiveDialog<bool>(
                       context: context,
@@ -74,18 +76,28 @@ class NovelDownloadInfoPage extends StatelessWidget {
             }
             if (state is NovelDownloadInfoError) {
               return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(state.message),
-                    const SizedBox(height: 16),
-                    AppButton.elevated(
-                      onPressed: () {
-                        context.read<NovelDownloadInfoCubit>().load();
-                      },
-                      child: const Text('重试'),
-                    ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(state.message, textAlign: TextAlign.center),
+                      const SizedBox(height: 16),
+                      usesMaterialYou
+                          ? AppButton.tonal(
+                            onPressed: () {
+                              context.read<NovelDownloadInfoCubit>().load();
+                            },
+                            child: const Text('重试'),
+                          )
+                          : AppButton.elevated(
+                            onPressed: () {
+                              context.read<NovelDownloadInfoCubit>().load();
+                            },
+                            child: const Text('重试'),
+                          ),
+                    ],
+                  ),
                 ),
               );
             }
@@ -179,27 +191,64 @@ class _NovelDownloadInfoContent extends StatelessWidget {
               horizontal: 16.0,
               vertical: 8.0,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _StatItem(
-                  icon: Icons.update,
-                  label: '更新',
-                  value: download.finUpdate,
-                ),
-                _StatItem(
-                  icon: Icons.local_fire_department,
-                  label: '热度',
-                  value: download.trending,
-                ),
-                _StatItem(
-                  icon: Icons.download,
-                  label: '下载进度',
-                  value:
-                      '${download.downloadChapterCount}/${download.chooseChapterCount}',
-                ),
-              ],
-            ),
+            child:
+                usesMaterialYou
+                    ? Material(
+                      color: materialRaisedSurface(
+                        Theme.of(context).colorScheme,
+                      ),
+                      borderRadius: BorderRadius.circular(
+                        materialControlRadius,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _StatItem(
+                              icon: Icons.update_rounded,
+                              label: '更新',
+                              value: download.finUpdate,
+                            ),
+                            _StatItem(
+                              icon: Icons.local_fire_department_rounded,
+                              label: '热度',
+                              value: download.trending,
+                            ),
+                            _StatItem(
+                              icon: Icons.download_done_rounded,
+                              label: '下载进度',
+                              value:
+                                  '${download.downloadChapterCount}/${download.chooseChapterCount}',
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                    : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _StatItem(
+                          icon: Icons.update,
+                          label: '更新',
+                          value: download.finUpdate,
+                        ),
+                        _StatItem(
+                          icon: Icons.local_fire_department,
+                          label: '热度',
+                          value: download.trending,
+                        ),
+                        _StatItem(
+                          icon: Icons.download,
+                          label: '下载进度',
+                          value:
+                              '${download.downloadChapterCount}/${download.chooseChapterCount}',
+                        ),
+                      ],
+                    ),
           ),
         ),
         SliverToBoxAdapter(child: _NovelTags(tags: download.tags.split(','))),
@@ -208,25 +257,41 @@ class _NovelDownloadInfoContent extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(
-                top: 24,
-                bottom: 16,
+                top: 20,
+                bottom: 12,
                 left: 16,
                 right: 16,
               ),
-              child: AppButton.elevatedIcon(
-                onPressed:
-                    () => _navigateToReader(
-                      context,
-                      readingHistory!.novelId,
-                      readingHistory!.chapterId,
-                      readingHistory!.novelName,
-                    ),
-                icon: const Icon(Icons.book),
-                label: Text('继续阅读 - ${readingHistory!.chapterTitle}'),
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                ),
-              ),
+              child:
+                  usesMaterialYou
+                      ? AppButton.filledIcon(
+                        onPressed:
+                            () => _navigateToReader(
+                              context,
+                              readingHistory!.novelId,
+                              readingHistory!.chapterId,
+                              readingHistory!.novelName,
+                            ),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text('继续阅读 - ${readingHistory!.chapterTitle}'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 52),
+                        ),
+                      )
+                      : AppButton.elevatedIcon(
+                        onPressed:
+                            () => _navigateToReader(
+                              context,
+                              readingHistory!.novelId,
+                              readingHistory!.chapterId,
+                              readingHistory!.novelName,
+                            ),
+                        icon: const Icon(Icons.book),
+                        label: Text('继续阅读 - ${readingHistory!.chapterTitle}'),
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 48),
+                        ),
+                      ),
             ),
           ),
         SliverToBoxAdapter(
@@ -265,14 +330,18 @@ class _NovelHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(
+              usesMaterialYou ? materialInnerRadius : 8,
+            ),
             child: BookCoverImage(
               url: download.coverUrl,
               source: sourceOf(download.novelId),
               width: 120,
               height: 160,
               fit: BoxFit.cover,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(
+                usesMaterialYou ? materialInnerRadius : 8,
+              ),
             ),
           ),
           const SizedBox(width: 16),
@@ -315,34 +384,33 @@ class _NovelHeader extends StatelessWidget {
   }
 
   Widget _buildDownloadStatus(BuildContext context) {
-    final statusColor = _getStatusColor(download.downloadStatus);
+    final colors = Theme.of(context).colorScheme;
+    final palette = _getStatusPalette(colors, download.downloadStatus);
     final statusText = _getStatusText(download.downloadStatus);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: statusColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: ShapeDecoration(
+        color: palette.bg,
+        shape: const StadiumBorder(),
       ),
       child: Text(
         statusText,
-        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: palette.fg,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 
-  Color _getStatusColor(int status) {
-    switch (status) {
-      case 0: // DOWNLOAD_STATUS_NOT_DOWNLOAD
-        return Colors.blue;
-      case 1: // DOWNLOAD_STATUS_SUCCESS
-        return Colors.green;
-      case 2: // DOWNLOAD_STATUS_FAILED
-        return Colors.red;
-      case 3: // DOWNLOAD_STATUS_DELETING
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
+  ({Color bg, Color fg}) _getStatusPalette(ColorScheme colors, int status) {
+    return switch (status) {
+      0 => (bg: colors.secondaryContainer, fg: colors.onSecondaryContainer),
+      1 => (bg: colors.primaryContainer, fg: colors.onPrimaryContainer),
+      2 => (bg: colors.errorContainer, fg: colors.onErrorContainer),
+      3 => (bg: colors.tertiaryContainer, fg: colors.onTertiaryContainer),
+      _ => (bg: colors.surfaceContainerHighest, fg: colors.onSurfaceVariant),
+    };
   }
 
   String _getStatusText(int status) {
@@ -428,18 +496,30 @@ class _NovelTags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final visible = [
+      for (final tag in tags)
+        if (tag.trim().isNotEmpty) tag.trim(),
+    ];
+    if (visible.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
         children:
-            tags.map((tag) {
+            visible.map((tag) {
               return AppChip(
+                capsule: usesMaterialYou,
                 label: Text(tag),
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                backgroundColor:
+                    usesMaterialYou
+                        ? Theme.of(context).colorScheme.secondaryContainer
+                        : Theme.of(context).colorScheme.primaryContainer,
                 labelStyle: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  color:
+                      usesMaterialYou
+                          ? Theme.of(context).colorScheme.onSecondaryContainer
+                          : Theme.of(context).colorScheme.onPrimaryContainer,
                 ),
               );
             }).toList(),
@@ -458,6 +538,7 @@ class _VolumeItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return IosSolidCard(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      clipBehavior: usesMaterialYou ? Clip.antiAlias : Clip.none,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -496,7 +577,7 @@ class _VolumeItem extends StatelessWidget {
                 ),
               ),
             );
-          }).toList(),
+          }),
         ],
       ),
     );

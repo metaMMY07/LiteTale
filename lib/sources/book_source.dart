@@ -20,7 +20,9 @@ class SourceId {
   static final _rules = <String, SourceId>{};
   final String name;
   final String _label;
-  String get label => _rules[name]?._label ?? _label;
+  String get label => this == localEpub
+      ? (supportsLocalEpub ? '本地书籍' : '本地漫画')
+      : _rules[name]?._label ?? _label;
   bool get isRule => name.startsWith('rule:');
   String get ruleId => isRule ? name.substring(5) : '';
   static List<SourceId> get values => [

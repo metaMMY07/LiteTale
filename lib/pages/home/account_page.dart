@@ -1,6 +1,7 @@
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:flutter/material.dart';
+import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/left_aligned_scrollable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,24 +24,40 @@ class AccountPage extends StatelessWidget {
                 return const CenteredLoadingIndicator();
               case AccountStatus.error:
                 return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(state.errorMessage ?? '加载失败'),
-                      const SizedBox(height: 16),
-                      AppButton.elevated(
-                        onPressed: () {
-                          context.read<AccountCubit>().loadUserDetail();
-                        },
-                        child: const Text('重试'),
-                      ),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          state.errorMessage ?? '加载失败',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        usesMaterialYou
+                            ? AppButton.tonal(
+                              onPressed: () {
+                                context.read<AccountCubit>().loadUserDetail();
+                              },
+                              child: const Text('重试'),
+                            )
+                            : AppButton.elevated(
+                              onPressed: () {
+                                context.read<AccountCubit>().loadUserDetail();
+                              },
+                              child: const Text('重试'),
+                            ),
+                      ],
+                    ),
                   ),
                 );
               case AccountStatus.loaded:
                 final userDetail = state.userDetail;
                 if (userDetail == null) {
-                  return const Center(child: Text('未找到用户信息'));
+                  return const AppEmptyState(
+                    icon: Icons.person_off_outlined,
+                    message: '未找到用户信息',
+                  );
                 }
                 return LeftAlignedScrollView(
                   topInset: 16,
@@ -48,6 +65,16 @@ class AccountPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (usesMaterialYou) ...[
+                        _buildHeroHeader(
+                          context,
+                          username: userDetail.username,
+                          nickname: userDetail.nickname,
+                          level: userDetail.level,
+                          title: userDetail.title,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       _buildSection(context, '基本信息', [
                         _buildInfoRow('用户名', userDetail.username),
                         _buildInfoRow('昵称', userDetail.nickname),
@@ -95,22 +122,123 @@ class AccountPage extends StatelessWidget {
     );
   }
 
+  Widget _buildHeroHeader(
+    BuildContext context, {
+    required String username,
+    required String nickname,
+    required String level,
+    required String title,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final displayName = nickname.trim().isNotEmpty ? nickname.trim() : username;
+    final initial =
+        displayName.characters.isEmpty ? '读' : displayName.characters.first;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                initial,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: colors.onPrimaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(displayName, style: theme.textTheme.titleLarge),
+                  if (username.isNotEmpty && username != displayName) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '@$username',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  if (level.isNotEmpty || title.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (level.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: colors.secondaryContainer,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              level,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
+                        if (title.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: ShapeDecoration(
+                              color: colors.tertiaryContainer,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              title,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSection(
     BuildContext context,
     String title,
     List<Widget> children,
   ) {
+    final theme = Theme.of(context);
     return AppleGlassCard(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(usesMaterialYou ? 20 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               title,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: usesMaterialYou ? theme.colorScheme.primary : null,
+              ),
             ),
             const SizedBox(height: 12),
             ...children,

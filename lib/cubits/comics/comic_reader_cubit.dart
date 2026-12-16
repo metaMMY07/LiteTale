@@ -82,10 +82,13 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     this.nextChapterPrefetchPages = 2,
   }) : _chapterId = initialChapterId,
        _pendingInitialPage = initialPageIndex,
-       _accountGeneration = repository.account.generation,
+       _accountGeneration =
+           repository is ComicRepository ? repository.account.generation : null,
        super(const ComicReaderState(loading: true));
 
-  final ComicRepository repository;
+  final ComicReaderSource repository;
+  ComicRepository? get _online =>
+      repository is ComicRepository ? repository as ComicRepository : null;
   final ComicDetail detail;
   final List<ComicChapter> chaptersFallback;
   final void Function()? onProgressSaved;
@@ -95,7 +98,7 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
 
   String _chapterId;
   int _pendingInitialPage;
-  final int _accountGeneration;
+  final int? _accountGeneration;
   int _generation = 0;
   ReadRequest? _activeChapterRequest;
   ReadRequest? _nextChapterPrefetchRequest;
@@ -107,7 +110,7 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
   String get currentChapterId => _chapterId;
 
   bool get _sessionValid =>
-      !isClosed && repository.account.generation == _accountGeneration;
+      !isClosed && _online?.account.generation == _accountGeneration;
 
   Future<void> loadChapter({
     String? chapterId,
@@ -128,7 +131,7 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     emit(ComicReaderState(loading: true, pageIndex: _pendingInitialPage));
     try {
       if (refresh) {
-        await repository.invalidateChapterImages(comicId, _chapterId);
+        await _online?.invalidateChapterImages(comicId, _chapterId);
         if (!_sessionValid ||
             generation != _generation ||
             request.isCancelled) {
@@ -147,8 +150,9 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
               ? 0
               : _pendingInitialPage.clamp(0, content.pages.length - 1);
       final seededPages = <int, ComicPageImageState>{};
-      for (var i = 0; i < content.pages.length; i++) {
-        final cached = repository.images.peek(content.pages[i]);
+      final images = _online?.images;
+      for (var i = 0; images != null && i < content.pages.length; i++) {
+        final cached = images.peek(content.pages[i]);
         if (cached != null) {
           seededPages[i] = ComicPageImageState(data: cached);
         }
@@ -185,7 +189,18 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     if (content == null || content.pages.isEmpty || !_sessionValid) return;
     final clamped = index.clamp(0, content.pages.length - 1);
     if (clamped == state.pageIndex) return;
-    emit(state.copyWith(pageIndex: clamped));
+    if (_online == null) {
+      // A local volume may span thousands of images. Retain a small window,
+      // not a second in-memory copy of all pages visited since opening it.
+      bool distant(int i) => (i - clamped).abs() > 10;
+      for (final i in _imageRequests.keys.where(distant).toList()) {
+        _imageRequests.remove(i)?.cancel();
+      }
+      final nearby = {...state.pages}..removeWhere((i, _) => distant(i));
+      emit(state.copyWith(pageIndex: clamped, pages: nearby));
+    } else {
+      emit(state.copyWith(pageIndex: clamped));
+    }
     unawaited(loadImagePage(clamped));
     _schedulePrefetch(clamped);
     await _saveCurrentProgress(content, clamped);
@@ -337,7 +352,7 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
       }
     }
     if (ids.isNotEmpty) {
-      repository.updateReadingWindow(comicId, ids);
+      _online?.updateReadingWindow(comicId, ids);
     }
   }
 
@@ -379,7 +394,7 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
       for (var i = 0; i < pagesToPrefetch.length; i++) {
         if (!stillCurrent()) return;
         final page = pagesToPrefetch[i];
-        if (repository.images.hasCached(page)) continue;
+        if (_online?.images.hasCached(page) == true) continue;
         await ReadRequest.run(req, () => repository.image(page));
         if (!stillCurrent()) return;
         if (i + 1 < pagesToPrefetch.length &&

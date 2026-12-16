@@ -30,7 +30,7 @@ class EpubImportItem {
   final EpubImportResult? result;
   final String? error, classificationError;
   final String? warning;
-  String get name => file.name.isEmpty ? 'EPUB 文件' : file.name;
+  String get name => file.name.isEmpty ? '本地书籍' : file.name;
 }
 
 /// Owns a batch independently of the route. Holds file references, not a batch

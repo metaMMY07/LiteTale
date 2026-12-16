@@ -250,6 +250,7 @@ class _HtmlReaderViewWrapperState extends State<_HtmlReaderViewWrapper>
     _marks.clear();
     final open = await showReaderSettingsPanel(
       context,
+      speech: ReaderSpeechScope.actionOf(context),
       localEpub: sourceOf(cubit.initialAid) == SourceId.localEpub,
       autoScroll: context.read<AutoScrollConfigCubit>(),
       includeMarks: cubit.state is HtmlReaderLoaded,
@@ -704,18 +705,25 @@ class _HtmlReaderViewWrapperState extends State<_HtmlReaderViewWrapper>
                                     right: 0,
                                     child: ReaderMenuMotion(
                                       visible: !isFullscreen,
-                                      child: ReaderToolbar(
-                                        title:
-                                            state is HtmlReaderLoaded
-                                                ? state.title
-                                                : cubit.novelInfo.title,
-                                        onBack: () => Navigator.pop(context),
-                                        onCatalog:
-                                            () => _showChapterList(context),
-                                        onSettings:
-                                            () => _showSettings(context),
-                                        onAutoScroll:
-                                            () => _toggleAutoScroll(context),
+                                      child: Builder(
+                                        builder:
+                                            (context) => ReaderToolbar(
+                                              title:
+                                                  state is HtmlReaderLoaded
+                                                      ? state.title
+                                                      : cubit.novelInfo.title,
+                                              onBack:
+                                                  () => Navigator.pop(context),
+                                              onCatalog:
+                                                  () =>
+                                                      _showChapterList(context),
+                                              onSettings:
+                                                  () => _showSettings(context),
+                                              onAutoScroll:
+                                                  () => _toggleAutoScroll(
+                                                    context,
+                                                  ),
+                                            ),
                                       ),
                                     ),
                                   ),
