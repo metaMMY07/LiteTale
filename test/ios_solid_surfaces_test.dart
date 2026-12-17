@@ -2471,7 +2471,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('阅读历史'), findsOneWidget, reason: source.name);
+        expect(find.text('历史'), findsOneWidget, reason: source.name);
         final historySwitch = find.byKey(const ValueKey('history-source-switch'));
         expect(
           find.descendant(of: find.byType(AppBar), matching: historySwitch),

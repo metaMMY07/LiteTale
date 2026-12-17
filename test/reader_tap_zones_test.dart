@@ -13,6 +13,7 @@ import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/reader_cover_view.dart';
 import 'package:wild/widgets/reader_controls.dart';
+import 'package:wild/widgets/reader_settings_binding.dart';
 import 'package:wild/widgets/reader_settings_panel.dart';
 
 import 'paginated_reader_requests_test.dart' show info;
@@ -135,81 +136,92 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
-  testWidgets(
-    'iOS uses the shared paper effect and keeps its portrait tap zones',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final old = api.bookSources[SourceId.lnovel]!;
-      api.bookSources[SourceId.lnovel] = _ReaderTapSource();
-      addTearDown(() => api.bookSources[SourceId.lnovel] = old);
+  for (final source in [SourceId.lnovel, SourceId.localEpub]) {
+    testWidgets(
+      'iOS ${source.name} uses the shared paper effect and keeps its portrait tap zones',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final old = api.bookSources[source]!;
+        api.bookSources[source] = _ReaderTapSource();
+        addTearDown(() => api.bookSources[source] = old);
 
-      const aid = 'lnv:tap-zones-fixture';
-      const cid = 'a';
-      await tester.pumpWidget(
-        providers(
-          BlocProvider(
-            create: (_) => FontSettingsCubit(),
-            child: MaterialApp(
-              home: ReaderPage(
-                aid: aid,
-                cid: cid,
-                initialTitle: '正文',
-                initialPage: 1,
-                novelInfo: info,
-                volumes: const [
-                  Volume(
-                    id: 'v',
-                    title: '卷',
-                    chapters: [
-                      Chapter(aid: aid, cid: cid, title: '正文', url: ''),
-                    ],
-                  ),
-                ],
+        final local = source == SourceId.localEpub;
+        final aid = local ? 'epub:${'a' * 64}' : 'lnv:tap-zones-fixture';
+        const cid = 'a';
+        await tester.pumpWidget(
+          providers(
+            BlocProvider(
+              create: (_) => FontSettingsCubit(),
+              child: MaterialApp(
+                home: ReaderPage(
+                  aid: aid,
+                  cid: cid,
+                  initialTitle: '正文',
+                  initialPage: 1,
+                  novelInfo: info,
+                  volumes: [
+                    Volume(
+                      id: 'v',
+                      title: '卷',
+                      chapters: [
+                        Chapter(aid: aid, cid: cid, title: '正文', url: ''),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final context = tester.element(find.byType(ReaderCoverView));
-      final cubit = context.read<ReaderCubit>();
-      final pageEffect = context.read<ReaderCurlCubit>();
-      ReaderLoaded loaded() => cubit.state as ReaderLoaded;
-      expect(loaded().currentPageIndex, 1);
+        );
+        await tester.pumpAndSettle();
+        final context = tester.element(find.byType(ReaderCoverView));
+        final cubit = context.read<ReaderCubit>();
+        final pageEffect = context.read<ReaderCurlCubit>();
+        ReaderLoaded loaded() => cubit.state as ReaderLoaded;
+        expect(loaded().currentPageIndex, 1);
 
-      await pageEffect.setEffect(ReaderPageEffect.nativeCurl);
-      await tester.pump();
-      expect(
-        tester.widget<ReaderCoverView>(find.byType(ReaderCoverView)).effect,
-        ReaderPageEffect.slide,
-      );
-      await pageEffect.setEffect(ReaderPageEffect.paper);
-      await tester.pump();
-      expect(
-        tester.widget<ReaderCoverView>(find.byType(ReaderCoverView)).effect,
-        ReaderPageEffect.paper,
-      );
+        await pageEffect.setEffect(ReaderPageEffect.nativeCurl);
+        await tester.pump();
+        expect(
+          tester.widget<ReaderCoverView>(find.byType(ReaderCoverView)).effect,
+          ReaderPageEffect.slide,
+        );
+        final binding = ReaderSettingsBinding(context, localEpub: local);
+        final rows =
+            (binding.snapshot()['sections'] as List)
+                .cast<Map>()
+                .expand((s) => s['rows'] as List)
+                .cast<Map>();
+        final row = rows.singleWhere((r) => r['id'] == 'pageEffect');
+        expect(row['choices'], ['平移', '纸页翻动', '覆盖', '渐隐', '无动画']);
+        await binding.change({'id': 'pageEffect', 'value': '纸页翻动'});
+        await tester.pump();
+        expect(
+          tester.widget<ReaderCoverView>(find.byType(ReaderCoverView)).effect,
+          ReaderPageEffect.paper,
+        );
 
-      await tester.tapAt(const Offset(350, 120));
-      await tester.pumpAndSettle();
-      expect(loaded().currentPageIndex, 2);
+        await tester.tapAt(const Offset(350, 120));
+        await tester.pumpAndSettle();
+        expect(loaded().currentPageIndex, 2);
 
-      await tester.tapAt(const Offset(40, 120));
-      await tester.pumpAndSettle();
-      expect(loaded().currentPageIndex, 1);
+        await tester.tapAt(const Offset(40, 120));
+        await tester.pumpAndSettle();
+        expect(loaded().currentPageIndex, 1);
 
-      await tester.tapAt(const Offset(240, 120));
-      await tester.pumpAndSettle();
-      expect(loaded().currentPageIndex, 1);
-      expect(loaded().showControls, isTrue);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 350));
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-  );
+        await tester.tapAt(const Offset(240, 120));
+        await tester.pumpAndSettle();
+        expect(loaded().currentPageIndex, 1);
+        expect(loaded().showControls, isTrue);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
 
   testWidgets('an image on either leaf hides the scrubber with the menu open', (
     tester,

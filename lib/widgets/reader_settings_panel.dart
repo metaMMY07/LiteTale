@@ -225,6 +225,8 @@ class ReaderSettingsPanel extends StatelessWidget {
 
   Widget _buildFlutter(BuildContext context) {
     final includeAll = section == null;
+    final localEffects =
+        usesAppleGlass || defaultTargetPlatform == TargetPlatform.android;
     final colors = Theme.of(context).colorScheme;
     final background =
         usesAppleGlass
@@ -386,14 +388,11 @@ class ReaderSettingsPanel extends StatelessWidget {
                 },
               ),
             ),
-            if (!localEpub || defaultTargetPlatform == TargetPlatform.android)
+            if (!localEpub || localEffects)
               ReaderSettingRow(
                 icon: Icons.auto_stories_outlined,
                 title: '翻页效果',
-                description:
-                    defaultTargetPlatform == TargetPlatform.android
-                        ? '用于分页阅读'
-                        : '用于在线书源的分页阅读',
+                description: localEffects ? '用于分页阅读' : '用于在线书源的分页阅读',
                 trailing: ReaderCurlSetting(
                   enabled: type.state == ReaderType.normal,
                 ),

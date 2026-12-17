@@ -3,6 +3,76 @@ import UIKit
 import Photos
 import WebKit
 
+// Rendering stays on the library's serial PDF queue. Work in displayed page
+// coordinates so CropBox offsets and /Rotate are applied exactly once.
+private enum LocalPDFRenderer {
+  static func image(of page: CGPDFPage, thumbnail: Bool) -> CGImage? {
+    let box = page.getBoxRect(.cropBox).intersection(page.getBoxRect(.mediaBox))
+    guard !box.isNull, box.width.isFinite, box.height.isFinite,
+          box.width > 0, box.height > 0 else { return nil }
+    let rotated = page.rotationAngle % 180 != 0
+    let width = rotated ? box.height : box.width
+    let height = rotated ? box.width : box.height
+    let scale = 600 / max(width, height)
+    guard scale.isFinite, scale > 0 else { return nil }
+    let bounds = CGRect(x: 0, y: 0, width: max(1, (width * scale).rounded()),
+                        height: max(1, (height * scale).rounded()))
+    let transform = page.getDrawingTransform(.cropBox, rect: bounds, rotate: 0, preserveAspectRatio: true)
+    let visible = scanBounds(page, bounds: bounds, transform: transform) ?? bounds
+    let zoom = (thumbnail ? CGFloat(600) : 2400) / max(visible.width, visible.height)
+    let pixelWidth = max(1, Int((visible.width * zoom).rounded()))
+    let pixelHeight = max(1, Int((visible.height * zoom).rounded()))
+    guard let context = CGContext(data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8,
+                                  bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+    context.setFillColor(gray: 1, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: CGFloat(context.width), height: CGFloat(context.height)))
+    // Redraw the PDF itself at reader resolution, never stretch the probe.
+    context.scaleBy(x: zoom, y: zoom)
+    context.translateBy(x: -visible.minX, y: -visible.minY)
+    context.concatenate(transform)
+    context.drawPDFPage(page)
+    return context.makeImage()
+  }
+
+  // Some scans occupy only the middle third of a much larger white sheet.
+  // Bound the probe to 600 pixels and keep ordinary pages and sparse titles intact.
+  private static func scanBounds(_ page: CGPDFPage, bounds: CGRect,
+                                 transform: CGAffineTransform) -> CGRect? {
+    let width = Int(bounds.width), height = Int(bounds.height)
+    guard let probe = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+                                bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+    probe.setFillColor(gray: 1, alpha: 1)
+    probe.fill(bounds)
+    probe.concatenate(transform)
+    probe.drawPDFPage(page)
+    guard let pixels = probe.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+    var left = width, right = -1, top = height, bottom = -1
+    var ink = 0
+    withExtendedLifetime(probe) {
+      for y in 0..<height {
+        let row = pixels.advanced(by: y * probe.bytesPerRow)
+        for x in 0..<width where row[x] < 248 {
+          left = min(left, x)
+          right = max(right, x)
+          top = min(top, y)
+          bottom = y
+          ink += 1
+        }
+      }
+    }
+    guard ink > width * height / 500 else { return nil }
+    // Bitmap rows start at the top, while PDF drawing starts at the bottom.
+    let content = CGRect(x: CGFloat(left), y: CGFloat(height - 1 - bottom),
+                         width: CGFloat(right - left + 1), height: CGFloat(bottom - top + 1))
+    guard content.width >= bounds.width * 0.15, content.width <= bounds.width * 0.65,
+          content.height >= bounds.height * 0.15, content.height <= bounds.height * 0.65 else { return nil }
+    let padding = max(3, content.width * 0.035)
+    return content.insetBy(dx: -padding, dy: -padding).intersection(bounds)
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate {
 
@@ -61,22 +131,7 @@ import WebKit
           (1...10000).contains(document.numberOfPages),
           (0..<document.numberOfPages).contains(page ?? 0),
           let sheet = document.page(at: (page ?? 0) + 1) else { return nil }
-    let box = sheet.getBoxRect(.cropBox)
-    guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0 else { return nil }
-    let scale = (page == nil ? CGFloat(600) : CGFloat(2400)) / max(box.width, box.height)
-    guard scale.isFinite, scale > 0 else { return nil }
-    let rotated = sheet.rotationAngle % 180 != 0
-    let width = max(1, Int(((rotated ? box.height : box.width) * scale).rounded()))
-    let height = max(1, Int(((rotated ? box.width : box.height) * scale).rounded()))
-    guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                  bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
-    let rect = CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height))
-    context.setFillColor(UIColor.white.cgColor)
-    context.fill(rect)
-    context.concatenate(sheet.getDrawingTransform(.cropBox, rect: rect, rotate: 0, preserveAspectRatio: true))
-    context.drawPDFPage(sheet)
-    guard let image = context.makeImage(),
+    guard let image = LocalPDFRenderer.image(of: sheet, thumbnail: page == nil),
           let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.92) else { return nil }
     return ["count": document.numberOfPages, "image": FlutterStandardTypedData(bytes: data)]
   }

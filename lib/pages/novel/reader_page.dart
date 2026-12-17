@@ -325,6 +325,7 @@ class _ReaderViewState extends State<_ReaderView> {
 
   ReaderPageEffect _pageEffect(ReaderPageEffect effect) =>
       _bookSource == SourceId.localEpub &&
+              !usesAppleGlass &&
               defaultTargetPlatform != TargetPlatform.android
           ? ReaderPageEffect.slide
           : effect.forPlatform(isIos: usesAppleGlass);

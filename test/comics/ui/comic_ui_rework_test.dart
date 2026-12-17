@@ -457,7 +457,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('阅读历史'), findsOneWidget);
+      expect(find.text('历史'), findsOneWidget);
       final historySwitch = find.byKey(const ValueKey('history-source-switch'));
       expect(historySwitch, findsOneWidget);
       expect(

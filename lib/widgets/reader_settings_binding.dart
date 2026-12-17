@@ -237,17 +237,16 @@ class ReaderSettingsBinding {
                 type.state == ReaderType.normal ? '分页' : '滚动',
                 choices: ['分页', '滚动'],
               ),
-              if (!localEpub)
-                row(
-                  'pageEffect',
-                  'choice',
-                  'book.pages',
-                  '翻页效果',
-                  '用于在线书源的分页阅读',
-                  pageEffect.state.forPlatform(isIos: true).label,
-                  choices: _iosPageEffects.keys.toList(),
-                  enabled: type.state == ReaderType.normal,
-                ),
+              row(
+                'pageEffect',
+                'choice',
+                'book.pages',
+                '翻页效果',
+                '用于分页阅读',
+                pageEffect.state.forPlatform(isIos: true).label,
+                choices: _iosPageEffects.keys.toList(),
+                enabled: type.state == ReaderType.normal,
+              ),
             ],
           },
         if (includeAll || section == ReaderSettingsSection.appearance)

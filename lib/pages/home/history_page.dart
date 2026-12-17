@@ -230,7 +230,10 @@ class _HistoryPageState extends State<HistoryPage> {
 
               return IosTopBarScaffold(
                 appBar: AppBar(
-                  title: Text('阅读历史', style: apple ? iosHomeTitleStyle : null),
+                  title: Text(
+                    apple ? '历史' : '阅读历史',
+                    style: apple ? iosHomeTitleStyle : null,
+                  ),
                   centerTitle: apple,
                   automaticallyImplyLeading: false,
                   leadingWidth: apple ? iosLeadingWidth : androidLeadingWidth,

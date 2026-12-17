@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:path_provider/path_provider.dart';
 import '../test/support/epub_fixture.dart';
+import '../test/support/pdf_page_fixture.dart';
 import '../test/support/huanmeng_source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,45 @@ import 'package:wild/sources/source_api.dart' as api;
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  testWidgets('iOS PDF fits small scans without zooming ordinary pages', (tester) async {
+    const channel = MethodChannel('methods');
+    final root = await channel.invokeMethod<String>('dataRoot');
+    final name = '.probe_pdf_${DateTime.now().microsecondsSinceEpoch}';
+    final probe = File('$root/local_epub/$name');
+    await probe.parent.create(recursive: true);
+    await probe.create(exclusive: true);
+    addTearDown(() => probe.delete());
+    await probe.writeAsBytes(localPdfPageFixture(), flush: true);
+    for (final page in <int?>[null, 0, 1, 2, 3, 4]) {
+      final result = await channel.invokeMapMethod<String, Object>('localPdf', {
+        'file': name,
+        if (page != null) 'page': page,
+      });
+      expect(result?['count'], 5);
+      final codec = await ui.instantiateImageCodec(result!['image'] as Uint8List);
+      final image = (await codec.getNextFrame()).image;
+      codec.dispose();
+      try {
+        final ratio = image.width / image.height;
+        if (page == null || page < 2) {
+          expect(ratio, closeTo(page == 1 ? 1.31 : 0.76, 0.03));
+          expect(page == 1 ? image.width : image.height, page == null ? 600 : 2400);
+          final rgba = (await image.toByteData())!;
+          // A mirrored crop would lose the scan despite the correct aspect ratio.
+          for (final fraction in [0.1, 0.5, 0.9]) {
+            final x = (image.width * fraction).floor();
+            final y = (image.height * fraction).floor();
+            expect(rgba.getUint8((y * image.width + x) * 4), lessThan(30));
+          }
+        } else {
+          expect(ratio, closeTo(612 / 792, 0.002));
+        }
+      } finally {
+        image.dispose();
+      }
+    }
+  });
+
   testWidgets(
     'iOS Copy image requests follow CDN redirects and decode',
     (tester) async {
