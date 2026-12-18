@@ -271,7 +271,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
               for (final id in folder?.books ?? const <String>[])
                 if (books.containsKey(id) || comicByKey.containsKey(id)) id,
             ];
-    final query = editing ? '' : _query.trim().toLowerCase();
+    final query = _query.trim().toLowerCase();
     final searching = query.isNotEmpty;
     bool matches(String id) {
       final book = books[id]?.book;
@@ -642,6 +642,14 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                       ),
                   tile: (context, id) {
                     final selecting = mode == _ShelfMode.select;
+                    final onLongPress =
+                        !editing && editAvailable
+                            ? () => _setMode(
+                              scope,
+                              _ShelfMode.select,
+                              selectedId: id,
+                            )
+                            : null;
                     final comicEntry = comicByKey[id];
                     if (comicEntry != null) {
                       final onTap =
@@ -651,10 +659,6 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                               ? null
                               : (BookCoverFlight? flight, Object? heroTag) =>
                                   _openComic(comicEntry, flight, heroTag);
-                      final onLongPress =
-                          _busy || editing
-                              ? null
-                              : () => _confirmRemoveComic(comicEntry);
                       if (!apple) {
                         return _ShelfComicCard(
                           entry: comicEntry,
@@ -685,14 +689,6 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                           _busy || selecting || editing
                               ? null
                               : (flight) => _openBook(book, flight);
-                      final onLongPress =
-                          wenku8Only && !editing && editAvailable
-                              ? () => _setMode(
-                                scope,
-                                _ShelfMode.select,
-                                selectedId: id,
-                              )
-                              : null;
                       if (!apple) {
                         return _ShelfNovelCard(
                           title: book.book.title,
@@ -798,8 +794,10 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
 
   void _setMode(_ShelfScope scope, _ShelfMode mode, {String? selectedId}) =>
       setState(() {
-        if (mode != _ShelfMode.browse) {
-          FocusScope.of(context).unfocus();
+        if (mode != _ShelfMode.browse) FocusScope.of(context).unfocus();
+        // A search hit can be inside a folder. Keep the matching grid until
+        // selection ends, so the pressed cover stays visible and actionable.
+        if (selectedId == null) {
           _search.clear();
           _query = '';
         }
@@ -865,7 +863,8 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
     _ShelfScope scope,
     Set<String> ids,
   ) => [
-    if (scope.folder != null)
+    if (scope.folder != null ||
+        _organization.folders.any((folder) => folder.books.any(ids.contains)))
       (title: '书架根目录', folderId: null, siteGroupId: null),
     for (final folder in _organization.folders)
       if (folder.id != scope.folder &&
@@ -980,18 +979,6 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
       final remaining = totalBooks - removed.length - removedComics.length;
       if (remaining > 0) _message('有 $remaining 本书未能移除，可重试。');
     });
-  }
-
-  Future<void> _confirmRemoveComic(AllComicShelfEntry entry) async {
-    final removed = await _confirmAndRemoveShelfComic(
-      context,
-      entry,
-      onError: () => _message('未能移除漫画，请重试。'),
-    );
-    if (removed && mounted) {
-      await _save(() => _organization.removeItems(books: {entry.key}));
-      if (mounted) await _loadAllComics();
-    }
   }
 
   Future<void> _openComic(
@@ -1181,7 +1168,7 @@ class _IosShelfBookTileState extends State<_IosShelfBookTile> {
     }
     return BookshelfTile(
       title: widget.title,
-      cover: cover,
+      cover: IgnorePointer(ignoring: widget.selecting, child: cover),
       showSource: widget.showSource,
       sourceLabel: widget.sourceLabel,
       unreadCount: widget.unreadCount,
@@ -1282,7 +1269,7 @@ class _IosShelfComicTileState extends State<_IosShelfComicTile> {
     }
     return BookshelfTile(
       title: comic.title,
-      cover: cover,
+      cover: IgnorePointer(ignoring: widget.selecting, child: cover),
       showSource: widget.showSource,
       showTypeBadge: false,
       sourceLabel: widget.showSource ? widget.entry.sourceLabel : null,

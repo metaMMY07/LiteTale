@@ -1521,7 +1521,13 @@ Future<Map<String, int>> loadShelfUnreadCounts(Iterable<String> bookIds) async {
 
 Future<void> addBookshelf({required String aid}) async {
   if (sourceOf(aid) == SourceId.localEpub) return;
-  if (sourceOf(aid) == SourceId.wenku8) return w8.addBookshelf(aid: aid);
+  if (sourceOf(aid) == SourceId.wenku8) {
+    return _wenkuBrowser.writeFavorite(
+      id: aid,
+      adding: true,
+      nativeRequest: () => w8.addBookshelf(aid: aid),
+    );
+  }
   final source = sourceOf(aid);
   final shelfKey = _shelfKeyFor(source);
   final detail = await loadBookDetail(aid: aid, reuse: true);
@@ -1547,7 +1553,13 @@ Future<void> deleteBookcase({required String bid}) async {
     if (supportsLocalEpub) await removeLocalEpub(bid);
     return;
   }
-  if (sourceOf(bid) == SourceId.wenku8) return w8.deleteBookcase(bid: bid);
+  if (sourceOf(bid) == SourceId.wenku8) {
+    return _wenkuBrowser.writeFavorite(
+      id: bid,
+      adding: false,
+      nativeRequest: () => w8.deleteBookcase(bid: bid),
+    );
+  }
   return deleteLocalShelfBooks(sourceOf(bid), {bid});
 }
 

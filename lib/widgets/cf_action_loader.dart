@@ -41,6 +41,7 @@ class _CfActionLoaderState extends State<CfActionLoader> {
   bool _done = false;
   bool _homeLoaded = false;
   bool _handlingNavigation = false;
+  bool _pendingNavigation = false;
   Timer? _timeout;
 
   @override
@@ -70,7 +71,11 @@ class _CfActionLoaderState extends State<CfActionLoader> {
   }
 
   Future<void> _onNavigationCompleted() async {
-    if (_done || _handlingNavigation) return;
+    if (_done || !mounted) return;
+    if (_handlingNavigation) {
+      _pendingNavigation = true;
+      return;
+    }
     _handlingNavigation = true;
     try {
       await Future<void>.delayed(const Duration(milliseconds: 1000));
@@ -108,6 +113,9 @@ class _CfActionLoaderState extends State<CfActionLoader> {
         await _injectCookies();
         if (_done) return;
 
+        // Discard duplicate home callbacks, but keep a result that arrives
+        // before the platform finishes the submit command.
+        _pendingNavigation = false;
         if (widget.jsAction != null) {
           await _controller.executeScript(widget.jsAction!);
         } else {
@@ -118,7 +126,10 @@ class _CfActionLoaderState extends State<CfActionLoader> {
 
       final url =
           await _controller.executeScript('location.href') as String? ?? '';
-      if (url.contains(widget.successUrlKeyword)) {
+      final page = Uri.tryParse(url);
+      if (page != null &&
+          Wenku8BrowserSession.sameOrigin(url, widget.apiHost) &&
+          page.pathSegments.lastOrNull == widget.successUrlKeyword) {
         _succeed();
         return;
       }
@@ -140,6 +151,10 @@ class _CfActionLoaderState extends State<CfActionLoader> {
       _fail('解析操作结果失败: $e');
     } finally {
       _handlingNavigation = false;
+      if (_pendingNavigation && mounted && !_done) {
+        _pendingNavigation = false;
+        unawaited(_onNavigationCompleted());
+      }
     }
   }
 

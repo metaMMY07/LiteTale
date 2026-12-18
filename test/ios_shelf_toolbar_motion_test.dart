@@ -511,11 +511,13 @@ void main() {
 
       expect(find.byTooltip('本地阅读'), findsOneWidget);
 
-      // Enter editing and verify intermediate expanding frame.
-      await tester.tap(find.byTooltip('编辑书架'));
+      // Long pressing a non-Wenku8 cover must use the same toolbar animation.
+      final first = find.widgetWithText(BookshelfTile, '第一本书');
+      await tester.longPress(first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 110));
       final expandingRect = tester.getRect(barFinder);
+      expect(tester.widget<BookshelfTile>(first).selected, isTrue);
       expect(expandingRect.width, greaterThan(132));
       expect(expandingRect.width, lessThan(176));
       expect(expandingRect.right, closeTo(browseRect.right, 0.2));

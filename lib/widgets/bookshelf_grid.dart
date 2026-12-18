@@ -100,7 +100,12 @@ class _BookshelfGridState extends State<BookshelfGrid> {
         delegate: SliverChildBuilderDelegate(
           (context, index) {
             final id = order[index];
-            final tile = widget.tile(context, id);
+            // A cover retry button's tooltip can win the long-press gesture
+            // before the shelf. Keep its tap action and accessibility label.
+            final tile = TooltipVisibility(
+              visible: false,
+              child: widget.tile(context, id),
+            );
             final dragTile = dragLayout?.getGeometryForChildIndex(index);
             return KeyedSubtree(
               key: ValueKey(id),

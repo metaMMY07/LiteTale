@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/services/bookshelf_organization.dart';
+import 'package:wild/services/wenku8_browser.dart' show Wenku8BrowserSession;
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/sources/source_api.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
@@ -125,6 +126,8 @@ class BookshelfCubit extends Cubit<BookshelfState> {
     Future<Map<String, int>> Function(Iterable<String>)? loadUnread,
     Future<void> Function(SourceId, Set<String>)? deleteLocal,
     Future<void> Function(Wenku8ShelfAction)? writeRemote,
+    Future<void> Function({required String aid})? addRemote,
+    Future<void> Function({required String bid})? deleteRemote,
     BookshelfOrganization? organization,
     this.requestTimeout = const Duration(seconds: 40),
   }) : _loadCases = loadCases ?? (() => bookcaseList(source: SourceId.wenku8)),
@@ -134,7 +137,9 @@ class BookshelfCubit extends Cubit<BookshelfState> {
        _loadLocal = loadLocal ?? loadLocalShelf,
        _loadUnread = loadUnread ?? loadShelfUnreadCounts,
        _deleteLocal = deleteLocal ?? deleteLocalShelfBooks,
-       _writeRemote = writeRemote ?? _writeWenku8,
+       _writeRemote = writeRemote,
+       _addRemote = addRemote ?? addBookshelf,
+       _deleteRemote = deleteRemote ?? deleteBookcase,
        organization = organization ?? BookshelfOrganization(),
        super(
          BookshelfState(
@@ -152,7 +157,9 @@ class BookshelfCubit extends Cubit<BookshelfState> {
   final Future<List<LocalShelfEntry>> Function(SourceId) _loadLocal;
   final Future<Map<String, int>> Function(Iterable<String>) _loadUnread;
   final Future<void> Function(SourceId, Set<String>) _deleteLocal;
-  final Future<void> Function(Wenku8ShelfAction) _writeRemote;
+  final Future<void> Function(Wenku8ShelfAction)? _writeRemote;
+  final Future<void> Function({required String aid}) _addRemote;
+  final Future<void> Function({required String bid}) _deleteRemote;
   final BookshelfOrganization organization;
   Object get wenku8Scope => _scope();
   final Duration requestTimeout;
@@ -532,11 +539,27 @@ class BookshelfCubit extends Cubit<BookshelfState> {
     if (!_wenku8Enabled || _loadedScope != scope || !_current(request, scope)) {
       return false;
     }
+    // A browser login does not populate the native HTTP cookie jar. Send
+    // batch operations straight to the existing authenticated WebView form.
+    final browser = Wenku8BrowserSession.instance;
+    var useBrowser = false;
     try {
-      await _writeRemote(action);
+      useBrowser = _writeRemote == null && await browser.enabled();
+      if (!_current(request, scope)) return false;
+      if (useBrowser) {
+        if (confirm == null) return false;
+        browser.invalidateBookshelfSnapshot();
+        try {
+          return await confirm(action) && _current(request, scope);
+        } finally {
+          browser.invalidateBookshelfSnapshot();
+        }
+      }
+      await (_writeRemote ?? _writeWenku8)(action);
     } catch (error) {
       if (!_current(request, scope)) return false;
-      if (confirm == null ||
+      if (useBrowser ||
+          confirm == null ||
           !shouldUseWenku8WebViewFallback(error) ||
           !await confirm(action)) {
         if (_current(request, scope)) _readFailed(error);
@@ -635,7 +658,15 @@ class BookshelfCubit extends Cubit<BookshelfState> {
         scope,
         confirm,
       )) {
-        remoteRemoved.addAll(bookIds);
+        // A redirect (including one to login) is not proof of removal.
+        try {
+          final fresh = await _loadCase(caseId: id).timeout(requestTimeout);
+          if (!_current(request, scope)) break;
+          final retained = fresh.items.map((book) => book.aid).toSet();
+          remoteRemoved.addAll(bookIds.where((aid) => !retained.contains(aid)));
+        } catch (error) {
+          if (_current(request, scope)) _readFailed(error);
+        }
       }
     }
     if (remoteRemoved.isNotEmpty && _current(request, scope)) {
@@ -680,58 +711,85 @@ class BookshelfCubit extends Cubit<BookshelfState> {
       await _reloadLocalBooks();
       return;
     }
-    if (!_wenku8Enabled) throw StateError('请先登录文库8');
-    final request = _request, scope = _scope();
-    try {
-      await addBookshelf(aid: aid);
-    } catch (e) {
-      if (!_current(request, scope)) return;
-      if (shouldUseWenku8WebViewFallback(e)) {
-        rethrow; // 讓 novel_info_page 用 WebView 重試
-      }
-      _readFailed(e);
-      return;
-    }
-    if (!_current(request, scope)) return;
-    _request++;
-    _refresh = null;
-    _caseLoads.clear();
-
-    // 寫入成功 → 觸發完整書架刷新（loadBookcases 有 CF 備援）
-    await loadBookcases();
+    await _changeWenku8Favorite(aid, adding: true);
   }
 
   Future<void> removeFromBookshelf(String aid) async {
-    final bid = state.getBookBid(aid);
-    if (bid == null) return;
     final source = sourceOf(aid);
-    if (source != SourceId.wenku8) {
-      await _deleteLocal(source, {aid});
-      if (isClosed) return;
-      _hideLocalBooks({aid});
-      unawaited(_forgetOrganization(aid));
-      await _reloadLocalBooks();
+    if (source == SourceId.wenku8) {
+      await _changeWenku8Favorite(aid, adding: false);
       return;
     }
-    if (!_wenku8Enabled) return;
-    final request = _request, scope = _scope();
+    if (!state.isBookInBookshelf(aid)) return;
+    await _deleteLocal(source, {aid});
+    if (isClosed) return;
+    _hideLocalBooks({aid});
+    unawaited(_forgetOrganization(aid));
+    await _reloadLocalBooks();
+  }
 
-    try {
-      await deleteBookcase(bid: bid);
-    } catch (e) {
-      if (!_current(request, scope)) return;
-      if (shouldUseWenku8WebViewFallback(e)) {
-        rethrow; // 讓 novel_info_page 用 WebView 重試
-      }
-      _readFailed(e);
-      return;
+  Future<void> _changeWenku8Favorite(String aid, {required bool adding}) async {
+    if (!_wenku8Enabled) {
+      throw const Wenku8BrowserException('请先登录文库8再管理收藏。');
+    }
+    final scope = _scope();
+    if (_loadedScope != scope || state.bookcases.isEmpty) {
+      await loadBookcases();
+    }
+    if (isClosed || scope != _scope() || !_wenku8Enabled) return;
+    if (state.bookcases.isEmpty) {
+      throw Wenku8BrowserException(state.errorMessage ?? '无法读取文库8书架，请重新登录后重试。');
+    }
+    final bid = state.getBookBid(aid);
+    if ((adding && bid != null) || (!adding && bid == null)) return;
+    final request = _request;
+    // New favorites land in the default case even if another tab is open.
+    // For removal, check the case that actually supplied the bookmark ID.
+    final group =
+        adding
+            ? (state.bookcases.any((g) => g.id == '0')
+                ? '0'
+                : state.bookcases.first.id)
+            : state.bookcaseContents.entries
+                .firstWhere(
+                  (e) => e.value.any((b) => b.aid == aid && b.bid == bid),
+                )
+                .key;
+    if (adding) {
+      await _addRemote(aid: aid);
+    } else {
+      await _deleteRemote(bid: bid!);
     }
     if (!_current(request, scope)) return;
-    _acceptWenku8Write({
-      for (final entry in state.bookcaseContents.entries)
-        entry.key: entry.value.where((book) => book.aid != aid).toList(),
-    });
-    unawaited(_forgetOrganization(aid));
+    // Do not join a group read that may have started before the write.
+    final fresh = await _loadCase(caseId: group).timeout(requestTimeout);
+    if (!_current(request, scope)) return;
+    final present = fresh.items.any((b) => b.aid == aid && b.bid.isNotEmpty);
+    if (present != adding) {
+      throw Wenku8BrowserException(
+        adding ? '文库8未确认收藏，请检查登录状态和书架容量。' : '文库8未取消收藏，请刷新书架后重试。',
+      );
+    }
+    _request++;
+    _refresh = null;
+    _caseLoads.clear();
+    emit(
+      state.copyWith(
+        status: BookshelfStatus.success,
+        isRefreshing: false,
+        bookcaseContents: {
+          for (final entry in state.bookcaseContents.entries)
+            entry.key:
+                adding
+                    ? entry.value
+                    : entry.value.where((b) => b.aid != aid).toList(),
+          group: fresh.items,
+        },
+        tip: state.currentCaseId == group ? fresh.tip : state.tip,
+      ),
+    );
+    unawaited(refreshUnreadCounts());
+    if (!adding) unawaited(_forgetOrganization(aid));
   }
 
   Future<void> _forgetOrganization(String aid) async {

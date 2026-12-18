@@ -22,6 +22,7 @@ import 'package:wild/widgets/book_details_view.dart';
 import 'package:wild/widgets/cf_action_loader.dart';
 import 'package:wild/widgets/detail_progress_motion.dart';
 import 'package:wild/widgets/detail_text_motion.dart';
+import 'package:wild/widgets/reader_controls.dart' show ReaderRoundAction;
 
 class _CountingChapterList extends ListBase<Chapter> {
   _CountingChapterList(this._length, {required this.volumeIndex});
@@ -428,6 +429,71 @@ void main() {
         ),
         findsNothing,
       );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'Wenku8 detail bookmark reflects confirmed add, failed removal and retry',
+    (tester) async {
+      var added = false, reject = true;
+      final shelf = BookshelfCubit(
+        scope: () => 1,
+        loadCases: () async => const [Bookcase(id: '0', title: '全部')],
+        loadCase: ({required caseId}) async => BookcaseDto(
+          tip: '',
+          items: [
+            if (added)
+              const BookcaseItem(
+                aid: '3057',
+                bid: '42',
+                title: 'fixture',
+                author: '',
+                cid: '',
+                chapterName: '',
+              ),
+          ],
+        ),
+        loadUnread: (_) async => {},
+        addRemote: ({required aid}) async => added = aid == '3057',
+        deleteRemote: ({required bid}) async {
+          if (!reject && bid == '42') added = false;
+        },
+      );
+      addTearDown(shelf.close);
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: shelf,
+          child: MaterialApp(
+            theme: iosGlassTheme(Brightness.light),
+            home: NovelInfoPage(
+              novelId: '3057',
+              createCubit: (id) => NovelInfoCubit(
+                id,
+                loadDetail: ({required aid}) async =>
+                    SourceBookDetail(_sampleBook(), _sampleVolumes(2)),
+                loadHistory: ({required novelId}) async => null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('detail-bookmark'));
+      Future<void> press() async {
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      expect(tester.widget<ReaderRoundAction>(button).symbol, 'bookmark');
+      await press();
+      expect(tester.widget<ReaderRoundAction>(button).symbol, 'bookmark.fill');
+      await press();
+      expect(find.textContaining('文库8未取消收藏'), findsOneWidget);
+      expect(tester.widget<ReaderRoundAction>(button).symbol, 'bookmark.fill');
+      reject = false;
+      await press();
+      expect(tester.widget<ReaderRoundAction>(button).symbol, 'bookmark');
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );

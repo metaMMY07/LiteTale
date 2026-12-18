@@ -11,10 +11,8 @@ import 'package:wild/widgets/book_details_view.dart';
 import 'package:wild/widgets/book_cover_motion.dart';
 import 'package:wild/widgets/reader_controls.dart';
 import 'package:wild/models/book_detail_hint.dart';
-import 'package:wild/cubits/api_host_cubit.dart';
 import 'package:wild/pages/home/bookshelf_cubit.dart';
 import 'package:wild/pages/search_page.dart';
-import 'package:wild/widgets/cf_action_loader.dart';
 import 'package:wild/utils/wenku8_network_error.dart';
 import 'package:wild/widgets/source_website.dart';
 import 'package:wild/pages/shelf_login_page.dart';
@@ -57,10 +55,6 @@ PageRoute<void> novelInfoRoute(RouteSettings settings) {
         flight: flight,
       )
       : HorizontalCoverPageRoute<void>(settings: settings, builder: buildPage);
-}
-
-bool _isCfError(dynamic e) {
-  return shouldUseWenku8WebViewFallback(e);
 }
 
 typedef NovelReaderPusher =
@@ -622,43 +616,34 @@ Future<void> _toggleBookShelf(BuildContext context, String novelId) async {
     }
   } catch (e) {
     if (!context.mounted) return;
-    if (_isCfError(e)) {
-      final apiHost = context.read<ApiHostCubit>().state;
-      String actionPath;
-      if (isInBookshelf) {
-        final bid = bookshelfCubit.state.getBookBid(novelId);
-        if (bid == null) return;
-        actionPath = '/modules/article/bookcase.php?delid=$bid';
-      } else {
-        actionPath = '/modules/article/addbookcase.php?bid=$novelId';
-      }
-      showAdaptiveDialog(
-        context: context,
-        barrierDismissible: false,
-        builder:
-            (ctx) => Dialog.fullscreen(
-              child: CfActionLoader(
-                apiHost: apiHost,
-                actionPath: actionPath,
-                successUrlKeyword: 'bookcase.php',
-                successBodyKeyword: '处理成功',
-                onSuccess: () {
-                  Navigator.of(ctx).pop();
-                  bookshelfCubit.loadBookcases();
-                },
-                onError: (err) {
-                  Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('操作失敗: $err')));
-                },
-              ),
-            ),
-      );
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('操作失败: $e')));
-    }
+    final wenku8 = sourceOf(novelId) == SourceId.wenku8;
+    final message =
+        !wenku8
+            ? '操作失败: $e'
+            : e is Wenku8BrowserException
+            ? e.message
+            : wenku8ReadErrorMessage(e);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action:
+            wenku8 && shouldOfferWenku8SiteVerification(e)
+                ? SnackBarAction(
+                  label: '原站验证',
+                  onPressed: () async {
+                    if (!context.mounted) return;
+                    // Verify the site without navigating to a mutating URL again.
+                    if (await openSourceVerification(
+                          context,
+                          SourceId.wenku8,
+                        ) &&
+                        context.mounted) {
+                      await bookshelfCubit.loadBookcases();
+                    }
+                  },
+                )
+                : null,
+      ),
+    );
   }
 }

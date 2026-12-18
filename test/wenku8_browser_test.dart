@@ -235,6 +235,36 @@ class _FakeBrowserPort implements Wenku8BrowserPort, Wenku8DocumentContextPort {
 }
 
 void main() {
+  test(
+    'favorite and removal use the active login transport exactly once',
+    () async {
+      final h = _Harness();
+      var nativeCalls = 0;
+      Future<void> write(bool adding) => h.session.writeFavorite(
+        id: adding ? '101' : '20',
+        adding: adding,
+        nativeRequest: () async {
+          nativeCalls++;
+        },
+      );
+      await write(true);
+      expect(nativeCalls, 1);
+      expect(h.port.targetLoads, isEmpty);
+      await h.session.enable(_host);
+      const add = '$_host/modules/article/addbookcase.php?bid=101&charset=gbk';
+      const remove = '$_host/modules/article/bookcase.php?delid=20';
+      h.port.redirects[add] = '$_host/modules/article/bookcase.php';
+      await write(true);
+      await write(false);
+      expect(h.port.targetLoads, [add, remove]);
+      expect(nativeCalls, 1);
+      h.port.redirects[remove] = '$_host/login.php';
+      await expectLater(write(false), throwsA(isA<Wenku8SiteLoginRequired>()));
+      expect(h.port.targetLoads, [add, remove, remove]);
+      expect(nativeCalls, 1);
+    },
+  );
+
   test('shelf list and first group share one browser response', () async {
     final h = _Harness(supportDocuments: true, supportColdDocuments: true);
     const target = '$_host/modules/article/bookcase.php?classid=0';

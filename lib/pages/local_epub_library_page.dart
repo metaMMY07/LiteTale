@@ -846,11 +846,17 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
     },
   );
 
-  void _editShelf({bool selecting = false, bool reorder = false}) {
-    _search.clear();
+  void _editShelf({
+    bool selecting = false,
+    bool reorder = false,
+    String? selectedId,
+  }) {
+    FocusScope.of(context).unfocus();
+    if (selectedId == null) _search.clear();
     setState(() {
-      _query = '';
+      if (selectedId == null) _query = '';
       _selected.clear();
+      if (selectedId != null) _selected.add(selectedId);
       _selecting = selecting;
       _reordering = reorder;
     });
@@ -877,7 +883,8 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
       context,
       bookCount: ids.length,
       destinations: [
-        if (widget.folderId != null)
+        if (widget.folderId != null ||
+            ids.any((id) => !_organization.isUnfiled(id)))
           (title: '移回本地书架', folderId: null, siteGroupId: null),
         for (final folder in _organization.collections)
           if (folder.id != widget.folderId)
@@ -1013,7 +1020,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
           onPressed:
               editable &&
                       selectedBooks.isNotEmpty &&
-                      (!root || folders.isNotEmpty)
+                      (!root || _organization.collections.isNotEmpty)
                   ? () => _moveLocal(selectedBooks)
                   : null,
         ),
@@ -1203,7 +1210,10 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                       selected: _selected.contains(id),
                       cover:
                           book != null
-                              ? cover(book)
+                              ? IgnorePointer(
+                                ignoring: _selecting,
+                                child: cover(book),
+                              )
                               : BookshelfFolderCover(
                                 all
                                     .where(
@@ -1213,18 +1223,10 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                                     .map(cover)
                                     .toList(),
                               ),
-                      // A root search also finds books inside folders. Those
-                      // rows disappear when editing clears the search.
                       onLongPress:
-                          editable &&
-                                  !_selecting &&
-                                  (!root ||
-                                      !searching ||
-                                      _organization.isUnfiled(id))
-                              ? () {
-                                _editShelf(selecting: true);
-                                _toggleSelection(id);
-                              }
+                          editable && !_selecting
+                              ? () =>
+                                  _editShelf(selecting: true, selectedId: id)
                               : null,
                       onTap:
                           _busy || _reordering
@@ -1291,14 +1293,20 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                             ),
                           ),
                         )
-                        : BookCoverImage(
-                          url: book.coverUrl,
-                          source: SourceId.localEpub,
-                          fit: _android ? BoxFit.cover : BoxFit.contain,
-                          borderRadius:
-                              _android ? BorderRadius.circular(24) : null,
-                          preferPaintedSize: _android,
-                          cacheWidth: _android ? null : 480,
+                        : TooltipVisibility(
+                          visible: !_android,
+                          child: IgnorePointer(
+                            ignoring: _selecting,
+                            child: BookCoverImage(
+                              url: book.coverUrl,
+                              source: SourceId.localEpub,
+                              fit: _android ? BoxFit.cover : BoxFit.contain,
+                              borderRadius:
+                                  _android ? BorderRadius.circular(24) : null,
+                              preferPaintedSize: _android,
+                              cacheWidth: _android ? null : 480,
+                            ),
+                          ),
                         ),
                     if ((_android || _ios) &&
                         _library.isComic(book.id) &&

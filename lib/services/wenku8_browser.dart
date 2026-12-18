@@ -642,6 +642,60 @@ class Wenku8BrowserSession extends ChangeNotifier {
     }
   });
 
+  // Writes must use the session that supplied the shelf. Never replay an
+  // ambiguous response on a second transport. The caller confirms membership
+  // against a fresh group before changing the bookmark or folder membership.
+  Future<void> writeFavorite({
+    required String id,
+    required bool adding,
+    required Future<void> Function() nativeRequest,
+  }) async {
+    if (!RegExp(r'^[1-9]\d{0,11}$').hasMatch(id)) {
+      throw const FormatException('文库8书架编号无效。');
+    }
+    final revision = readingSessionRevision;
+    final host = await apiHost();
+    rateLimits.check(host);
+    final browser = await enabled();
+    invalidateBookshelfSnapshot();
+    try {
+      if (!browser) {
+        await nativeRequest().timeout(pageTimeout);
+        return;
+      }
+      await _serial(() async {
+        final port = await _commands();
+        if (revision != readingSessionRevision ||
+            host != await apiHost() ||
+            !await enabled()) {
+          throw const Wenku8BrowserException('文库8登录状态已更改，请刷新书架。');
+        }
+        final action =
+            adding
+                ? 'addbookcase.php?bid=$id&charset=gbk'
+                : 'bookcase.php?delid=$id';
+        final target = Uri.parse('$host/modules/article/$action');
+        try {
+          await _navigate(port, host, target);
+          final state = await _pageState(port);
+          if (state['loginForm'] == true) {
+            throw Wenku8SiteLoginRequired(Uri.parse('$host/login.php'));
+          }
+          final url = await port.currentUrl();
+          if (!sameOrigin(url, host) ||
+              (url != target.toString() &&
+                  Uri.parse(url).path != '/modules/article/bookcase.php')) {
+            throw const Wenku8BrowserException('文库8未返回书架，请刷新后重试。');
+          }
+        } finally {
+          await _park(port, host);
+        }
+      });
+    } finally {
+      invalidateBookshelfSnapshot();
+    }
+  }
+
   Future<List<Bookcase>> bookcaseList() async {
     final host = await apiHost();
     final session = readingSessionRevision + _shelfCacheRevision;

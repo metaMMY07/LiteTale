@@ -19,6 +19,7 @@ import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/bookshelf_tile.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/book_card_ink.dart';
 import 'package:wild/widgets/fluid_navigation_bar.dart';
 import 'package:wild/widgets/novel_card.dart';
 import 'package:wild/widgets/platform_controls.dart';
@@ -174,6 +175,85 @@ class _DelegatingRustApi extends Fake implements RustLibApi {
 void main() {
   final rustBridge = _DelegatingRustApi();
   setUpAll(() => RustLib.initMock(api: rustBridge));
+
+  const empty = BookcaseDto(tip: '', items: []);
+  test(
+    'favorite reads default case and unfavorite uses its returned bid',
+    () async {
+      var added = false;
+      final calls = <String>[];
+      final shelf = BookshelfCubit(
+        scope: () => 1,
+        loadCases: () async => groups,
+        loadCase:
+            ({required caseId}) async =>
+                caseId == '0' && added ? content : empty,
+        loadUnread: (_) async => {},
+        addRemote: ({required aid}) async {
+          calls.add('add:$aid');
+          added = true;
+        },
+        deleteRemote: ({required bid}) async {
+          calls.add('delete:$bid');
+          added = false;
+        },
+      );
+      addTearDown(shelf.close);
+      await shelf.loadBookcases();
+      await shelf.selectBookcase('2');
+      await shelf.addToBookshelf('1');
+      expect(shelf.state.currentCaseId, '2');
+      expect(shelf.state.getBookBid('1'), '10');
+      await shelf.removeFromBookshelf('1');
+      expect(shelf.state.isBookInBookshelf('1'), isFalse);
+      expect(calls, ['add:1', 'delete:10']);
+    },
+  );
+
+  test('unconfirmed writes keep membership and reach the caller', () async {
+    var data = empty;
+    final shelf = BookshelfCubit(
+      scope: () => 1,
+      loadCases: () async => groups,
+      loadCase: ({required caseId}) async => data,
+      loadUnread: (_) async => {},
+      addRemote: ({required aid}) async {},
+      deleteRemote: ({required bid}) async {},
+      writeRemote: (_) async {},
+    );
+    addTearDown(shelf.close);
+    await expectLater(shelf.addToBookshelf('1'), throwsA(isA<Exception>()));
+    expect(shelf.state.isBookInBookshelf('1'), isFalse);
+    data = content;
+    await shelf.loadBookcases();
+    await expectLater(
+      shelf.removeFromBookshelf('1'),
+      throwsA(isA<Exception>()),
+    );
+    expect(await shelf.removeShelfBooks({'1'}), isEmpty);
+    expect(shelf.state.getBookBid('1'), '10');
+  });
+
+  test(
+    'write errors reach the detail button and late account results are ignored',
+    () async {
+      var account = 1;
+      final shelf = BookshelfCubit(
+        scope: () => account,
+        loadCases: () async => groups,
+        loadCase: ({required caseId}) async => empty,
+        loadUnread: (_) async => {},
+        addRemote: ({required aid}) async {
+          if (aid == '1') throw StateError('rejected');
+          account++;
+        },
+      );
+      addTearDown(shelf.close);
+      await expectLater(shelf.addToBookshelf('1'), throwsStateError);
+      await shelf.addToBookshelf('2');
+      expect(shelf.state.wenku8Books, isEmpty);
+    },
+  );
 
   test(
     'old favorites and counts reuse disk and the existing detail cache',
@@ -340,10 +420,15 @@ void main() {
           ['folder', 'folder.badge.plus', 'square.and.pencil'],
         );
       }
-      Finder book(String title) => find.widgetWithText(
-        usesAppleGlass ? BookshelfTile : NovelCard,
-        title,
-      );
+      // In selection mode the outer card owns taps, including over the
+      // cover's reload button. Target that surface for Android gestures.
+      Finder book(String title) =>
+          usesAppleGlass
+              ? find.widgetWithText(BookshelfTile, title)
+              : find.ancestor(
+                of: find.widgetWithText(NovelCard, title),
+                matching: find.byType(BookCardInk),
+              );
       Finder folderTile(String title) =>
           find.widgetWithText(BookshelfTile, title);
       Future<void> press(Finder finder) async {

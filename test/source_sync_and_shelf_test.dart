@@ -894,13 +894,28 @@ void main() {
         Navigator.of(tester.element(find.byType(ComicDetailPage))).pop();
         await tester.pumpAndSettle();
 
-        // Long-pressing comic in 全部书源 removes only the comic bookmark.
+        // Long presses enter edit mode, selecting exactly the pressed item.
+        await tester.longPress(find.text('无职转生'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('退出编辑'), findsOneWidget);
+        await tester.tap(find.text('蓝箱'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('删除所选项目'));
+        await tester.pumpAndSettle();
+        expect(find.text('所选 2 本书将从书架移除。'), findsOneWidget);
+        await tester.tap(find.text('取消'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('退出编辑'));
+        await tester.pumpAndSettle();
         await tester.longPress(find.text('蓝箱'));
         await tester.pumpAndSettle();
-        expect(find.text('移除收藏'), findsOneWidget);
-        await tester.tap(find.text('移除'));
-        await tester.pumpAndSettle();
         expect(find.text('移除收藏'), findsNothing);
+        expect(copyRepo.bookmarks, isNotEmpty);
+        await tester.tap(find.byTooltip('删除所选项目'));
+        await tester.pumpAndSettle();
+        expect(find.text('所选 1 本书将从书架移除。'), findsOneWidget);
+        await tester.tap(find.text('删除'));
+        await tester.pumpAndSettle();
         expect(copyRepo.bookmarks, isEmpty);
         expect(find.text('蓝箱'), findsNothing);
         expect(find.text('无职转生'), findsOneWidget);
@@ -1050,6 +1065,17 @@ void main() {
           expect(find.text('小说文件夹'), findsOneWidget);
           await query('Novel Writer');
           tester.testTextInput.hide();
+          await tester.longPress(find.text('星空小说'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('删除所选项目'));
+          await tester.pumpAndSettle();
+          expect(find.text('所选 1 本书将从书架移除。'), findsOneWidget);
+          await tester.tap(find.text('取消'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('退出编辑'));
+          await tester.pumpAndSettle();
+          await query('Novel Writer');
+          tester.testTextInput.hide();
           await tester.tap(find.byTooltip('编辑书架'));
           await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('bookshelf-search')), findsNothing);
@@ -1068,8 +1094,8 @@ void main() {
             await tester.pumpAndSettle();
           }
 
-          await press(find.byTooltip('编辑书架'));
-          await press(find.text('星空漫画'));
+          await tester.longPress(find.text('星空漫画'));
+          await tester.pumpAndSettle();
           await press(find.byTooltip('移动所选书籍'));
           await press(find.widgetWithText(ListTile, '小说文件夹'));
           expect(organization.folder(folderId)!.books, [
@@ -1080,8 +1106,8 @@ void main() {
           expect(find.text('星空漫画'), findsNothing);
           await press(find.text('小说文件夹'));
           expect(find.text('星空漫画'), findsOneWidget);
-          await press(find.byTooltip('编辑书架'));
-          await press(find.text('星空漫画'));
+          await tester.longPress(find.text('星空漫画'));
+          await tester.pumpAndSettle();
           await press(find.byTooltip('移动所选书籍'));
           await press(find.widgetWithText(ListTile, '书架根目录'));
           await press(find.byTooltip('退出编辑'));
@@ -1105,8 +1131,8 @@ void main() {
                 .sourceName,
             'comics:copy',
           );
-          await press(find.byTooltip('编辑书架'));
-          await press(find.text('星空漫画'));
+          await tester.longPress(find.text('星空漫画'));
+          await tester.pumpAndSettle();
           await press(find.byTooltip('移动所选书籍'));
           await press(find.widgetWithText(ListTile, '漫画收藏'));
           await press(find.byTooltip('退出编辑'));

@@ -271,6 +271,15 @@ void main() {
       expect(find.widgetWithText(BookshelfTile, '图画集'), findsOneWidget);
       final size = tester.getSize(find.byType(BookshelfBookCover));
       expect(size.height, closeTo(size.width * 1.5, 0.1));
+      await tester.longPress(find.byType(BookshelfBookCover));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<BookshelfTile>(find.byType(BookshelfTile)).selected,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('移动所选书籍'));
+      await tester.pumpAndSettle();
+      expect(find.text('移回本地书架'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),

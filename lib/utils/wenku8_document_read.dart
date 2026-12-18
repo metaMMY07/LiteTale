@@ -31,6 +31,7 @@ String wenku8DocumentReadScript({
   (async function() {
     try {
       var response = await fetch(target, {method:'GET', mode:'same-origin',
+        cache:new URL(target).pathname === '/modules/article/bookcase.php' ? 'no-store' : 'default',
         credentials:'same-origin', redirect:'error', signal:controller.signal});
       if (response.url !== target) { state.error='navigation'; return; }
       if (!response.ok) {

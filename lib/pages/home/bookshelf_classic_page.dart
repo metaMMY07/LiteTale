@@ -742,7 +742,7 @@ class _ShelfNovelCardState extends State<_ShelfNovelCard> {
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           onLongPress: widget.onLongPress,
-          child: content,
+          child: IgnorePointer(ignoring: widget.selecting, child: content),
         ),
       );
     }
