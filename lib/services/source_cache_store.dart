@@ -1665,21 +1665,36 @@ class SourceCacheStore extends ChangeNotifier {
     }
   }
 
+  static List<int> _encodeIndex(Map<String, Object> index) =>
+      JsonUtf8Encoder().convert(index);
+
   Future<void> _writeIndexNow() async {
     final file = _indexFile;
     if (file == null) return;
     _dirty = false;
-    final payload = jsonEncode({
+    // The encoder invokes each metadata object's toJson. Send only index
+    // metadata, never the store, its listeners, or the image buffers.
+    final index = <String, Object>{
       'schema': 1,
       'maxImageBytes': _maxImageBytes,
       'pinnedShelfBooks': _pinnedShelfBooks.toList(),
       'recentBooks': _recentBooks,
       'windows': _windows,
-      'details': _details.map((k, v) => MapEntry(k, v.toJson())),
-      'chapters': _chapters.map((k, v) => MapEntry(k, v.toJson())),
-      'images': _images.map((k, v) => MapEntry(k, v.toJson())),
-    });
-    await _writeFileAtomically(file, utf8.encode(payload));
+      'details': _details,
+      'chapters': _chapters,
+      'images': _images,
+    };
+    // Small indices cost less to write inline than to start an isolate.
+    final count = _details.length + _chapters.length + _images.length;
+    final bytes =
+        count < 256
+            ? _encodeIndex(index)
+            : await compute(
+              _encodeIndex,
+              index,
+              debugLabel: 'Source cache index',
+            );
+    await _writeFileAtomically(file, bytes);
   }
 
   static Map<String, Object?> _encodeDetail(SourceBookDetail detail) {

@@ -6,13 +6,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_qjs/flutter_qjs.dart';
-import 'package:image/image.dart' as img;
 import 'package:uuid/uuid.dart';
 import 'package:wild/comics/network/comic_http.dart';
 import 'package:wild/services/source_access.dart';
 import 'package:wild/services/read_request.dart';
 
 import 'venera_host_primitives.dart';
+import 'venera_image_transform.dart';
 
 typedef VeneraUiHandler =
     FutureOr<Object?> Function(Map<String, dynamic> message);
@@ -63,7 +63,8 @@ class VeneraRuntime {
   void Function()? onSettingsChanged;
   final _host = VeneraHostPrimitives();
   final _cookies = <String, List<Cookie>>{};
-  final _images = <int, img.Image>{};
+  final _transformer = VeneraImageTransformer();
+  VeneraImagePlan? _activeImagePlan;
   final _httpClients = <HttpClient>{};
   final _pendingCalls = <Future<dynamic>>{};
   final _loadingDialogs = <int>{};
@@ -73,7 +74,6 @@ class VeneraRuntime {
   String key = '';
   String name = '';
   String baseUrl = '';
-  int _imageId = 0;
   bool _closed = false;
   int earlyPromiseRejections = 0;
   static String? _initScript;
@@ -247,7 +247,9 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
         final n = min + Random().nextDouble() * (max - min);
         return m['type'] == 'double' ? n : n.toInt();
       case 'image':
-        return _image(m);
+        final plan = _activeImagePlan;
+        if (plan == null) throw StateError('图片操作仅在处理图片时可用');
+        return plan.record(m);
       case 'compute':
         return _compute(m);
       case 'UI':
@@ -698,74 +700,17 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
     }
     final code = config['modifyImage'];
     if (code is! String || code.trim().isEmpty) return result;
-    final image = img.decodeImage(result);
-    if (image == null || image.width * image.height > 32000000) {
-      throw const FormatException('漫画图片无法解码或尺寸过大');
-    }
-    _images[0] = image;
-    try {
-      final id =
-          evaluate('(()=>{$code\n return modifyImage(new Image(0)).key;})()')
-              as int;
-      final transformed = _images[id];
-      if (transformed == null) throw const FormatException('漫画源图片处理未返回图像');
-      return Uint8List.fromList(img.encodePng(transformed, level: 1));
-    } finally {
-      _images.clear();
-    }
-  }
-
-  Object? _image(Map<String, dynamic> m) {
-    int n(String k) => (m[k] as num?)?.toInt() ?? 0;
-    img.Image add(img.Image image) {
-      _images[++_imageId] = image;
-      return image;
-    }
-
-    switch (m['function']) {
-      case 'getWidth':
-        return _images[n('key')]!.width;
-      case 'getHeight':
-        return _images[n('key')]!.height;
-      case 'emptyImage':
-        final w = n('width'), h = n('height');
-        if (w <= 0 || h <= 0 || w * h > 32000000 || _images.length > 64) {
-          throw const FormatException('漫画源图片尺寸超限');
-        }
-        add(img.Image(width: w, height: h, numChannels: 4));
-        return _imageId;
-      case 'copyRange':
-        add(
-          img.copyCrop(
-            _images[n('key')]!,
-            x: n('x'),
-            y: n('y'),
-            width: n('width'),
-            height: n('height'),
-          ),
-        );
-        return _imageId;
-      case 'copyAndRotate90':
-        add(img.copyRotate(_images[n('key')]!, angle: 90));
-        return _imageId;
-      case 'fillImageAt':
-      case 'fillImageRangeAt':
-        img.compositeImage(
-          _images[n('key')]!,
-          _images[n('image')]!,
-          dstX: n('x'),
-          dstY: n('y'),
-          srcX: n('srcX'),
-          srcY: n('srcY'),
-          srcW: m['width'] == null ? null : n('width'),
-          srcH: m['height'] == null ? null : n('height'),
-          dstW: m['width'] == null ? null : n('width'),
-          dstH: m['height'] == null ? null : n('height'),
-          blend: img.BlendMode.direct,
-        );
-        return null;
-    }
-    throw UnsupportedError('无效的 Image API: ${m['function']}');
+    return _transformer.transform(result, (plan) {
+      _activeImagePlan = plan;
+      try {
+        return evaluate(
+              '(()=>{$code\n return modifyImage(new Image(0)).key;})()',
+            )
+            as int;
+      } finally {
+        _activeImagePlan = null;
+      }
+    });
   }
 
   Future<Map<String, dynamic>> imageConfig(
@@ -819,6 +764,7 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
           }
           throw HttpException('漫画图片加载失败（HTTP ${response['status']}）');
         } catch (_) {
+          ReadRequest.current?.check();
           final fallback = config['onLoadFailed'];
           if (attempt == 0 && fallback is JSInvokable) {
             final replacement = await Future<dynamic>.value(fallback([]));
@@ -857,7 +803,7 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
       await _saving;
     } finally {
       _host.clear();
-      _images.clear();
+      _activeImagePlan = null;
       _accessIssues.clear();
       final engine = _engine;
       _engine = null;

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
@@ -383,6 +384,9 @@ class ComicReaderViewState extends State<ComicReaderView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         return PageView.builder(
+          // Build the adjacent image widgets before the first drag. They use
+          // the same MemoryImage keys as the visible page, including RTL.
+          allowImplicitScrolling: true,
           controller: _pageController,
           reverse: reverse,
           physics:
@@ -780,6 +784,22 @@ class _ComicPageTileState extends State<_ComicPageTile> {
     });
   }
 
+  // Reserve the actual PNG height while Flutter decodes a transformed page.
+  // Using a fixed height here shifts the strip when a new frame arrives.
+  Widget _pendingFrame(Uint8List bytes) {
+    if (verticalStrip && bytes.length >= 24) {
+      final header = ByteData.sublistView(bytes, 0, 24);
+      if (header.getUint32(0) == 0x89504e47 &&
+          header.getUint32(12) == 0x49484452) {
+        final w = header.getUint32(16), h = header.getUint32(20);
+        if (w > 0 && h > 0 && w <= 32000000 ~/ h) {
+          return AspectRatio(aspectRatio: w / h);
+        }
+      }
+    }
+    return SizedBox(height: verticalStrip ? 420 : 340);
+  }
+
   ComicPageImageState? get state => widget.state;
   bool get verticalStrip => widget.verticalStrip;
   SourceVerificationBroker? get broker => widget.broker;
@@ -799,9 +819,7 @@ class _ComicPageTileState extends State<_ComicPageTile> {
         gaplessPlayback: true,
         frameBuilder:
             (context, child, frame, synchronous) =>
-                frame == null && !synchronous
-                    ? SizedBox(height: verticalStrip ? 420 : 340)
-                    : child,
+                frame == null && !synchronous ? _pendingFrame(bytes) : child,
         errorBuilder:
             (_, error, _) => SourceAccessRecoveryCard(
               compact: true,

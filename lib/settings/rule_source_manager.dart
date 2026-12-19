@@ -1,3 +1,4 @@
+import 'package:wild/settings/source_import_controls.dart';
 import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
@@ -27,29 +28,32 @@ class RuleSourceManager extends StatefulWidget {
   State<RuleSourceManager> createState() => _RuleSourceManagerState();
 }
 
-enum _SourceImportInput { file, link }
-
 class _RuleSourceManagerState extends State<RuleSourceManager> {
   bool busy = false;
   bool loading = false;
   RuleSourceRegistry get registry =>
       widget.registry ?? RuleSourceRegistry.instance;
 
-  Future<void> _import(_SourceImportInput input) async {
+  Future<void> _import(SourceImportInput input) async {
     if (busy) return;
     setState(() => busy = true);
     try {
       final String raw;
       switch (input) {
-        case _SourceImportInput.file:
+        case SourceImportInput.file:
           final file = await (widget.pickFile ?? pickSourceImportFile)();
           if (file == null || !mounted) return;
           setState(() => loading = true);
           raw = await readSourceImportFile(
             file,
           ).timeout(const Duration(seconds: 15));
-        case _SourceImportInput.link:
-          final link = await _input(context, '导入书源链接', 'HTTPS JSON 文件地址');
+        case SourceImportInput.link:
+          final link = await showSourceInput(
+            context,
+            '导入书源链接',
+            'HTTPS JSON 文件地址',
+            url: true,
+          );
           if (link == null || link.trim().isEmpty || !mounted) return;
           setState(() => loading = true);
           raw = await fetchSourceImport(Uri.parse(link.trim()));
@@ -101,7 +105,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
         case 'use':
           await api.selectSource(SourceId.rule(id));
         case 'rename':
-          final name = await _input(
+          final name = await showSourceInput(
             context,
             '书源名称',
             '输入名称',
@@ -143,27 +147,26 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
   }
 
   Future<void> _choose([InstalledRuleSource? entry]) async {
-    final choices =
-        entry == null
-            ? {'file': '本地文件', 'link': '链接导入'}
-            : {
-              if (entry.enabled) 'use': '使用此书源',
-              'website': '原站验证',
-              'rename': '重命名',
-              'enable': entry.enabled ? '停用' : '启用',
-              if (entry.builtIn) 'remove': '移除规则',
-            };
+    if (entry == null) {
+      final input = await chooseSourceImport(context, '导入书源');
+      if (mounted && input != null) await _import(input);
+      return;
+    }
+    final choices = {
+      if (entry.enabled) 'use': '使用此书源',
+      'website': '原站验证',
+      'rename': '重命名',
+      'enable': entry.enabled ? '停用' : '启用',
+      if (entry.builtIn) 'remove': '移除规则',
+    };
     final result = await showCupertinoModalPopup<String>(
       context: context,
       builder:
           (dialog) => CupertinoActionSheet(
-            title: Text(entry?.definition.name ?? context.ui('导入书源')),
-            message:
-                entry == null
-                    ? null
-                    : Text(
-                      '${entry.builtIn ? '内置' : '导入'} · ${entry.definition.version} · ${entry.enabled ? '已启用' : '已停用'}\n${entry.definition.baseUrl.origin}',
-                    ),
+            title: Text(entry.definition.name),
+            message: Text(
+              '${entry.builtIn ? '内置' : '导入'} · ${entry.definition.version} · ${entry.enabled ? '已启用' : '已停用'}\n${entry.definition.baseUrl.origin}',
+            ),
             actions: [
               for (final choice in choices.entries)
                 CupertinoActionSheetAction(
@@ -179,11 +182,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
           ),
     );
     if (!mounted || result == null || busy) return;
-    if (entry == null) {
-      await _import(_SourceImportInput.values.byName(result));
-    } else {
-      await _action(entry, result);
-    }
+    await _action(entry, result);
   }
 
   Widget _appleSources(
@@ -291,17 +290,13 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
                     children: [
                       AppButton.tonalIcon(
                         onPressed:
-                            busy
-                                ? null
-                                : () => _import(_SourceImportInput.file),
+                            busy ? null : () => _import(SourceImportInput.file),
                         icon: const Icon(Icons.file_open_outlined),
                         label: Text(context.ui('本地文件')),
                       ),
                       AppButton.outlinedIcon(
                         onPressed:
-                            busy
-                                ? null
-                                : () => _import(_SourceImportInput.link),
+                            busy ? null : () => _import(SourceImportInput.link),
                         icon: const Icon(Icons.link),
                         label: Text(context.ui('链接导入')),
                       ),
@@ -377,62 +372,6 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
         ],
       );
     },
-  );
-}
-
-Future<String?> _input(
-  BuildContext context,
-  String title,
-  String label, {
-  String initial = '',
-}) => showAdaptiveDialog<String>(
-  context: context,
-  builder:
-      (_) => _SourceInputDialog(title: title, label: label, initial: initial),
-);
-
-class _SourceInputDialog extends StatefulWidget {
-  const _SourceInputDialog({
-    required this.title,
-    required this.label,
-    required this.initial,
-  });
-
-  final String title, label, initial;
-
-  @override
-  State<_SourceInputDialog> createState() => _SourceInputDialogState();
-}
-
-class _SourceInputDialogState extends State<_SourceInputDialog> {
-  late final _controller = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog.adaptive(
-    title: Text(widget.title),
-    scrollable: true,
-    content: AppTextField(
-      controller: _controller,
-      autofocus: true,
-      maxLines: 1,
-      decoration: InputDecoration(labelText: widget.label),
-    ),
-    actions: [
-      AppButton.text(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.ui('取消')),
-      ),
-      AppButton.filled(
-        onPressed: () => Navigator.pop(context, _controller.text),
-        child: Text(context.ui('确定')),
-      ),
-    ],
   );
 }
 

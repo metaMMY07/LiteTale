@@ -14,6 +14,10 @@ import 'package:wild/comics/venera/comic_source_registry.dart';
 import 'package:wild/comics/venera/pixiv_comic_api.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/settings/settings_widgets.dart';
+import 'package:wild/settings/source_import_controls.dart';
+import 'package:wild/sources/rule_source_registry.dart' show fetchSourceImport;
+import 'package:wild/comics/venera/source_catalog.dart';
+import 'package:wild/pages/comics/comic_catalog_page.dart';
 import 'package:wild/sources/book_source.dart'
     show activeSource, sourceRevision;
 import 'package:wild/sources/source_api.dart' as novel_api;
@@ -1120,11 +1124,13 @@ class ComicSourceManagerPage extends StatefulWidget {
     super.key,
     this.registry,
     this.pickFile,
+    this.fetch = fetchSourceImport,
     this.openSource,
   });
 
   final ComicSourceRegistry? registry;
   final Future<XFile?> Function()? pickFile;
+  final Future<String> Function(Uri) fetch;
   final Future<OpenComicSource> Function(
     BuildContext context,
     ImportedComicSource source,
@@ -1168,33 +1174,82 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
 
   Future<void> _import() async {
     if (busy) return;
+    final input = await chooseSourceImport(context, '导入漫画源');
+    if (!mounted || busy || input == null) return;
+    String? link;
+    if (input == SourceImportInput.link) {
+      link = await showSourceInput(
+        context,
+        '导入漫画源链接',
+        'HTTPS JSON 或 JS 文件地址',
+        url: true,
+      );
+      if (!mounted || link == null || link.trim().isEmpty) return;
+    }
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final file =
-          await (widget.pickFile?.call() ??
-              openFile(
-                acceptedTypeGroups: [
-                  XTypeGroup(
-                    label: context.ui('漫画源'),
-                    extensions: ['js', 'json'],
-                    uniformTypeIdentifiers: [
-                      'public.javascript',
-                      'public.json',
-                      'public.text',
-                    ],
+      final String text;
+      if (link != null) {
+        final uri = Uri.tryParse(link.trim());
+        if (uri == null ||
+            uri.scheme != 'https' ||
+            uri.host.isEmpty ||
+            uri.userInfo.isNotEmpty) {
+          throw const FormatException('请输入 HTTPS 书源文件链接');
+        }
+        text = await widget.fetch(uri);
+        if (!mounted) return;
+        final catalog = VeneraCatalogEntry.parse(uri, text);
+        if (catalog != null) {
+          await registry.ensureLoaded();
+          if (!mounted) return;
+          final count = await Navigator.of(context).push<int>(
+            HorizontalCoverPageRoute<int>(
+              builder:
+                  (_) => ComicCatalogPage(
+                    entries: catalog,
+                    registry: registry,
+                    fetch: widget.fetch,
                   ),
-                ],
-              ));
-      if (file == null || !mounted) return;
-      if (await file.length() > 2 * 1024 * 1024) {
-        throw const FormatException('文件超过 2 MiB');
+            ),
+          );
+          if (mounted && count != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(context.uiFormat('已导入 {0} 个漫画源', [count])),
+              ),
+            );
+          }
+          return;
+        }
+      } else {
+        final file =
+            await (widget.pickFile?.call() ??
+                openFile(
+                  acceptedTypeGroups: [
+                    XTypeGroup(
+                      label: context.ui('漫画源'),
+                      extensions: ['js', 'json'],
+                      uniformTypeIdentifiers: [
+                        'public.javascript',
+                        'public.json',
+                        'public.text',
+                      ],
+                    ),
+                  ],
+                ));
+        if (file == null || !mounted) return;
+        if (await file.length() > 2 * 1024 * 1024) {
+          throw const FormatException('文件超过 2 MiB');
+        }
+        text = utf8
+            .decode(await file.readAsBytes(), allowMalformed: false)
+            .replaceFirst('\uFEFF', '');
       }
-      final text = utf8
-          .decode(await file.readAsBytes(), allowMalformed: false)
-          .replaceFirst('\uFEFF', '');
+      if (!mounted) return;
       final result = await registry.importSources(
         text,
         onUi: (m) => _handleSourceUi(context, m),
@@ -1205,7 +1260,10 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
         context,
       ).showSnackBar(SnackBar(content: Text(feedback)));
     } catch (e) {
-      if (mounted) setState(() => error = '导入失败：$e');
+      if (mounted) {
+        final message = e is FormatException ? context.ui(e.message) : '$e';
+        setState(() => error = context.uiField('导入失败', message));
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1219,12 +1277,16 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
     }
     final names = comics.map((s) => s.name).join('、');
     if (comics.isNotEmpty && novels > 0) {
-      return '已导入 ${comics.length} 个漫画源（$names）与 $novels 个小说源';
+      return context.uiFormat('已导入 {0} 个漫画源（{1}）与 {2} 个小说源', [
+        comics.length,
+        names,
+        novels,
+      ]);
     }
     if (comics.isNotEmpty) {
-      return '已导入 ${comics.length} 个漫画源：$names';
+      return context.uiFormat('已导入 {0} 个漫画源：{1}', [comics.length, names]);
     }
-    return '已导入 $novels 个小说源';
+    return context.uiFormat('已导入 {0} 个小说源', [novels]);
   }
 
   Future<void> _confirmRemove(ImportedComicSource source) async {
@@ -1403,7 +1465,9 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
             child: Text(
-              context.ui('支持导入 Venera 漫画源脚本与 Pixiv JSON 规则；移除漫画源会保留书架收藏与阅读历史。'),
+              context.ui(
+                '支持从本地文件或链接导入 Venera 脚本与 Pixiv JSON。输入 Venera 列表链接后可勾选漫画源。移除漫画源会保留书架收藏与阅读历史。',
+              ),
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),

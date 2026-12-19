@@ -37,7 +37,7 @@ void main() {
     readerHanLocale = null;
   });
 
-  testWidgets('直接显示外观选项，移除无关入口且字形选择持久化', (tester) async {
+  testWidgets('直接显示外观选项，移除无关入口且语言选择持久化', (tester) async {
     final writtenPreferences = <String>[];
     final harness = _SettingsHarness(
       settingsRead: () async => '',
@@ -50,10 +50,11 @@ void main() {
     await tester.pumpWidget(harness.app(const SettingsPage()));
     await tester.pumpAndSettle();
     expect(find.text('显示'), findsOneWidget);
-    for (final title in ['主题与纸张', '字体设置', '阅读显示', '汉字变体']) {
+    for (final title in ['主题与纸张', '字体设置', '阅读显示', '界面语言']) {
       expect(find.text(title), findsOneWidget);
     }
     for (final title in [
+      '汉字变体',
       '设置',
       '语言',
       '更新',
@@ -71,26 +72,24 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await tester.scrollUntilVisible(
-      find.text('汉字变体'),
+      find.text('界面语言'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(find.text('汉字变体'));
+    await tester.ensureVisible(find.text('界面语言'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('汉字变体'));
+    await tester.tap(find.text('界面语言'));
     await tester.pumpAndSettle();
-    expect(find.text('繁体中文（台湾）'), findsOneWidget);
-    await tester.tap(find.text('繁体中文（台湾）'));
+    expect(find.text('繁體中文'), findsOneWidget);
+    await tester.tap(find.text('繁體中文'));
     await tester.pumpAndSettle();
 
-    expect(harness.preferences.state.hanVariant, 'zh-TW');
-    expect(readerHanLocale?.languageCode, 'zh');
-    expect(readerHanLocale?.countryCode, 'TW');
+    expect(harness.preferences.state.appLanguage, 'zh-Hant');
     expect(writtenPreferences, hasLength(1));
     expect(
       (jsonDecode(writtenPreferences.single)
-          as Map<String, dynamic>)['hanVariant'],
-      'zh-TW',
+          as Map<String, dynamic>)['appLanguage'],
+      'zh-Hant',
     );
 
     final restored = SettingsPreferencesCubit(
@@ -99,9 +98,40 @@ void main() {
     );
     addTearDown(restored.close);
     await restored.initialize();
-    expect(restored.state.hanVariant, 'zh-TW');
-    expect(readerHanLocale?.countryCode, 'TW');
+    expect(restored.state.appLanguage, 'zh-Hant');
   });
+
+  testWidgets(
+    'iOS language sheet uses rounded groups, cancels and selects',
+    (tester) async {
+      final harness = _SettingsHarness(
+        settingsRead: () async => '',
+        settingsWrite: (_) async {},
+      );
+      addTearDown(harness.close);
+      await harness.preferences.initialize();
+      _useViewport(tester, const Size(390, 844));
+      await tester.pumpWidget(
+        harness.app(const SettingsPage(appearanceOnly: true)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('汉字变体'), findsNothing);
+      await tester.tap(find.text('界面语言'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byIcon(CupertinoIcons.check_mark), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(harness.preferences.state.appLanguage, 'system');
+      await tester.tap(find.text('界面语言'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(harness.preferences.state.appLanguage, 'en');
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('主题三张预览、纸张预览和阅读显示在窄屏大字及平板可布局', (tester) async {
     final harness = _SettingsHarness();

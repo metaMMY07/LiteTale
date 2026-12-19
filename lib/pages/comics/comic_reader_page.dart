@@ -119,7 +119,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     if (picked.chapterId == _cubit.currentChapterId) {
       if (picked.isPageBookmark) {
         _readerViewKey.currentState?.jumpToPage(picked.pageIndex);
-        await _cubit.setPageIndex(picked.pageIndex);
+        await _cubit.setPageIndex(
+          picked.pageIndex,
+          singlePage: settings.mode != ComicReaderMode.verticalStrip,
+        );
       }
     } else {
       await _cubit.loadChapter(
@@ -228,7 +231,22 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       child: ValueListenableBuilder<ComicReaderSettings>(
         valueListenable: ComicWorkspaceController.instance.readerSettings,
         builder: (context, readerSettings, _) {
+          void changePage(int index) => unawaited(
+            _cubit.setPageIndex(
+              index,
+              singlePage: readerSettings.mode != ComicReaderMode.verticalStrip,
+            ),
+          );
+
           return BlocConsumer<ComicReaderCubit, ComicReaderState>(
+            // Individual page completions only change the viewport. Leave
+            // both animated toolbars and native sliders mounted at rest.
+            buildWhen:
+                (before, after) =>
+                    before.content != after.content ||
+                    before.loading != after.loading ||
+                    before.error != after.error ||
+                    before.pageIndex != after.pageIndex,
             listenWhen:
                 (before, after) =>
                     before.content?.chapter.id != after.content?.chapter.id,
@@ -279,28 +297,37 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                       else if (content != null)
                         SafeArea(
                           bottom: false,
-                          child: ComicReaderView(
-                            key: _readerViewKey,
-                            content: content,
-                            pageStates: state.pages,
-                            currentPage: state.pageIndex,
-                            mode: readerSettings.mode,
-                            broker: _online?.verification,
-                            hasPreviousChapter: prevId.isNotEmpty,
-                            hasNextChapter: nextId.isNotEmpty,
-                            onPageChanged:
-                                (index) =>
-                                    unawaited(_cubit.setPageIndex(index)),
-                            onLoadPage: _cubit.loadImagePage,
-                            onRetryPage:
-                                (index) => _cubit.loadImagePage(
-                                  index,
-                                  forceRefresh: true,
-                                ),
-                            onToggleMenu: _toggleMenu,
-                            onPreviousChapter:
-                                () => unawaited(_switchTo(prevId)),
-                            onNextChapter: () => unawaited(_switchTo(nextId)),
+                          child: RepaintBoundary(
+                            child: BlocSelector<
+                              ComicReaderCubit,
+                              ComicReaderState,
+                              Map<int, ComicPageImageState>
+                            >(
+                              selector: (reader) => reader.pages,
+                              builder:
+                                  (context, pages) => ComicReaderView(
+                                    key: _readerViewKey,
+                                    content: content,
+                                    pageStates: pages,
+                                    currentPage: state.pageIndex,
+                                    mode: readerSettings.mode,
+                                    broker: _online?.verification,
+                                    hasPreviousChapter: prevId.isNotEmpty,
+                                    hasNextChapter: nextId.isNotEmpty,
+                                    onPageChanged: changePage,
+                                    onLoadPage: _cubit.loadImagePage,
+                                    onRetryPage:
+                                        (index) => _cubit.loadImagePage(
+                                          index,
+                                          forceRefresh: true,
+                                        ),
+                                    onToggleMenu: _toggleMenu,
+                                    onPreviousChapter:
+                                        () => unawaited(_switchTo(prevId)),
+                                    onNextChapter:
+                                        () => unawaited(_switchTo(nextId)),
+                                  ),
+                            ),
                           ),
                         ),
                       Positioned(
@@ -356,7 +383,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                               hasNextChapter: nextId.isNotEmpty,
                               onSeekPage: (target) {
                                 _readerViewKey.currentState?.jumpToPage(target);
-                                unawaited(_cubit.setPageIndex(target));
+                                changePage(target);
                               },
                               onPreviousChapter:
                                   () => unawaited(_switchTo(prevId)),

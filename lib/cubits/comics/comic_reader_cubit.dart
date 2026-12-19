@@ -105,6 +105,7 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
   Timer? _nextChapterPrefetchTimer;
   final Map<int, ReadRequest> _imageRequests = {};
   bool _prefetchPaused = false;
+  static const _windowRadius = 10;
 
   String get comicId => detail.comic.pathWord;
   String get currentChapterId => _chapterId;
@@ -151,7 +152,12 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
               : _pendingInitialPage.clamp(0, content.pages.length - 1);
       final seededPages = <int, ComicPageImageState>{};
       final images = _online?.images;
-      for (var i = 0; images != null && i < content.pages.length; i++) {
+      for (
+        var i = safePage - _windowRadius;
+        images != null && i <= safePage + _windowRadius;
+        i++
+      ) {
+        if (i < 0 || i >= content.pages.length) continue;
         final cached = images.peek(content.pages[i]);
         if (cached != null) {
           seededPages[i] = ComicPageImageState(data: cached);
@@ -184,23 +190,28 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     }
   }
 
-  Future<void> setPageIndex(int index) async {
+  Future<void> setPageIndex(int index, {bool singlePage = false}) async {
     final content = state.content;
     if (content == null || content.pages.isEmpty || !_sessionValid) return;
     final clamped = index.clamp(0, content.pages.length - 1);
     if (clamped == state.pageIndex) return;
-    if (_online == null) {
-      // A local volume may span thousands of images. Retain a small window,
-      // not a second in-memory copy of all pages visited since opening it.
-      bool distant(int i) => (i - clamped).abs() > 10;
-      for (final i in _imageRequests.keys.where(distant).toList()) {
-        _imageRequests.remove(i)?.cancel();
+    // Keep both local and downloaded image bytes bounded. Dropping a
+    // subscriber also lets queued transforms skip pages after a long seek.
+    final nearby = {...state.pages}
+      ..removeWhere((i, _) => (i - clamped).abs() > _windowRadius);
+    // Paged views only mount direct neighbours and prefetch two pages.
+    // A strip can have many partially visible tiles, so keep its wider window.
+    final pendingRadius = singlePage ? 2 : _windowRadius;
+    for (final i in _imageRequests.keys.toList()) {
+      if ((i - clamped).abs() <= pendingRadius) continue;
+      _imageRequests.remove(i)?.cancel();
+      if (nearby[i]?.data == null) {
+        nearby.remove(i);
+      } else {
+        nearby[i] = ComicPageImageState(data: nearby[i]!.data);
       }
-      final nearby = {...state.pages}..removeWhere((i, _) => distant(i));
-      emit(state.copyWith(pageIndex: clamped, pages: nearby));
-    } else {
-      emit(state.copyWith(pageIndex: clamped));
     }
+    emit(state.copyWith(pageIndex: clamped, pages: nearby));
     unawaited(loadImagePage(clamped));
     _schedulePrefetch(clamped);
     await _saveCurrentProgress(content, clamped);

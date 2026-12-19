@@ -113,7 +113,9 @@ class _FakeVeneraRuntime implements VeneraRuntime {
   @override
   Future<void> updateSetting(String setting, dynamic value) async {
     updatedSettings.add((setting, value));
-    final settings = Map<String, dynamic>.from((data['settings'] as Map?) ?? {});
+    final settings = Map<String, dynamic>.from(
+      (data['settings'] as Map?) ?? {},
+    );
     settings[setting] = value;
     data['settings'] = settings;
   }
@@ -177,7 +179,23 @@ class _MemoryComicSourceRegistry extends ChangeNotifier
   Future<List<ImportedComicSource>> importText(
     String content, {
     VeneraUiHandler? onUi,
+    String? expectedVeneraKey,
   }) async {
+    if (expectedVeneraKey != null) {
+      if (content != 'script-$expectedVeneraKey') {
+        throw const FormatException('漫画源标识与列表不符');
+      }
+      final source = ImportedComicSource(
+        key: expectedVeneraKey,
+        name: 'Installed $expectedVeneraKey',
+        version: '1.0',
+        kind: 'venera',
+        digest: expectedVeneraKey,
+      );
+      _items.add(source);
+      notifyListeners();
+      return [source];
+    }
     final parsed = <ImportedComicSource>[];
     final decoded = jsonDecode(content);
     final rules = decoded is List ? decoded : [decoded];
@@ -252,11 +270,7 @@ OpenComicSource _buildFakeOpenSource({
     metadata: {
       'account': true,
       'settings': {
-        'auto_hd': {
-          'title': '优先高清图',
-          'type': 'switch',
-          'default': false,
-        },
+        'auto_hd': {'title': '优先高清图', 'type': 'switch', 'default': false},
         'cdn': {
           'title': '图片线路',
           'type': 'select',
@@ -266,16 +280,136 @@ OpenComicSource _buildFakeOpenSource({
             {'text': '备用线路', 'value': 'backup'},
           ],
         },
-        'sync_action': {
-          'title': '清理会话缓存',
-          'type': 'callback',
-        },
+        'sync_action': {'title': '清理会话缓存', 'type': 'callback'},
       },
     },
   );
 }
 
 void main() {
+  testWidgets(
+    'iOS comic URL accepts Pixiv JSON, rejects insecure links and respects cancel',
+    (tester) async {
+      final registry = _MemoryComicSourceRegistry();
+      final calls = <Uri>[];
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ComicSourceManagerPage(
+            registry: registry,
+            fetch: (uri) async {
+              calls.add(uri);
+              return jsonEncode({
+                'bookSourceName': 'Pixiv 漫画',
+                'bookSourceType': 2,
+                'bookSourceUrl': 'https://www.pixiv.net',
+              });
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> submit(String? url) async {
+        await tester.tap(find.text('导入漫画源'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CupertinoActionSheet), findsOneWidget);
+        await tester.tap(find.text('链接导入'));
+        await tester.pumpAndSettle();
+        if (url == null) {
+          await tester.tap(find.text('取消'));
+        } else {
+          await tester.enterText(find.byType(EditableText), url);
+          await tester.tap(find.text('确定'));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await submit(null);
+      await submit('http://example.org/file.json');
+      expect(calls, isEmpty);
+      expect(find.textContaining('请输入 HTTPS'), findsOneWidget);
+      await submit(' https://example.org/file.json ');
+      expect(calls.single.toString(), 'https://example.org/file.json');
+      expect(registry.entries.single.identity, 'pixiv_manga');
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'link menu previews a Venera index, downloads only selected scripts and retries failed ones',
+    (tester) async {
+      final registry = _MemoryComicSourceRegistry();
+      final calls = <String>[];
+      const index =
+          'https://cdn.jsdelivr.net/gh/venera-app/venera-configs@main/index.json';
+      final base = Uri.parse(index);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ComicSourceManagerPage(
+            registry: registry,
+            fetch: (uri) async {
+              calls.add(uri.toString());
+              if (uri == base) {
+                return jsonEncode([
+                  for (final key in ['baozi', 'Komiic', 'other'])
+                    {
+                      'key': key,
+                      'name': 'Source $key',
+                      'fileName': '$key.js',
+                      'version': '1.0',
+                    },
+                ]);
+              }
+              if (uri == base.resolve('baozi.js')) return 'script-baozi';
+              if (uri == base.resolve('Komiic.js') && calls.length == 4) {
+                return 'script-Komiic';
+              }
+              throw const FormatException('invalid');
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('comic-source-import')));
+      await tester.pumpAndSettle();
+      expect(find.text('本地文件'), findsOneWidget);
+      await tester.tap(find.text('链接导入'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), index);
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+      expect(calls, [index]);
+      expect(registry.entries, isEmpty);
+      await tester.tap(find.text('Source baozi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Source Komiic'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('导入 (2)'));
+      await tester.pumpAndSettle();
+      expect(calls, [
+        index,
+        base.resolve('baozi.js').toString(),
+        base.resolve('Komiic.js').toString(),
+      ]);
+      expect(registry.entries.single.key, 'baozi');
+      expect(find.textContaining('失败 1 个'), findsOneWidget);
+      await tester.tap(find.text('导入 (1)'));
+      await tester.pumpAndSettle();
+      expect(calls.length, 4);
+      expect(registry.entries.map((e) => e.key), ['baozi', 'Komiic']);
+      expect(find.text('Installed Komiic'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
+
   testWidgets(
     'ComicHomePage renders ComicHomeFeed.sections and hides Ranking/Topics tabs when unsupported (Android)',
     (tester) async {
@@ -411,16 +545,16 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('comic-source-import')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('本地文件'));
+      await tester.pumpAndSettle();
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(registry.entries.length, 1);
       expect(registry.entries.first.kind, 'pixiv');
-      expect(
-        find.text('已导入 1 个漫画源（Pixiv 漫画）与 2 个小说源'),
-        findsOneWidget,
-      );
+      expect(find.text('已导入 1 个漫画源（Pixiv 漫画）与 2 个小说源'), findsOneWidget);
       expect(find.textContaining('未导入'), findsNothing);
       expect(
         find.byKey(const ValueKey('comic-source-row-pixiv_manga')),
@@ -442,10 +576,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(registry.entries, isEmpty);
-      expect(
-        find.text('已移除「Pixiv 漫画」，书架与阅读历史已保留'),
-        findsOneWidget,
-      );
+      expect(find.text('已移除「Pixiv 漫画」，书架与阅读历史已保留'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },
@@ -539,9 +670,7 @@ void main() {
       expect(runtime.calls, contains('settings.sync_action.callback'));
 
       // Account login uses CupertinoAlertDialog + CupertinoTextField on iOS.
-      await tester.tap(
-        find.byKey(const ValueKey('comic-source-account-row')),
-      );
+      await tester.tap(find.byKey(const ValueKey('comic-source-account-row')));
       await tester.pumpAndSettle();
       expect(find.byType(CupertinoAlertDialog), findsOneWidget);
       expect(find.byType(CupertinoTextField), findsNWidgets(2));

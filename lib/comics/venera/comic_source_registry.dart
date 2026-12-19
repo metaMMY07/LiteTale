@@ -198,6 +198,7 @@ class ComicSourceRegistry extends ChangeNotifier {
   Future<List<ImportedComicSource>> importText(
     String content, {
     VeneraUiHandler? onUi,
+    String? expectedVeneraKey,
   }) async {
     await ensureLoaded();
     if (utf8.encode(content).length > 2 * 1024 * 1024) {
@@ -248,6 +249,13 @@ class ComicSourceRegistry extends ChangeNotifier {
       } finally {
         await runtime.close();
       }
+    }
+    // Never let a catalog entry replace a different installed source.
+    if (expectedVeneraKey != null &&
+        (parsed.length != 1 ||
+            parsed.single.kind != 'venera' ||
+            parsed.single.key != expectedVeneraKey)) {
+      throw const FormatException('漫画源标识与列表不符');
     }
     final next = _writes.catchError((Object _) {}).then((_) async {
       final folder = await directory;

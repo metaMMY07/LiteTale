@@ -122,6 +122,37 @@ void main() {
     }
   });
 
+  test('large image indices survive background encoding and restart', () async {
+    final store = SourceCacheStore();
+    addTearDown(store.dispose);
+    await store.initialize(tempDir.path);
+    Future<void> write(String key) => store.writeComicImage(
+      siteId: 'jm',
+      scope: 'test',
+      imageKey: key,
+      bytes: _pngBytes,
+    );
+    await write('cover');
+    final file = File('${tempDir.path}/source_cache/index.json');
+    final index = jsonDecode(await file.readAsString()) as Map;
+    final images = index['images'] as Map;
+    final sample = images.values.single as Map;
+    for (var i = 0; i < 256; i++) {
+      images['comic:jm|test|page-$i'] = {...sample, 'url': 'page-$i'};
+    }
+    await file.writeAsString(jsonEncode(index));
+    await store.initialize(tempDir.path);
+    await write('第九话');
+    await store.initialize(tempDir.path);
+    expect(store.stats().imageCount, 258);
+    for (final key in ['cover', 'page-255', '第九话']) {
+      expect(
+        await store.readComicImage(siteId: 'jm', scope: 'test', imageKey: key),
+        _pngBytes,
+      );
+    }
+  });
+
   test(
     'persists comic detail + paginated catalog across store reloads and hydrates ComicDetailCubit synchronously',
     () async {

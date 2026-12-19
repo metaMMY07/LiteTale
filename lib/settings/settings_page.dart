@@ -2,6 +2,7 @@ import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
+import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/pages/home/font_settings_page.dart';
 import 'package:wild/settings/reader_settings_page.dart';
@@ -23,31 +24,21 @@ class SettingsPage extends StatelessWidget {
     final preferences = context.watch<SettingsPreferencesCubit>();
     final prefs = preferences.state;
     Future<void> chooseLanguage() async {
-      final v = await chooseSetting(
-        context,
-        context.ui('界面语言'),
-        appLanguageNames.map((key, value) => MapEntry(key, context.ui(value))),
-        prefs.appLanguage,
-      );
+      final v =
+          await (usesAppleGlass
+              ? _chooseLanguageSheet(context, prefs.appLanguage)
+              : chooseSetting(
+                context,
+                context.ui('界面语言'),
+                appLanguageNames.map(
+                  (key, value) => MapEntry(key, context.ui(value)),
+                ),
+                prefs.appLanguage,
+              ));
       if (v != null && context.mounted) {
         await settingsAction(
           context,
           () => preferences.update((s) => s.copyWith(appLanguage: v)),
-        );
-      }
-    }
-
-    Future<void> chooseVariant() async {
-      final v = await chooseSetting(
-        context,
-        context.ui('汉字变体'),
-        hanVariantNames.map((key, value) => MapEntry(key, context.ui(value))),
-        prefs.hanVariant,
-      );
-      if (v != null && context.mounted) {
-        await settingsAction(
-          context,
-          () => preferences.update((s) => s.copyWith(hanVariant: v)),
         );
       }
     }
@@ -78,12 +69,6 @@ class SettingsPage extends StatelessWidget {
                   title: context.ui('界面语言'),
                   value: context.ui(appLanguageNames[prefs.appLanguage]!),
                   onTap: chooseLanguage,
-                ),
-                IosSettingsRow(
-                  icon: CupertinoIcons.textformat,
-                  title: context.ui('汉字变体'),
-                  value: context.ui(hanVariantNames[prefs.hanVariant]!),
-                  onTap: chooseVariant,
                 ),
               ],
             ),
@@ -116,12 +101,6 @@ class SettingsPage extends StatelessWidget {
                 title: context.ui('界面语言'),
                 value: context.ui(appLanguageNames[prefs.appLanguage]!),
                 onTap: chooseLanguage,
-              ),
-              MaterialSettingsRow(
-                icon: Icons.translate_rounded,
-                title: context.ui('汉字变体'),
-                value: context.ui(hanVariantNames[prefs.hanVariant]!),
-                onTap: chooseVariant,
               ),
             ],
           ),
@@ -159,17 +138,95 @@ class SettingsPage extends StatelessWidget {
               value: context.ui(appLanguageNames[prefs.appLanguage]!),
               onTap: chooseLanguage,
             ),
-            MaterialSettingsRow(
-              icon: Icons.translate_rounded,
-              title: context.ui('汉字变体'),
-              value: context.ui(hanVariantNames[prefs.hanVariant]!),
-              onTap: chooseVariant,
-            ),
           ],
         ),
       ),
     );
   }
 }
+
+Future<String?> _chooseLanguageSheet(BuildContext context, String current) =>
+    showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (sheet) {
+        final colors = Theme.of(sheet).colorScheme;
+        return SafeArea(
+          top: false,
+          minimum: const EdgeInsets.all(12),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                IosGroupedCardSurface(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            sheet.ui('界面语言'),
+                            style: Theme.of(sheet).textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                      for (final language in appLanguageNames.entries) ...[
+                        iosGroupedDivider(
+                          sheet,
+                          indent: const EdgeInsets.symmetric(horizontal: 20),
+                        ),
+                        Semantics(
+                          selected: current == language.key,
+                          child: CupertinoButton(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 14,
+                            ),
+                            onPressed: () => Navigator.pop(sheet, language.key),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    sheet.ui(language.value),
+                                    style: TextStyle(
+                                      color: colors.onSurface,
+                                      fontSize: 17,
+                                    ),
+                                  ),
+                                ),
+                                if (current == language.key)
+                                  Icon(
+                                    CupertinoIcons.check_mark,
+                                    size: 21,
+                                    color: colors.primary,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                IosGroupedCardSurface(
+                  child: CupertinoButton(
+                    onPressed: () => Navigator.pop(sheet),
+                    child: Text(
+                      sheet.ui('取消'),
+                      style: TextStyle(color: colors.primary),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
 
 const logLevelNames = {'off': '关闭', 'error': '错误', 'info': '信息', 'debug': '调试'};
