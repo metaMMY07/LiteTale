@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,10 +49,10 @@ Future<void> showUpdatePrompt(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('检测到新版本', style: theme.textTheme.titleLarge),
+                  Text(context.ui('检测到新版本'), style: theme.textTheme.titleLarge),
                   const SizedBox(height: 8),
                   Text(
-                    '要更新吗？',
+                    context.ui('要更新吗？'),
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -64,7 +65,10 @@ Future<void> showUpdatePrompt(
                         child: FilledButton.tonal(
                           style: buttonStyle,
                           onPressed: () => Navigator.pop(dialog, false),
-                          child: const Text('暂不', textAlign: TextAlign.center),
+                          child: Text(
+                            context.ui('暂不'),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -72,8 +76,8 @@ Future<void> showUpdatePrompt(
                         child: FilledButton.tonal(
                           style: buttonStyle,
                           onPressed: () => Navigator.pop(dialog, true),
-                          child: const Text(
-                            '打开 GitHub',
+                          child: Text(
+                            context.ui('打开 GitHub'),
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -102,7 +106,7 @@ Future<void> showUpdatePrompt(
   if (context.mounted) {
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(const SnackBar(content: Text('无法打开 GitHub 发布页')));
+    )?.showSnackBar(SnackBar(content: Text(context.ui('无法打开 GitHub 发布页'))));
   }
 }
 

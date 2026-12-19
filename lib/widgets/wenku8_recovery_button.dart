@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -118,7 +119,7 @@ class _Wenku8RecoveryButtonState extends State<Wenku8RecoveryButton> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('未能完成站点验证，请稍后重试。')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('未能完成站点验证，请稍后重试。'))));
       }
     } finally {
       if (mounted) setState(() => _opening = false);

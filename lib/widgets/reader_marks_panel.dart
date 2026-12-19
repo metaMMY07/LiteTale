@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/models/reader_mark.dart';
@@ -44,7 +45,9 @@ class _NoteEditorState extends State<_NoteEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog.adaptive(
-    title: Text(widget.initial.isEmpty ? '添加笔记' : '编辑笔记'),
+    title: Text(
+      widget.initial.isEmpty ? context.ui('添加笔记') : context.ui('编辑笔记'),
+    ),
     content: Material(
       type: MaterialType.transparency,
       child: SingleChildScrollView(
@@ -67,7 +70,7 @@ class _NoteEditorState extends State<_NoteEditor> {
               minLines: 2,
               maxLines: 4,
               maxLength: ReaderMark.maxNoteLength,
-              decoration: const InputDecoration(hintText: '写下你的想法'),
+              decoration: InputDecoration(hintText: context.ui('写下你的想法')),
             ),
           ],
         ),
@@ -76,7 +79,7 @@ class _NoteEditorState extends State<_NoteEditor> {
     actions: [
       AppButton.text(
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
+        child: Text(context.ui('取消')),
       ),
       ValueListenableBuilder(
         valueListenable: _controller,
@@ -86,7 +89,7 @@ class _NoteEditorState extends State<_NoteEditor> {
                   value.text.trim().isEmpty && widget.initial.isEmpty
                       ? null
                       : () => Navigator.pop(context, value.text.trim()),
-              child: const Text('保存'),
+              child: Text(context.ui('保存')),
             ),
       ),
     ],
@@ -193,17 +196,17 @@ class _ReaderMarkLayerState extends State<ReaderMarkLayer> {
           context: context,
           builder:
               (dialog) => AlertDialog.adaptive(
-                title: const Text('移除高亮？'),
-                content: const Text('这段高亮附带的笔记也会删除。'),
+                title: Text(context.ui('移除高亮？')),
+                content: Text(context.ui('这段高亮附带的笔记也会删除。')),
                 actions: [
                   AppButton.text(
                     onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('取消'),
+                    child: Text(context.ui('取消')),
                   ),
                   AppButton.text(
                     onPressed: () => Navigator.pop(dialog, true),
                     child: Text(
-                      '移除高亮',
+                      context.ui('移除高亮'),
                       style: TextStyle(
                         color: Theme.of(dialog).colorScheme.error,
                       ),
@@ -574,20 +577,22 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
       context: context,
       builder:
           (context) => AlertDialog.adaptive(
-            title: Text(mark.isBookmark ? '书签' : '高亮'),
+            title: Text(mark.isBookmark ? context.ui('书签') : context.ui('高亮')),
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
               if (!mark.isBookmark)
                 AppButton.text(
                   onPressed: () => Navigator.pop(context, 'note'),
-                  child: Text(mark.note.isEmpty ? '添加笔记' : '编辑笔记'),
+                  child: Text(
+                    mark.note.isEmpty ? context.ui('添加笔记') : context.ui('编辑笔记'),
+                  ),
                 ),
               AppButton.text(
                 onPressed: () => Navigator.pop(context, 'remove'),
-                child: const Text('删除'),
+                child: Text(context.ui('删除')),
               ),
             ],
           ),
@@ -629,10 +634,13 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text('高亮与书签', style: theme.textTheme.titleLarge),
+                        child: Text(
+                          context.ui('高亮与书签'),
+                          style: theme.textTheme.titleLarge,
+                        ),
                       ),
                       AppIconButton(
-                        tooltip: '关闭',
+                        tooltip: context.ui('关闭'),
                         icon: const Icon(Icons.close),
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -654,22 +662,28 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
                                   setState(() => _bookmarks = value);
                                 }
                               },
-                              children: const {
+                              children: {
                                 true: Padding(
                                   padding: EdgeInsets.symmetric(vertical: 10),
-                                  child: Text('书签'),
+                                  child: Text(context.ui('书签')),
                                 ),
                                 false: Padding(
                                   padding: EdgeInsets.symmetric(vertical: 10),
-                                  child: Text('高亮'),
+                                  child: Text(context.ui('高亮')),
                                 ),
                               },
                             ),
                           )
                           : AppSegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(value: true, label: Text('书签')),
-                              ButtonSegment(value: false, label: Text('高亮')),
+                            segments: [
+                              ButtonSegment(
+                                value: true,
+                                label: Text(context.ui('书签')),
+                              ),
+                              ButtonSegment(
+                                value: false,
+                                label: Text(context.ui('高亮')),
+                              ),
                             ],
                             selected: {_bookmarks},
                             onSelectionChanged:
@@ -689,7 +703,7 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
                                   () =>
                                       _loaded = widget.store.load(widget.book),
                                 ),
-                            child: const Text('无法读取标记，点此重试'),
+                            child: Text(context.ui('无法读取标记，点此重试')),
                           ),
                         );
                       }
@@ -739,7 +753,7 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 48),
             child: Text(
-              _bookmarks ? '还没有书签' : '长按正文，可添加高亮或笔记',
+              _bookmarks ? context.ui('还没有书签') : '长按正文，可添加高亮或笔记',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
@@ -822,7 +836,7 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
       trailing: SizedBox.square(
         dimension: 44,
         child: AppIconButton(
-          tooltip: '管理标记',
+          tooltip: context.ui('管理标记'),
           onPressed: _busy ? null : () => _actions(mark),
           icon: const Icon(Icons.more_horiz),
         ),

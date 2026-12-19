@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/sources/shelf_session.dart';
@@ -55,7 +56,7 @@ class _ShelfLoginPageState extends State<ShelfLoginPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('登录轻书架')),
+    appBar: AppBar(title: Text(context.ui('登录轻书架'))),
     body: SafeArea(
       child: LeftAlignedScrollView(
         phoneInset: 24,
@@ -93,13 +94,13 @@ class _ShelfLoginPageState extends State<ShelfLoginPage> {
                   ),
                 const SizedBox(height: 20),
                 Text(
-                  '轻书架账号',
+                  context.ui('轻书架账号'),
                   style: Theme.of(context).textTheme.headlineSmall,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  '使用轻书架的邮箱和密码登录。登录状态会保留，切换书源时无需重复登录。',
+                Text(
+                  context.ui('使用轻书架的邮箱和密码登录。登录状态会保留，切换书源时无需重复登录。'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 28),
@@ -109,8 +110,8 @@ class _ShelfLoginPageState extends State<ShelfLoginPage> {
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.username],
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: '邮箱',
+                  decoration: InputDecoration(
+                    labelText: context.ui('邮箱'),
                     prefixIcon: Icon(Icons.mail_outline),
                   ),
                   validator:
@@ -130,10 +131,11 @@ class _ShelfLoginPageState extends State<ShelfLoginPage> {
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
-                    labelText: '密码',
+                    labelText: context.ui('密码'),
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: AppIconButton(
-                      tooltip: _obscure ? '显示密码' : '隐藏密码',
+                      tooltip:
+                          _obscure ? context.ui('显示密码') : context.ui('隐藏密码'),
                       onPressed: () => setState(() => _obscure = !_obscure),
                       icon: Icon(
                         _obscure
@@ -202,10 +204,12 @@ class _ShelfLoginPageState extends State<ShelfLoginPage> {
                   onPressed: _busy ? null : _submit,
                   child:
                       usesMaterialYou
-                          ? Text(_busy ? '正在登录…' : '登录')
+                          ? Text(_busy ? context.ui('正在登录…') : context.ui('登录'))
                           : Padding(
                             padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: Text(_busy ? '正在登录…' : '登录'),
+                            child: Text(
+                              _busy ? context.ui('正在登录…') : context.ui('登录'),
+                            ),
                           ),
                 ),
               ],

@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/ios_top_bar_backdrop.dart';
 import 'package:flutter/cupertino.dart';
@@ -31,14 +32,14 @@ class MorePage extends StatelessWidget {
         if (usesAppleGlass) return _iosPage(context, state);
         if (usesMaterialYou) return _mobilePage(context, state);
         return Scaffold(
-          appBar: AppBar(title: const Text('更多')),
+          appBar: AppBar(title: Text(context.ui('更多'))),
           body: LeftAlignedScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ListTile(
                   leading: const Icon(Icons.download_outlined),
-                  title: const Text('下载'),
+                  title: Text(context.ui('下载')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
                     Navigator.push(
@@ -51,7 +52,7 @@ class MorePage extends StatelessWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.person_outline),
-                  title: const Text('账户'),
+                  title: Text(context.ui('账户')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
                     Navigator.push(
@@ -64,7 +65,7 @@ class MorePage extends StatelessWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.palette_outlined),
-                  title: const Text('显示'),
+                  title: Text(context.ui('显示')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
                     Navigator.push(
@@ -77,8 +78,8 @@ class MorePage extends StatelessWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.text_fields_rounded),
-                  title: const Text('字体设置'),
-                  subtitle: const Text('全局界面与小说阅读字体'),
+                  title: Text(context.ui('字体设置')),
+                  subtitle: Text(context.ui('全局界面与小说阅读字体')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap:
                       () => Navigator.push(
@@ -90,7 +91,7 @@ class MorePage extends StatelessWidget {
                 ),
                 ListTile(
                   leading: const Icon(Icons.info_outline),
-                  title: const Text('关于'),
+                  title: Text(context.ui('关于')),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -106,7 +107,7 @@ class MorePage extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            '新版本',
+                            context.ui('新版本'),
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.onPrimary,
                               fontSize: 12,
@@ -134,7 +135,7 @@ class MorePage extends StatelessWidget {
 
     return IosTopBarScaffold(
       appBar: AppBar(
-        title: const Text('我的', style: iosHomeTitleStyle),
+        title: Text(context.ui('我的'), style: iosHomeTitleStyle),
         centerTitle: true,
         automaticallyImplyLeading: false,
         leadingWidth: canPop ? 60 : null,
@@ -167,61 +168,62 @@ class MorePage extends StatelessWidget {
               children: [
                 IosSettingsSection(
                   key: const ValueKey('more-navigation-card'),
-                  title: '账号',
+                  title: context.ui('账号'),
                   rows: [
                     IosSettingsRow(
                       key: const ValueKey('more-entry-source'),
                       icon: CupertinoIcons.person_crop_circle,
-                      title: '书源与账号',
+                      title: context.ui('书源与账号'),
                       onTap: () => open(const SourceSettingsPage()),
                     ),
                   ],
                 ),
                 IosSettingsSection(
-                  title: '通用',
+                  title: context.ui('通用'),
                   rows: [
                     IosSettingsRow(
                       icon: CupertinoIcons.book,
-                      title: '阅读',
+                      title: context.ui('阅读'),
                       onTap: () => open(const ReaderSettingsPage()),
                     ),
                     IosSettingsRow(
                       key: const ValueKey('more-entry-display'),
                       icon: CupertinoIcons.paintbrush,
-                      title: '外观',
+                      title: context.ui('外观'),
                       onTap:
                           () => open(const SettingsPage(appearanceOnly: true)),
                     ),
                   ],
                 ),
                 IosSettingsSection(
-                  title: '数据',
+                  title: context.ui('数据'),
                   rows: [
                     IosSettingsRow(
                       icon: CupertinoIcons.arrow_down_to_line,
-                      title: '离线下载',
+                      title: context.ui('离线下载'),
                       onTap: () => open(const NovelDownloadPage()),
                     ),
                     IosSettingsRow(
                       icon: CupertinoIcons.chart_bar,
-                      title: '阅读统计',
+                      title: context.ui('阅读统计'),
                       onTap: () => open(const ReadingStatisticsPage()),
                     ),
                     IosSettingsRow(
                       icon: CupertinoIcons.archivebox,
-                      title: '缓存',
+                      title: context.ui('缓存'),
                       onTap: () => open(const CacheSettingsPage()),
                     ),
                   ],
                 ),
                 IosSettingsSection(
-                  title: '关于',
+                  title: context.ui('关于'),
                   rows: [
                     IosSettingsRow(
                       key: const ValueKey('more-entry-about'),
                       icon: CupertinoIcons.info_circle,
-                      title: '应用相关',
-                      value: state.updateInfo == null ? null : '发现新版本',
+                      title: context.ui('应用相关'),
+                      value:
+                          state.updateInfo == null ? null : context.ui('发现新版本'),
                       onTap: () => Navigator.pushNamed(context, '/about'),
                     ),
                   ],
@@ -239,7 +241,7 @@ class MorePage extends StatelessWidget {
     void open(Widget page) => openSettingsPage(context, page);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('我的')),
+      appBar: AppBar(title: Text(context.ui('我的'))),
       body: BlocBuilder<AuthCubit, AuthState>(
         builder:
             (context, auth) => ListenableBuilder(
@@ -271,31 +273,31 @@ class MorePage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       MaterialSettingsSection(
-                        title: '账号',
+                        title: context.ui('账号'),
                         groupKey: const ValueKey('more-navigation-card'),
                         rows: [
                           MaterialSettingsRow(
                             key: const ValueKey('more-entry-source'),
                             icon: Icons.person_outline_rounded,
-                            title: '书源与账号',
+                            title: context.ui('书源与账号'),
                             value: sourceSummary,
                             onTap: () => open(const SourceSettingsPage()),
                           ),
                         ],
                       ),
                       MaterialSettingsSection(
-                        title: '通用',
+                        title: context.ui('通用'),
                         rows: [
                           MaterialSettingsRow(
                             key: const ValueKey('more-entry-reader'),
                             icon: Icons.menu_book_outlined,
-                            title: '阅读',
+                            title: context.ui('阅读'),
                             onTap: () => open(const ReaderSettingsPage()),
                           ),
                           MaterialSettingsRow(
                             key: const ValueKey('more-entry-display'),
                             icon: Icons.palette_outlined,
-                            title: '外观',
+                            title: context.ui('外观'),
                             onTap:
                                 () => open(
                                   const SettingsPage(appearanceOnly: true),
@@ -304,36 +306,39 @@ class MorePage extends StatelessWidget {
                         ],
                       ),
                       MaterialSettingsSection(
-                        title: '数据',
+                        title: context.ui('数据'),
                         rows: [
                           MaterialSettingsRow(
                             key: const ValueKey('more-entry-download'),
                             icon: Icons.download_outlined,
-                            title: '离线下载',
+                            title: context.ui('离线下载'),
                             onTap: () => open(const NovelDownloadPage()),
                           ),
                           MaterialSettingsRow(
                             key: const ValueKey('more-entry-statistics'),
                             icon: Icons.insights_outlined,
-                            title: '阅读统计',
+                            title: context.ui('阅读统计'),
                             onTap: () => open(const ReadingStatisticsPage()),
                           ),
                           MaterialSettingsRow(
                             key: const ValueKey('more-entry-cache'),
                             icon: Icons.cleaning_services_outlined,
-                            title: '缓存',
+                            title: context.ui('缓存'),
                             onTap: () => open(const CacheSettingsPage()),
                           ),
                         ],
                       ),
                       MaterialSettingsSection(
-                        title: '关于',
+                        title: context.ui('关于'),
                         rows: [
                           MaterialSettingsRow(
                             key: const ValueKey('more-entry-about'),
                             icon: Icons.info_outline_rounded,
-                            title: '应用相关',
-                            value: state.updateInfo == null ? null : '发现新版本',
+                            title: context.ui('应用相关'),
+                            value:
+                                state.updateInfo == null
+                                    ? null
+                                    : context.ui('发现新版本'),
                             valueColor:
                                 state.updateInfo == null
                                     ? null

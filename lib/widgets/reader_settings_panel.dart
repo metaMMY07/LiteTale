@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/theme/ios_system_colors.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -182,7 +183,7 @@ class ReaderSettingsPanel extends StatelessWidget {
       initial,
       hexInputBar: false,
       labelTypes: const [],
-      confirmLabel: '确定',
+      confirmLabel: context.ui('确定'),
     );
     if (result != null && context.mounted) {
       await _save(context, () => save(result));
@@ -246,13 +247,14 @@ class ReaderSettingsPanel extends StatelessWidget {
       double? step,
     }) {
       final formatted = value.toStringAsFixed(decimals);
-      final compactValue = unit.isEmpty ? formatted : '$formatted $unit';
+      final compactValue =
+          unit.isEmpty ? formatted : '$formatted ${context.ui(unit)}';
       return ReaderSettingSlider(
         key: ValueKey(id),
         icon: icon,
-        title: title,
-        description: '$description · $compactValue',
-        unit: unit,
+        title: context.ui(title),
+        description: '${context.ui(description)} · $compactValue',
+        unit: context.ui(unit),
         value: value,
         min: min,
         max: max,
@@ -373,14 +375,18 @@ class ReaderSettingsPanel extends StatelessWidget {
           children: [
             ReaderSettingRow(
               icon: Icons.chrome_reader_mode_outlined,
-              title: '阅读模式',
-              description: '重新打开阅读器后生效',
+              title: context.ui('阅读模式'),
+              description: context.ui('重新打开阅读器后生效'),
               trailing: AppButton.text(
-                child: Text(type.state == ReaderType.normal ? '分页' : '滚动'),
+                child: Text(
+                  type.state == ReaderType.normal
+                      ? context.ui('分页')
+                      : context.ui('滚动'),
+                ),
                 onPressed: () async {
-                  final v = await chooseSetting(context, '阅读模式', const {
-                    ReaderType.normal: '分页阅读',
-                    ReaderType.html: '连续滚动',
+                  final v = await chooseSetting(context, context.ui('阅读模式'), {
+                    ReaderType.normal: context.ui('分页阅读'),
+                    ReaderType.html: context.ui('连续滚动'),
                   }, type.state);
                   if (v != null && context.mounted) {
                     await settingsAction(context, () => type.updateType(v));
@@ -391,8 +397,11 @@ class ReaderSettingsPanel extends StatelessWidget {
             if (!localEpub || localEffects)
               ReaderSettingRow(
                 icon: Icons.auto_stories_outlined,
-                title: '翻页效果',
-                description: localEffects ? '用于分页阅读' : '用于在线书源的分页阅读',
+                title: context.ui('翻页效果'),
+                description:
+                    localEffects
+                        ? context.ui('用于分页阅读')
+                        : context.ui('用于在线书源的分页阅读'),
                 trailing: ReaderCurlSetting(
                   enabled: type.state == ReaderType.normal,
                 ),
@@ -400,8 +409,11 @@ class ReaderSettingsPanel extends StatelessWidget {
             if (!usesAppleGlass)
               ReaderSettingRow(
                 icon: Icons.volume_up_outlined,
-                title: '音量键翻页',
-                description: volume.isSupported ? '上键上一页，下键下一页' : '仅支持 Android',
+                title: context.ui('音量键翻页'),
+                description:
+                    volume.isSupported
+                        ? context.ui('上键上一页，下键下一页')
+                        : context.ui('仅支持 Android'),
                 trailing: AppSwitch(
                   key: const ValueKey('reader-volume-turn-setting'),
                   value: volume.state,
@@ -433,8 +445,8 @@ class ReaderSettingsPanel extends StatelessWidget {
                 builder:
                     (context, visible) => ReaderSettingRow(
                       icon: Icons.schedule_outlined,
-                      title: '显示时间和进度',
-                      description: '在阅读页底部显示时间和本章页码',
+                      title: context.ui('显示时间和进度'),
+                      description: context.ui('在阅读页底部显示时间和本章页码'),
                       trailing: AppSwitch(
                         key: const ValueKey('reader-footer-setting'),
                         value: visible,
@@ -451,19 +463,19 @@ class ReaderSettingsPanel extends StatelessWidget {
               ),
             ReaderSettingRow(
               icon: Icons.brightness_auto_outlined,
-              title: '深浅色',
-              description: '独立保存浅色和深色纸张',
+              title: context.ui('深浅色'),
+              description: context.ui('独立保存浅色和深色纸张'),
               trailing: AppButton.text(
                 child: Text(switch (theme.state.themeMode) {
-                  ReaderThemeMode.auto => '自动',
-                  ReaderThemeMode.light => '浅色',
-                  ReaderThemeMode.dark => '深色',
+                  ReaderThemeMode.auto => context.ui('自动'),
+                  ReaderThemeMode.light => context.ui('浅色'),
+                  ReaderThemeMode.dark => context.ui('深色'),
                 }),
                 onPressed: () async {
-                  final v = await chooseSetting(context, '深浅色', const {
-                    ReaderThemeMode.auto: '跟随系统',
-                    ReaderThemeMode.light: '浅色',
-                    ReaderThemeMode.dark: '深色',
+                  final v = await chooseSetting(context, context.ui('深浅色'), {
+                    ReaderThemeMode.auto: context.ui('跟随系统'),
+                    ReaderThemeMode.light: context.ui('浅色'),
+                    ReaderThemeMode.dark: context.ui('深色'),
                   }, theme.state.themeMode);
                   if (v != null && context.mounted) {
                     await _save(context, () => theme.setThemeMode(v));
@@ -474,8 +486,8 @@ class ReaderSettingsPanel extends StatelessWidget {
             for (final dark in [false, true]) ...[
               ReaderSettingRow(
                 icon: Icons.format_paint_outlined,
-                title: dark ? '深色背景' : '浅色背景',
-                description: '选择正文页面的背景色',
+                title: dark ? context.ui('深色背景') : context.ui('浅色背景'),
+                description: context.ui('选择正文页面的背景色'),
                 trailing: _ColorButton(
                   color:
                       dark
@@ -495,8 +507,8 @@ class ReaderSettingsPanel extends StatelessWidget {
               ),
               ReaderSettingRow(
                 icon: Icons.format_color_text,
-                title: dark ? '深色文字' : '浅色文字',
-                description: '选择正文文字的颜色',
+                title: dark ? context.ui('深色文字') : context.ui('浅色文字'),
+                description: context.ui('选择正文文字的颜色'),
                 trailing: _ColorButton(
                   color:
                       dark
@@ -517,8 +529,8 @@ class ReaderSettingsPanel extends StatelessWidget {
             ],
             ReaderSettingRow(
               icon: Icons.image_outlined,
-              title: '背景图片',
-              description: '显示已设置的纸张背景',
+              title: context.ui('背景图片'),
+              description: context.ui('显示已设置的纸张背景'),
               trailing: AppSwitch(
                 value: paper.state.enabled,
                 onChanged: (v) => _save(context, () => paper.setEnabled(v)),
@@ -527,10 +539,10 @@ class ReaderSettingsPanel extends StatelessWidget {
             for (final dark in [false, true])
               ReaderSettingRow(
                 icon: Icons.add_photo_alternate_outlined,
-                title: dark ? '深色背景图片' : '浅色背景图片',
-                description: '从相册选择图片',
+                title: dark ? context.ui('深色背景图片') : context.ui('浅色背景图片'),
+                description: context.ui('从相册选择图片'),
                 trailing: AppButton.text(
-                  child: const Text('选择'),
+                  child: Text(context.ui('选择')),
                   onPressed:
                       () => _save(
                         context,
@@ -587,7 +599,7 @@ class ReaderSettingsPanel extends StatelessWidget {
                     ? IosSettingsRow(
                       key: const ValueKey('reader-settings-marks'),
                       icon: CupertinoIcons.bookmark,
-                      title: '高亮与书签',
+                      title: context.ui('高亮与书签'),
                       onTap:
                           () => Navigator.pop(
                             context,
@@ -600,7 +612,7 @@ class ReaderSettingsPanel extends StatelessWidget {
                         Icons.bookmarks_outlined,
                         color: colors.primary,
                       ),
-                      title: const Text('高亮与书签'),
+                      title: Text(context.ui('高亮与书签')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap:
                           () => Navigator.pop(
@@ -615,7 +627,7 @@ class ReaderSettingsPanel extends StatelessWidget {
                     Icons.headphones_outlined,
                     color: colors.primary,
                   ),
-                  title: const Text('听书'),
+                  title: Text(context.ui('听书')),
                   enabled: speech?.open != null,
                   trailing: const Icon(Icons.chevron_right),
                   onTap:
@@ -631,7 +643,7 @@ class ReaderSettingsPanel extends StatelessWidget {
                     ? IosSettingsRow(
                       key: const ValueKey('reader-settings-reload-chapter'),
                       icon: CupertinoIcons.refresh,
-                      title: '重新加载本章',
+                      title: context.ui('重新加载本章'),
                       onTap:
                           () => Navigator.pop(
                             context,
@@ -644,7 +656,7 @@ class ReaderSettingsPanel extends StatelessWidget {
                         Icons.refresh_rounded,
                         color: colors.primary,
                       ),
-                      title: const Text('重新加载本章'),
+                      title: Text(context.ui('重新加载本章')),
                       trailing: const Icon(Icons.chevron_right),
                       onTap:
                           () => Navigator.pop(
@@ -758,7 +770,7 @@ class ReaderSettingLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 24, 14, 12),
     child: Text(
-      text,
+      context.ui(text),
       style: Theme.of(context).textTheme.titleSmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontWeight: FontWeight.w600,
@@ -1174,7 +1186,7 @@ class _ColorButton extends StatelessWidget {
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) => AppIconButton(
-    tooltip: '选择颜色',
+    tooltip: context.ui('选择颜色'),
     onPressed: onPressed,
     icon: Container(
       width: 28,

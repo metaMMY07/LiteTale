@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +17,7 @@ class AccountPage extends StatelessWidget {
     return BlocProvider(
       create: (context) => AccountCubit()..loadUserDetail(),
       child: Scaffold(
-        appBar: AppBar(title: const Text('账户')),
+        appBar: AppBar(title: Text(context.ui('账户'))),
         body: BlocBuilder<AccountCubit, AccountState>(
           builder: (context, state) {
             switch (state.status) {
@@ -30,7 +31,7 @@ class AccountPage extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          state.errorMessage ?? '加载失败',
+                          state.errorMessage ?? context.ui('加载失败'),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
@@ -39,13 +40,13 @@ class AccountPage extends StatelessWidget {
                               onPressed: () {
                                 context.read<AccountCubit>().loadUserDetail();
                               },
-                              child: const Text('重试'),
+                              child: Text(context.ui('重试')),
                             )
                             : AppButton.elevated(
                               onPressed: () {
                                 context.read<AccountCubit>().loadUserDetail();
                               },
-                              child: const Text('重试'),
+                              child: Text(context.ui('重试')),
                             ),
                       ],
                     ),
@@ -54,9 +55,9 @@ class AccountPage extends StatelessWidget {
               case AccountStatus.loaded:
                 final userDetail = state.userDetail;
                 if (userDetail == null) {
-                  return const AppEmptyState(
+                  return AppEmptyState(
                     icon: Icons.person_off_outlined,
-                    message: '未找到用户信息',
+                    message: context.ui('未找到用户信息'),
                   );
                 }
                 return LeftAlignedScrollView(

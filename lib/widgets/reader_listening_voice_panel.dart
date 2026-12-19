@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -135,13 +136,13 @@ class _ListeningVoicePanelState extends State<_ListeningVoicePanel> {
         usesAppleGlass
             ? IosSettingsRow(
               icon: CupertinoIcons.cloud_download,
-              title: '获取更多在线音色',
+              title: context.ui('获取更多在线音色'),
               trailing: _loading ? const AppLoadingIndicator(size: 20) : null,
               onTap: _loading ? null : _load,
             )
             : ListTile(
               leading: const Icon(Icons.cloud_download_outlined),
-              title: const Text('获取更多在线音色'),
+              title: Text(context.ui('获取更多在线音色')),
               trailing: _loading ? const AppLoadingIndicator(size: 20) : null,
               onTap: _loading ? null : _load,
             ),
@@ -154,16 +155,21 @@ class _ListeningVoicePanelState extends State<_ListeningVoicePanel> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('音色', style: theme.textTheme.titleLarge)),
+              Expanded(
+                child: Text(
+                  context.ui('音色'),
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
               AppIconButton(
-                tooltip: '关闭音色',
+                tooltip: context.ui('关闭音色'),
                 onPressed: () => Navigator.of(context).pop(),
                 icon: Icon(usesAppleGlass ? CupertinoIcons.xmark : Icons.close),
               ),
             ],
           ),
           if (usesAppleGlass)
-            IosSettingsSection(title: '在线音色', rows: rows)
+            IosSettingsSection(title: context.ui('在线音色'), rows: rows)
           else
             SettingsTileGroup(children: rows),
           FutureBuilder<QwenTtsSettings?>(
@@ -192,7 +198,10 @@ class _ListeningVoicePanelState extends State<_ListeningVoicePanel> {
                   ),
               ];
               return usesAppleGlass
-                  ? IosSettingsSection(title: '千问在线音色', rows: qwenRows)
+                  ? IosSettingsSection(
+                    title: context.ui('千问在线音色'),
+                    rows: qwenRows,
+                  )
                   : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -201,7 +210,7 @@ class _ListeningVoicePanelState extends State<_ListeningVoicePanel> {
                         child: Semantics(
                           header: true,
                           child: Text(
-                            '千问在线音色',
+                            context.ui('千问在线音色'),
                             style: theme.textTheme.titleSmall,
                           ),
                         ),
@@ -298,13 +307,13 @@ class _QwenSettingsDialogState extends State<_QwenSettingsDialog> {
   Widget build(BuildContext context) {
     final regions = QwenTtsRegion.values;
     return AlertDialog.adaptive(
-      title: const Text('百炼 API Key'),
+      title: Text(context.ui('百炼 API Key')),
       scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('选择密钥所属地域。使用千问音色时，朗读段落将发送至百炼合成并计入账户用量。'),
+          Text(context.ui('选择密钥所属地域。使用千问音色时，朗读段落将发送至百炼合成并计入账户用量。')),
           const SizedBox(height: 12),
           if (usesAppleGlass)
             CupertinoSlidingSegmentedControl<QwenTtsRegion>(
@@ -344,13 +353,13 @@ class _QwenSettingsDialogState extends State<_QwenSettingsDialog> {
         if (widget.region != null)
           AppButton.text(
             onPressed: () => Navigator.pop(context, (settings: null)),
-            child: const Text('移除密钥'),
+            child: Text(context.ui('移除密钥')),
           ),
         AppButton.text(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(context.ui('取消')),
         ),
-        AppButton.text(onPressed: _save, child: const Text('保存')),
+        AppButton.text(onPressed: _save, child: Text(context.ui('保存'))),
       ],
     );
   }

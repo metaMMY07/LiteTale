@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/services/reading_progress.dart';
@@ -38,8 +39,8 @@ PageRoute<ReaderListeningRequest> novelReaderRoute(RouteSettings settings) {
       final aid = args['novelId'] as String;
       if (!supportsLocalEpub && aid.startsWith('epub:')) {
         return Scaffold(
-          appBar: AppBar(title: const Text('阅读')),
-          body: const Center(child: Text('此设备无法打开本地 EPUB')),
+          appBar: AppBar(title: Text(context.ui('阅读'))),
+          body: Center(child: Text(context.ui('此设备无法打开本地 EPUB'))),
         );
       }
 

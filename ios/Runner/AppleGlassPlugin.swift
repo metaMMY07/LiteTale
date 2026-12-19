@@ -724,7 +724,18 @@ private final class AppleGlassView: UIView, FlutterPlatformView, UITabBarControl
       }
       return
     }
+    if let title = config["discoverTitle"] as? String {
+      titleLabel.text = title
+      themeButton.accessibilityLabel = config["themeLabel"] as? String
+      searchButton.accessibilityLabel = config["searchLabel"] as? String
+    }
     if let tabs {
+      if let labels = config["labels"] as? [String], let pages = tabs.viewControllers,
+         labels.count == pages.count {
+        for (page, label) in zip(pages, labels) where page.tabBarItem.title != label {
+          page.tabBarItem.title = label
+        }
+      }
       tabs.overrideUserInterfaceStyle = overrideUserInterfaceStyle
       tabs.view.tintColor = color
       tabs.tabBar.tintColor = color

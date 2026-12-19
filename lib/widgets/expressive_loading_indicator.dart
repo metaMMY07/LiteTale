@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'kira_loading_indicator.dart';
 
@@ -14,7 +15,7 @@ class ExpressiveLoadingIndicator extends StatelessWidget {
   Widget build(BuildContext context) => KiraExpressiveLoadingIndicator(
     color: color,
     constraints: BoxConstraints.tightFor(width: size, height: size),
-    semanticsLabel: '正在加载',
+    semanticsLabel: context.ui('正在加载'),
   );
 }
 

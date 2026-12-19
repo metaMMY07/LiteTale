@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/theme/ios_system_colors.dart';
@@ -56,7 +57,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
             ? background.getDarkBackgroundPath()
             : background.getLightBackgroundPath();
     return IosTopBarScaffold(
-      appBar: settingsAppBar(context, '主题与纸张'),
+      appBar: settingsAppBar(context, context.ui('主题与纸张')),
       body: LeftAlignedScrollView(
         bottomInset: 28,
         child: Column(
@@ -98,7 +99,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
             if (usesAppleGlass) ...[
               SettingsEntry(
                 icon: Icons.palette_outlined,
-                title: '应用配色',
+                title: context.ui('应用配色'),
                 description: 'iOS 系统颜色，自动适配深浅色',
                 option: iosAccentColors[iosAccentKey(accent)]?.$1,
                 filled: false,
@@ -110,7 +111,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                 children: [
                   SettingsEntry(
                     icon: Icons.format_color_fill_outlined,
-                    title: '系统动态配色',
+                    title: context.ui('系统动态配色'),
                     description: '需 Android 12+',
                     filled: false,
                     onTap:
@@ -137,7 +138,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                   ),
                   SettingsEntry(
                     icon: Icons.palette_outlined,
-                    title: '应用配色',
+                    title: context.ui('应用配色'),
                     option:
                         accent == 'system'
                             ? '跟随系统'
@@ -148,13 +149,14 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                   ),
                   SettingsEntry(
                     icon: Icons.nightlight_round,
-                    title: '纯黑深色主题',
+                    title: context.ui('纯黑深色主题'),
                     filled: false,
                     onTap:
                         () => settingsAction(
                           context,
                           () => context.read<SettingsPreferencesCubit>().update(
-                            (s) => s.copyWith(blackTheme: !preferences.blackTheme),
+                            (s) =>
+                                s.copyWith(blackTheme: !preferences.blackTheme),
                           ),
                         ),
                     trailing: AppSwitch(
@@ -182,15 +184,15 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: AppSegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: false,
-                    label: Text('浅色纸张'),
+                    label: Text(context.ui('浅色纸张')),
                     icon: Icon(Icons.light_mode_outlined),
                   ),
                   ButtonSegment(
                     value: true,
-                    label: Text('深色纸张'),
+                    label: Text(context.ui('深色纸张')),
                     icon: Icon(Icons.dark_mode_outlined),
                   ),
                 ],
@@ -231,7 +233,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
             if (usesAppleGlass) ...[
               SettingsSwitch(
                 icon: Icons.wallpaper_outlined,
-                title: '背景图片',
+                title: context.ui('背景图片'),
                 description: '使用内置纸张或自行导入图片',
                 value: background.state.enabled,
                 onChanged:
@@ -241,13 +243,13 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
               if (background.state.enabled) ...[
                 SettingsEntry(
                   icon: Icons.texture_outlined,
-                  title: '图片来源',
+                  title: context.ui('图片来源'),
                   filled: false,
                   option: background.state.builtin ? '内置纸张' : '自定义图片',
                   onTap: () async {
-                    final v = await chooseSetting(context, '图片来源', {
-                      true: '内置纸张',
-                      false: '自定义图片',
+                    final v = await chooseSetting(context, context.ui('图片来源'), {
+                      true: context.ui('内置纸张'),
+                      false: context.ui('自定义图片'),
                     }, background.state.builtin);
                     if (v != null && context.mounted) {
                       await settingsAction(
@@ -274,7 +276,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                         paperPath == null
                             ? const Icon(Icons.add)
                             : AppIconButton(
-                              tooltip: '恢复纯色纸张',
+                              tooltip: context.ui('恢复纯色纸张'),
                               icon: const Icon(Icons.close),
                               onPressed:
                                   () => settingsAction(
@@ -286,7 +288,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                             ),
                   ),
                 SettingsValueSlider(
-                  title: '图片强度',
+                  title: context.ui('图片强度'),
                   value: background.state.opacity * 100,
                   min: 0,
                   max: 100,
@@ -296,7 +298,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
               ],
               SettingsEntry(
                 icon: Icons.format_color_fill_outlined,
-                title: '背景颜色',
+                title: context.ui('背景颜色'),
                 filled: false,
                 description: '自定义阅读纸张颜色',
                 trailing: _ColorDot(paperColor),
@@ -323,7 +325,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
               const SettingsSectionLabel('文本'),
               SettingsEntry(
                 icon: Icons.format_color_text_outlined,
-                title: '文本颜色',
+                title: context.ui('文本颜色'),
                 filled: false,
                 description: '自定义阅读文字颜色',
                 trailing: _ColorDot(inkColor),
@@ -349,18 +351,19 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
               ),
               SettingsEntry(
                 icon: Icons.font_download_outlined,
-                title: '文本字体',
+                title: context.ui('文本字体'),
                 filled: false,
                 description: '分别选择全局界面与阅读字体',
                 option: fonts.reader?.name ?? '默认阅读字体',
-                onTap: () => openSettingsPage(context, const FontSettingsPage()),
+                onTap:
+                    () => openSettingsPage(context, const FontSettingsPage()),
               ),
             ] else ...[
               SettingsTileGroup(
                 children: [
                   SettingsSwitch(
                     icon: Icons.wallpaper_outlined,
-                    title: '背景图片',
+                    title: context.ui('背景图片'),
                     value: background.state.enabled,
                     onChanged:
                         (v) => settingsAction(
@@ -371,14 +374,19 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                   if (background.state.enabled) ...[
                     SettingsEntry(
                       icon: Icons.texture_outlined,
-                      title: '图片来源',
+                      title: context.ui('图片来源'),
                       filled: false,
                       option: background.state.builtin ? '内置纸张' : '自定义图片',
                       onTap: () async {
-                        final v = await chooseSetting(context, '图片来源', {
-                          true: '内置纸张',
-                          false: '自定义图片',
-                        }, background.state.builtin);
+                        final v = await chooseSetting(
+                          context,
+                          context.ui('图片来源'),
+                          {
+                            true: context.ui('内置纸张'),
+                            false: context.ui('自定义图片'),
+                          },
+                          background.state.builtin,
+                        );
                         if (v != null && context.mounted) {
                           await settingsAction(
                             context,
@@ -404,7 +412,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                             paperPath == null
                                 ? const Icon(Icons.add)
                                 : AppIconButton(
-                                  tooltip: '恢复纯色纸张',
+                                  tooltip: context.ui('恢复纯色纸张'),
                                   icon: const Icon(Icons.close),
                                   onPressed:
                                       () => settingsAction(
@@ -416,7 +424,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                                 ),
                       ),
                     SettingsValueSlider(
-                      title: '图片强度',
+                      title: context.ui('图片强度'),
                       value: background.state.opacity * 100,
                       min: 0,
                       max: 100,
@@ -426,7 +434,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                   ],
                   SettingsEntry(
                     icon: Icons.format_color_fill_outlined,
-                    title: '背景颜色',
+                    title: context.ui('背景颜色'),
                     filled: false,
                     trailing: _ColorDot(paperColor),
                     onTap: () async {
@@ -456,7 +464,7 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                 children: [
                   SettingsEntry(
                     icon: Icons.format_color_text_outlined,
-                    title: '文本颜色',
+                    title: context.ui('文本颜色'),
                     filled: false,
                     trailing: _ColorDot(inkColor),
                     onTap: () async {
@@ -470,18 +478,18 @@ class _ThemePaperPageState extends State<ThemePaperPage> {
                         context,
                         () =>
                             darkPaper
-                                ? context.read<ThemeCubit>().updateDarkTextColor(
-                                  value,
-                                )
-                                : context.read<ThemeCubit>().updateLightTextColor(
-                                  value,
-                                ),
+                                ? context
+                                    .read<ThemeCubit>()
+                                    .updateDarkTextColor(value)
+                                : context
+                                    .read<ThemeCubit>()
+                                    .updateLightTextColor(value),
                       );
                     },
                   ),
                   SettingsEntry(
                     icon: Icons.font_download_outlined,
-                    title: '文本字体',
+                    title: context.ui('文本字体'),
                     filled: false,
                     option: fonts.reader?.name ?? '默认阅读字体',
                     onTap:

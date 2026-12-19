@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -102,7 +103,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     if (chapters.isEmpty && bookmarks.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('当前分组目录尚未加载')));
+      ).showSnackBar(SnackBar(content: Text(context.ui('当前分组目录尚未加载'))));
       return;
     }
     final settings = ComicWorkspaceController.instance.readerSettings.value;
@@ -199,7 +200,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('书签保存失败，请重试')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('书签保存失败，请重试'))));
       }
     } finally {
       if (mounted) setState(() => _bookmarkBusy = false);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
 import 'package:wild/widgets/wenku_webview.dart';
@@ -217,7 +218,7 @@ class _CfActionLoaderState extends State<CfActionLoader> {
               const AppLoadingIndicator(),
               const SizedBox(height: 16),
               Text(
-                '正在处理，请稍候...',
+                context.ui('正在处理，请稍候...'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),

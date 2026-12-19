@@ -28,10 +28,12 @@ class PixivWebApi {
     SourceAccessResource resource = SourceAccessResource.other,
     Uri? verificationPage,
   }) async {
-    final uri = Uri.https('www.pixiv.net', '/ajax/$path', {
-      'lang': 'zh',
-      ...query,
-    });
+    final uri = Uri(
+      scheme: 'https',
+      host: 'www.pixiv.net',
+      path: '/ajax/$path',
+      queryParameters: {'lang': 'zh', ...query},
+    );
     final page = verificationPage ?? Uri.parse('https://www.pixiv.net/');
     SourceAccessIssue issue(
       SourceAccessKind kind,

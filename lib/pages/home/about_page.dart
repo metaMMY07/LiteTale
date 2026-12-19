@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,7 +45,7 @@ class AboutPage extends StatelessWidget {
     required bool checking,
   }) => IosAccentPillButton(
     buttonKey: const ValueKey('about-check-update-button'),
-    label: checking ? '正在检查更新…' : '检查更新',
+    label: checking ? context.ui('正在检查更新…') : context.ui('检查更新'),
     icon: CupertinoIcons.refresh,
     busy: checking,
     fullWidth: true,
@@ -135,15 +136,23 @@ class AboutPage extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text('关于 LiteTale', style: headingStyle),
+                      child: Text(
+                        context.ui('关于 LiteTale'),
+                        style: headingStyle,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'LiteTale 是一个使用 Flutter 开发的轻小说文库客户端，提供流畅的阅读体验和丰富的功能。',
+                      context.ui(
+                        'LiteTale 是一个使用 Flutter 开发的轻小说文库客户端，提供流畅的阅读体验和丰富的功能。',
+                      ),
                       style: bodyStyle,
                     ),
                     const SizedBox(height: 8),
-                    Text('本版本基于开源项目 Wild 开发，感谢原作者和所有贡献者。', style: bodyStyle),
+                    Text(
+                      context.ui('本版本基于开源项目 Wild 开发，感谢原作者和所有贡献者。'),
+                      style: bodyStyle,
+                    ),
                   ],
                 ),
               ),
@@ -151,7 +160,7 @@ class AboutPage extends StatelessWidget {
               row(
                 iosIcon: CupertinoIcons.chevron_left_slash_chevron_right,
                 materialIcon: Icons.code_rounded,
-                title: '查看 LiteTale 源代码',
+                title: context.ui('查看 LiteTale 源代码'),
                 trailing: externalTrailing,
                 onTap:
                     () => _launchUrl('https://github.com/metaMMY07/LiteTale'),
@@ -160,7 +169,7 @@ class AboutPage extends StatelessWidget {
               row(
                 iosIcon: CupertinoIcons.arrow_branch,
                 materialIcon: Icons.account_tree_outlined,
-                title: '查看上游 Wild 项目',
+                title: context.ui('查看上游 Wild 项目'),
                 trailing: externalTrailing,
                 onTap: () => _launchUrl('https://github.com/niuhuan/wild'),
               ),
@@ -180,11 +189,13 @@ class AboutPage extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text('开源协议', style: headingStyle),
+                      child: Text(context.ui('开源协议'), style: headingStyle),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Wild 衍生代码采用 GNU GPL v3；应用图标来自 Novella，并按 GNU AGPL v3 许可使用。',
+                      context.ui(
+                        'Wild 衍生代码采用 GNU GPL v3；应用图标来自 Novella，并按 GNU AGPL v3 许可使用。',
+                      ),
                       style: bodyStyle,
                     ),
                   ],
@@ -194,7 +205,7 @@ class AboutPage extends StatelessWidget {
               row(
                 iosIcon: CupertinoIcons.doc_text,
                 materialIcon: Icons.description_outlined,
-                title: '查看开源许可',
+                title: context.ui('查看开源许可'),
                 onTap: () => showLicensePage(context: context),
               ),
             ],
@@ -212,7 +223,7 @@ class AboutPage extends StatelessWidget {
         final apple = usesAppleGlass;
         final mobile = apple || usesMaterialYou;
         return IosTopBarScaffold(
-          appBar: settingsAppBar(context, '关于'),
+          appBar: settingsAppBar(context, context.ui('关于')),
           body: LeftAlignedScrollView(
             topInset: 16,
             bottomInset: 24,
@@ -301,7 +312,9 @@ class AboutPage extends StatelessWidget {
                                   ),
                             )
                             : const Icon(Icons.refresh),
-                    label: Text(checking ? '正在检查更新…' : '检查更新'),
+                    label: Text(
+                      checking ? context.ui('正在检查更新…') : context.ui('检查更新'),
+                    ),
                   )
                 else
                   Padding(
@@ -318,7 +331,9 @@ class AboutPage extends StatelessWidget {
                                     ),
                               )
                               : const Icon(Icons.refresh),
-                      label: Text(checking ? '正在检查更新…' : '检查更新'),
+                      label: Text(
+                        checking ? context.ui('正在检查更新…') : context.ui('检查更新'),
+                      ),
                     ),
                   ),
                 if (!checking &&
@@ -351,18 +366,20 @@ class AboutPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '关于 LiteTale',
+                            context.ui('关于 LiteTale'),
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'LiteTale 是一个使用 Flutter 开发的轻小说文库客户端，提供流畅的阅读体验和丰富的功能。',
+                            context.ui(
+                              'LiteTale 是一个使用 Flutter 开发的轻小说文库客户端，提供流畅的阅读体验和丰富的功能。',
+                            ),
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '本版本基于开源项目 Wild 开发，感谢原作者和所有贡献者。',
+                            context.ui('本版本基于开源项目 Wild 开发，感谢原作者和所有贡献者。'),
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 8),
@@ -372,7 +389,7 @@ class AboutPage extends StatelessWidget {
                                   'https://github.com/metaMMY07/LiteTale',
                                 ),
                             icon: const Icon(Icons.code),
-                            label: const Text('查看 LiteTale 源代码'),
+                            label: Text(context.ui('查看 LiteTale 源代码')),
                           ),
                           AppButton.textIcon(
                             onPressed:
@@ -380,23 +397,25 @@ class AboutPage extends StatelessWidget {
                                   'https://github.com/niuhuan/wild',
                                 ),
                             icon: const Icon(Icons.account_tree_outlined),
-                            label: const Text('查看上游 Wild 项目'),
+                            label: Text(context.ui('查看上游 Wild 项目')),
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            '开源协议',
+                            context.ui('开源协议'),
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Wild 衍生代码采用 GNU GPL v3；应用图标来自 Novella，并按 GNU AGPL v3 许可使用。',
+                            context.ui(
+                              'Wild 衍生代码采用 GNU GPL v3；应用图标来自 Novella，并按 GNU AGPL v3 许可使用。',
+                            ),
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           AppButton.textIcon(
                             onPressed: () => showLicensePage(context: context),
                             icon: const Icon(Icons.description_outlined),
-                            label: const Text('查看开源许可'),
+                            label: Text(context.ui('查看开源许可')),
                           ),
                         ],
                       ),

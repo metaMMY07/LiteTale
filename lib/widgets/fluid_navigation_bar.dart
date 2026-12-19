@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/fluid_navigation_glyph.dart';
@@ -228,7 +229,7 @@ class _FluidNavigationBarState extends State<FluidNavigationBar>
                 child: Center(
                   child: Badge(
                     isLabelVisible: item.showBadge,
-                    label: const Text('新'),
+                    label: Text(context.ui('新')),
                     child:
                         symbol == null
                             ? Icon(
@@ -278,7 +279,10 @@ double _indicatorMinEdge(double barHeight, double itemWidth) {
   const innerRadius = _indicatorHeight / 2;
   const indicatorCenterY = _iconSlotTop + _iconSlotHeight / 2;
   final dy = outerRadius - indicatorCenterY;
-  final maxCenterDist = math.max(0.0, outerRadius - innerRadius - _indicatorEndGap);
+  final maxCenterDist = math.max(
+    0.0,
+    outerRadius - innerRadius - _indicatorEndGap,
+  );
   final maxDx =
       maxCenterDist > dy.abs()
           ? math.sqrt(maxCenterDist * maxCenterDist - dy * dy)
@@ -358,12 +362,7 @@ class _IndicatorInk extends Animatable<Color> {
 
   @override
   Color transform(double t) {
-    final edges = plan.pixelsAt(
-      t,
-      width,
-      minEdge: minEdge,
-      barWidth: barWidth,
-    );
+    final edges = plan.pixelsAt(t, width, minEdge: minEdge, barWidth: barWidth);
     final center = (index + .5) * width;
     const half = fluidNavGlyphSize / 2;
     final overlap =

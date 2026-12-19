@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/settings/settings_widgets.dart';
@@ -16,7 +17,7 @@ class ReaderSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!usesAppleGlass) {
       return Scaffold(
-        appBar: settingsAppBar(context, '阅读显示'),
+        appBar: settingsAppBar(context, context.ui('阅读显示')),
         body: LeftAlignedScrollView(
           phoneInset: usesMaterialYou ? 20 : 16,
           tabletInset: 32,
@@ -47,7 +48,7 @@ class ReaderSettingsPage extends StatelessWidget {
                     MaterialSettingsRow(
                       key: item.key,
                       icon: item.icon,
-                      title: item.section.title,
+                      title: context.ui(item.section.title),
                       onTap:
                           () => openSettingsPage(
                             context,
@@ -58,12 +59,12 @@ class ReaderSettingsPage extends StatelessWidget {
               ),
               MaterialSettingsSection(
                 key: const ValueKey('comic-reader-settings-section'),
-                title: '漫画',
+                title: context.ui('漫画'),
                 rows: [
                   MaterialSettingsRow(
                     key: const ValueKey('reader-settings-card-comics'),
                     icon: Icons.collections_bookmark_outlined,
-                    title: '漫画阅读',
+                    title: context.ui('漫画阅读'),
                     onTap:
                         () => openSettingsPage(
                           context,
@@ -78,7 +79,7 @@ class ReaderSettingsPage extends StatelessWidget {
       );
     }
     return IosTopBarScaffold(
-      appBar: settingsAppBar(context, '阅读显示'),
+      appBar: settingsAppBar(context, context.ui('阅读显示')),
       body: LeftAlignedScrollView(
         bottomInset: 28,
         child: Column(
@@ -108,7 +109,7 @@ class ReaderSettingsPage extends StatelessWidget {
                   IosSettingsRow(
                     key: item.key,
                     icon: item.icon,
-                    title: item.section.title,
+                    title: context.ui(item.section.title),
                     onTap:
                         () => openSettingsPage(
                           context,
@@ -119,12 +120,12 @@ class ReaderSettingsPage extends StatelessWidget {
             ),
             IosSettingsSection(
               key: const ValueKey('comic-reader-settings-section'),
-              title: '漫画',
+              title: context.ui('漫画'),
               rows: [
                 IosSettingsRow(
                   key: const ValueKey('reader-settings-card-comics'),
                   icon: CupertinoIcons.photo_on_rectangle,
-                  title: '漫画阅读',
+                  title: context.ui('漫画阅读'),
                   onTap:
                       () => openSettingsPage(
                         context,
@@ -147,7 +148,7 @@ class ReaderSettingsSectionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: settingsAppBar(context, section.title),
+    appBar: settingsAppBar(context, context.ui(section.title)),
     body: ReaderSettingsPanel(section: section),
   );
 }

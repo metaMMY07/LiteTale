@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/models/reader_page.dart';
 import 'package:wild/models/reader_mark.dart';
@@ -272,7 +273,7 @@ class ReaderPaperLeaf extends StatelessWidget {
       return Semantics(
         label:
             page!.cssPage!.semanticText.isEmpty
-                ? '插图'
+                ? context.ui('插图')
                 : page!.cssPage!.semanticText,
         child: Stack(
           fit: StackFit.expand,
@@ -280,7 +281,7 @@ class ReaderPaperLeaf extends StatelessWidget {
             ReaderRasterImage(
               image: EpubCssImageProvider(page!.cssPage!),
               errorChild: Center(
-                child: Text('页面加载失败，请重新打开本章', style: textStyle),
+                child: Text(context.ui('页面加载失败，请重新打开本章'), style: textStyle),
               ),
             ),
             if (marks != null && markChapter != null)
@@ -326,7 +327,7 @@ class ReaderPaperLeaf extends StatelessWidget {
           color: Colors.white,
           child: _illustration(
             page!.content,
-            Center(child: Text('特殊页面加载失败', style: textStyle)),
+            Center(child: Text(context.ui('特殊页面加载失败'), style: textStyle)),
           ),
         ),
       );
@@ -370,7 +371,7 @@ class ReaderPaperLeaf extends StatelessWidget {
                       content,
                       Center(
                         child: Text(
-                          '图片加载失败',
+                          context.ui('图片加载失败'),
                           style: textStyle.copyWith(fontSize: 14),
                         ),
                       ),

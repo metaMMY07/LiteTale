@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:wild/widgets/expressive_loading_indicator.dart';
@@ -18,7 +19,7 @@ class AppLoadingIndicator extends StatelessWidget {
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return Semantics(
-      label: '正在加载',
+      label: context.ui('正在加载'),
       child: ExcludeSemantics(
         child: RepaintBoundary(
           child: SizedBox.square(

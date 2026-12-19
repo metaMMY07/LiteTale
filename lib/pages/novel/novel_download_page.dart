@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:flutter/material.dart';
@@ -37,18 +38,18 @@ class _NovelDownloadContent extends StatelessWidget {
           usesAppleGlass
               ? settingsAppBar(
                 context,
-                '离线下载',
+                context.ui('离线下载'),
                 actions: [
                   AppIconButton(
                     icon: const Icon(Icons.refresh),
-                    tooltip: '重置失败下载',
+                    tooltip: context.ui('重置失败下载'),
                     onPressed: () async {
                       try {
                         await w8.resetFailDownloads();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('已重置所有失败的下载'),
+                            SnackBar(
+                              content: Text(context.ui('已重置所有失败的下载')),
                               duration: Duration(seconds: 2),
                             ),
                           );
@@ -70,18 +71,20 @@ class _NovelDownloadContent extends StatelessWidget {
                 ],
               )
               : AppBar(
-                title: Text(usesMaterialYou ? '离线下载' : '下载'),
+                title: Text(
+                  usesMaterialYou ? context.ui('离线下载') : context.ui('下载'),
+                ),
                 actions: [
                   AppIconButton(
                     icon: const Icon(Icons.refresh_rounded),
-                    tooltip: '重置失败下载',
+                    tooltip: context.ui('重置失败下载'),
                     onPressed: () async {
                       try {
                         await w8.resetFailDownloads();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('已重置所有失败的下载'),
+                            SnackBar(
+                              content: Text(context.ui('已重置所有失败的下载')),
                               duration: Duration(seconds: 2),
                             ),
                           );
@@ -125,7 +128,7 @@ class _NovelDownloadContent extends StatelessWidget {
                                 .read<NovelDownloadCubit>()
                                 .loadDownloads();
                           },
-                          child: const Text('重试'),
+                          child: Text(context.ui('重试')),
                         )
                         : AppButton.elevated(
                           onPressed: () {
@@ -133,7 +136,7 @@ class _NovelDownloadContent extends StatelessWidget {
                                 .read<NovelDownloadCubit>()
                                 .loadDownloads();
                           },
-                          child: const Text('重试'),
+                          child: Text(context.ui('重试')),
                         ),
                   ],
                 ),
@@ -142,9 +145,9 @@ class _NovelDownloadContent extends StatelessWidget {
           }
 
           if (state.downloads.isEmpty) {
-            return const AppEmptyState(
+            return AppEmptyState(
               icon: Icons.download_for_offline_outlined,
-              message: '暂无下载内容',
+              message: context.ui('暂无下载内容'),
             );
           }
 

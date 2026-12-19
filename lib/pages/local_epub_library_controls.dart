@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:wild/services/epub/epub_import_queue.dart';
@@ -36,7 +37,7 @@ Future<String?> chooseEpubCollection(
                           groupValue: selected,
                           onChanged:
                               (value) => setState(() => selected = value!),
-                          title: const Text('不指定分类'),
+                          title: Text(context.ui('不指定分类')),
                         ),
                       for (final collection in store.collections)
                         AppRadioListTile<String>(
@@ -47,9 +48,9 @@ Future<String?> chooseEpubCollection(
                           title: Text(collection.name),
                         ),
                       if (store.collections.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.all(12),
-                          child: Text('请先通过「管理分类」创建分类。'),
+                          child: Text(context.ui('请先通过「管理分类」创建分类。')),
                         ),
                     ],
                   ),
@@ -57,14 +58,16 @@ Future<String?> chooseEpubCollection(
                 actions: [
                   AppButton.text(
                     onPressed: () => Navigator.pop(ctx),
-                    child: const Text('取消'),
+                    child: Text(context.ui('取消')),
                   ),
                   AppButton.filled(
                     onPressed:
                         selected.isEmpty && !allowUnfiled
                             ? null
                             : () => Navigator.pop(ctx, selected),
-                    child: Text(allowUnfiled ? '开始导入' : '加入分类'),
+                    child: Text(
+                      allowUnfiled ? context.ui('开始导入') : context.ui('加入分类'),
+                    ),
                   ),
                 ],
               ),
@@ -104,7 +107,7 @@ class _CollectionNameDialogState extends State<_CollectionNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog.adaptive(
-    title: Text(widget.name == null ? '新建分类' : '重命名分类'),
+    title: Text(widget.name == null ? context.ui('新建分类') : context.ui('重命名分类')),
     content: Padding(
       padding: const EdgeInsets.only(top: 12),
       child: AppTextField(
@@ -113,7 +116,7 @@ class _CollectionNameDialogState extends State<_CollectionNameDialog> {
         autofocus: true,
         inputFormatters: [LengthLimitingTextInputFormatter(80)],
         decoration: InputDecoration(
-          hintText: '例如：待看、校园、某个系列',
+          hintText: context.ui('例如：待看、校园、某个系列'),
           errorText: _error,
         ),
         onSubmitted: (_) => _save(),
@@ -122,9 +125,9 @@ class _CollectionNameDialogState extends State<_CollectionNameDialog> {
     actions: [
       AppButton.text(
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
+        child: Text(context.ui('取消')),
       ),
-      AppButton.filled(onPressed: _save, child: const Text('保存')),
+      AppButton.filled(onPressed: _save, child: Text(context.ui('保存'))),
     ],
   );
 }
@@ -185,16 +188,16 @@ class _LocalEpubCollectionsPageState extends State<LocalEpubCollectionsPage> {
         context: context,
         builder:
             (ctx) => AlertDialog.adaptive(
-              title: const Text('移除分类'),
+              title: Text(context.ui('移除分类')),
               content: Text('移除「${collection.name}」？书籍仍保留在「全部」和其他分类中。'),
               actions: [
                 AppButton.text(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('取消'),
+                  child: Text(context.ui('取消')),
                 ),
                 AppButton.filled(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('移除分类'),
+                  child: Text(context.ui('移除分类')),
                 ),
               ],
             ),
@@ -220,17 +223,17 @@ class _LocalEpubCollectionsPageState extends State<LocalEpubCollectionsPage> {
       final enabled =
           store.isReady && !_busy && !widget.library.imports.isRunning;
       return Scaffold(
-        appBar: AppBar(title: const Text('管理分类')),
+        appBar: AppBar(title: Text(context.ui('管理分类'))),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text('一本书可以加入多个分类。整理分类不会复制或移动文件，也不会改变阅读记录。'),
+              Text(context.ui('一本书可以加入多个分类。整理分类不会复制或移动文件，也不会改变阅读记录。')),
               const SizedBox(height: 16),
               AppButton.filledIcon(
                 onPressed: enabled ? _create : null,
                 icon: const Icon(Icons.create_new_folder_outlined),
-                label: const Text('新建分类'),
+                label: Text(context.ui('新建分类')),
               ),
               if (_error ?? store.loadError case final String error)
                 Padding(
@@ -243,9 +246,9 @@ class _LocalEpubCollectionsPageState extends State<LocalEpubCollectionsPage> {
                   ),
                 ),
               if (widget.library.imports.isRunning)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('正在导入书籍，完成后即可调整分类。'),
+                  child: Text(context.ui('正在导入书籍，完成后即可调整分类。')),
                 ),
               const SizedBox(height: 12),
               for (var i = 0; i < store.collections.length; i++)
@@ -264,33 +267,33 @@ class _LocalEpubCollectionsPageState extends State<LocalEpubCollectionsPage> {
                           (action) => _action(store.collections[i], action),
                       itemBuilder:
                           (_) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'rename',
-                              child: Text('重命名'),
+                              child: Text(context.ui('重命名')),
                             ),
                             PopupMenuItem(
                               value: 'up',
                               enabled: i > 0,
-                              child: const Text('上移'),
+                              child: Text(context.ui('上移')),
                             ),
                             PopupMenuItem(
                               value: 'down',
                               enabled: i < store.collections.length - 1,
-                              child: const Text('下移'),
+                              child: Text(context.ui('下移')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'remove',
-                              child: Text('移除分类'),
+                              child: Text(context.ui('移除分类')),
                             ),
                           ],
                     ),
                   ),
                 ),
               if (store.collections.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    '还没有分类，创建一个来整理你的书籍。',
+                    context.ui('还没有分类，创建一个来整理你的书籍。'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -350,7 +353,7 @@ class EpubImportPanel extends StatelessWidget {
                   Text(
                     queue.isRunning
                         ? '正在导入 ${queue.completed}/${queue.items.length}'
-                        : '导入完成',
+                        : context.ui('导入完成'),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   if (ios && !queue.isRunning)
@@ -367,7 +370,7 @@ class EpubImportPanel extends StatelessWidget {
                     ),
                   if (ios && !queue.isRunning && failures.isNotEmpty)
                     Text(
-                      failures.first.error ?? '无法导入文件',
+                      failures.first.error ?? context.ui('无法导入文件'),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -378,24 +381,24 @@ class EpubImportPanel extends StatelessWidget {
             ),
             if (ios && queue.isRunning)
               AppIconButton(
-                tooltip: '停止导入',
+                tooltip: context.ui('停止导入'),
                 icon: const Icon(Icons.stop_circle_outlined),
                 onPressed: queue.stop,
               ),
             if (ios && !queue.isRunning && failures.isNotEmpty)
               AppIconButton(
-                tooltip: '重试失败项',
+                tooltip: context.ui('重试失败项'),
                 icon: const Icon(Icons.refresh),
                 onPressed: queue.retryFailed,
               ),
             if (!ios)
               AppButton.text(
                 onPressed: () => showEpubImportResults(context, queue),
-                child: const Text('详情'),
+                child: Text(context.ui('详情')),
               ),
             if (!queue.isRunning)
               AppIconButton(
-                tooltip: '关闭导入结果',
+                tooltip: context.ui('关闭导入结果'),
                 icon: const Icon(Icons.close),
                 onPressed: queue.dismiss,
               ),
@@ -419,7 +422,7 @@ Future<void> showEpubImportResults(
               title: Text(
                 queue.isRunning
                     ? '导入中 ${queue.completed}/${queue.items.length}'
-                    : '导入结果',
+                    : context.ui('导入结果'),
               ),
               content: SizedBox(
                 width: 440,
@@ -472,28 +475,30 @@ Future<void> showEpubImportResults(
                 if (queue.isRunning && queue.count(EpubImportStatus.queued) > 0)
                   AppButton.text(
                     onPressed: queue.stop,
-                    child: const Text('停止后续导入'),
+                    child: Text(context.ui('停止后续导入')),
                   ),
                 if (!queue.isRunning &&
                     queue.count(EpubImportStatus.failed) > 0)
                   AppButton.text(
                     onPressed: () => unawaited(queue.retryFailed()),
-                    child: const Text('重试失败项'),
+                    child: Text(context.ui('重试失败项')),
                   ),
                 if (!queue.isRunning &&
                     queue.count(EpubImportStatus.cancelled) > 0)
                   AppButton.text(
                     onPressed: () => unawaited(queue.resumeCancelled()),
-                    child: const Text('继续未完成'),
+                    child: Text(context.ui('继续未完成')),
                   ),
                 if (!queue.isRunning && queue.classificationFailures > 0)
                   AppButton.text(
                     onPressed: () => unawaited(queue.retryClassification()),
-                    child: const Text('重试分类'),
+                    child: Text(context.ui('重试分类')),
                   ),
                 AppButton.filled(
                   onPressed: () => Navigator.pop(ctx),
-                  child: Text(queue.isRunning ? '返回书库' : '完成'),
+                  child: Text(
+                    queue.isRunning ? context.ui('返回书库') : context.ui('完成'),
+                  ),
                 ),
               ],
             ),

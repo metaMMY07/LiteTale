@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/comics/data/comic_image_repository.dart';
@@ -396,7 +397,7 @@ class _SourceAccessVerificationPageState
     final theme = Theme.of(context);
     final issue = widget.issue;
     final isLogin = issue.kind == SourceAccessKind.loginRequired;
-    final title = isLogin ? '原站登录验证' : '原站验证';
+    final title = isLogin ? context.ui('原站登录验证') : context.ui('原站验证');
 
     return Scaffold(
       appBar: AppBar(
@@ -409,10 +410,10 @@ class _SourceAccessVerificationPageState
                     child: AppleGlassButton(
                       symbol: 'xmark',
                       glyph: CupertinoIcons.xmark,
-                      label: '取消',
+                      label: context.ui('取消'),
                       onPressed: () => Navigator.of(context).pop<bool>(false),
                       fallback: IconButton(
-                        tooltip: '取消',
+                        tooltip: context.ui('取消'),
                         onPressed: () => Navigator.of(context).pop<bool>(false),
                         icon: const Icon(CupertinoIcons.xmark),
                       ),
@@ -420,13 +421,13 @@ class _SourceAccessVerificationPageState
                   ),
                 )
                 : IconButton(
-                  tooltip: '取消',
+                  tooltip: context.ui('取消'),
                   onPressed: () => Navigator.of(context).pop<bool>(false),
                   icon: const Icon(Icons.close),
                 ),
         actions: [
           IconButton(
-            tooltip: '刷新网页',
+            tooltip: context.ui('刷新网页'),
             onPressed: _initialized && !_confirming ? _reload : null,
             icon: Icon(apple ? CupertinoIcons.refresh : Icons.refresh_rounded),
           ),
@@ -475,7 +476,7 @@ class _SourceAccessVerificationPageState
                     const SizedBox(width: 8),
                     AppButton.outlined(
                       onPressed: () => Navigator.of(context).pop<bool>(false),
-                      child: const Text('取消'),
+                      child: Text(context.ui('取消')),
                     ),
                   ],
                 ),
@@ -489,7 +490,7 @@ class _SourceAccessVerificationPageState
                     : Center(
                       child:
                           _error != null
-                              ? const Text('网页组件未就绪')
+                              ? Text(context.ui('网页组件未就绪'))
                               : const AppLoadingIndicator(),
                     ),
           ),
@@ -573,7 +574,7 @@ class _SourceAccessRecoveryCardState extends State<SourceAccessRecoveryCard> {
       if (mounted && current()) {
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(const SnackBar(content: Text('未能完成原站验证，请稍后重试。')));
+        )?.showSnackBar(SnackBar(content: Text(context.ui('未能完成原站验证，请稍后重试。'))));
       }
     } finally {
       if (mounted) setState(() => _verifying = false);
@@ -651,7 +652,9 @@ class _SourceAccessRecoveryCardState extends State<SourceAccessRecoveryCard> {
                     ? AppButton.filledIcon(
                       onPressed: _verifying ? null : () => _startVerify(issue),
                       icon: const Icon(Icons.open_in_browser_rounded),
-                      label: Text(_verifying ? '验证中…' : '原站验证'),
+                      label: Text(
+                        _verifying ? context.ui('验证中…') : context.ui('原站验证'),
+                      ),
                     )
                     : null,
             reload: SourceReloadIconButton(

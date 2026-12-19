@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -101,8 +102,8 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   Future<String?> _import() async {
     final file = await openFile(
       acceptedTypeGroups: [
-        const XTypeGroup(
-          label: 'LiteTale 快照',
+        XTypeGroup(
+          label: context.ui('LiteTale 快照'),
           extensions: ['litetale', 'json'],
           mimeTypes: [
             'application/vnd.litetale.snapshot',
@@ -122,7 +123,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       context: context,
       builder:
           (ctx) => AlertDialog.adaptive(
-            title: const Text('导入数据'),
+            title: Text(context.ui('导入数据')),
             content: SingleChildScrollView(
               child: Text(
                 '快照时间：${doc.createdAt}\n包含：${[if (doc.hasBookshelves) '本地书架与搜索记录', if (doc.hasReading) '阅读记录与统计', if (doc.hasSettings) '设置、字体与纸张'].join('、')}\n\n'
@@ -137,15 +138,15 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
               AppButton.text(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('覆盖'),
+                child: Text(context.ui('覆盖')),
               ),
               AppButton.filled(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('合并'),
+                child: Text(context.ui('合并')),
               ),
             ],
           ),
@@ -166,7 +167,9 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(exporting ? '快照数据' : '导入数据')),
+    appBar: AppBar(
+      title: Text(exporting ? context.ui('快照数据') : context.ui('导入数据')),
+    ),
     body: LeftAlignedScrollView(
       topInset: 16,
       bottomInset: 16,
@@ -174,15 +177,15 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppSegmentedButton<bool>(
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: true,
-                label: Text('导出快照'),
+                label: Text(context.ui('导出快照')),
                 icon: Icon(Icons.save_alt_outlined),
               ),
               ButtonSegment(
                 value: false,
-                label: Text('导入数据'),
+                label: Text(context.ui('导入数据')),
                 icon: Icon(Icons.file_open_outlined),
               ),
             ],
@@ -198,31 +201,33 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
           const SizedBox(height: 20),
           if (exporting) ...[
             AppCheckboxListTile(
-              title: const Text('书架'),
-              subtitle: const Text('轻书架与公开书源的本地收藏、搜索记录'),
+              title: Text(context.ui('书架')),
+              subtitle: Text(context.ui('轻书架与公开书源的本地收藏、搜索记录')),
               value: bookshelves,
               onChanged:
                   busy ? null : (v) => setState(() => bookshelves = v ?? false),
             ),
             AppCheckboxListTile(
-              title: const Text('阅读数据'),
-              subtitle: const Text('各书源独立的阅读进度和真实阅读统计'),
+              title: Text(context.ui('阅读数据')),
+              subtitle: Text(context.ui('各书源独立的阅读进度和真实阅读统计')),
               value: reading,
               onChanged:
                   busy ? null : (v) => setState(() => reading = v ?? false),
             ),
             AppCheckboxListTile(
-              title: const Text('设置'),
-              subtitle: const Text('主题、排版、导入字体和阅读背景'),
+              title: Text(context.ui('设置')),
+              subtitle: Text(context.ui('主题、排版、导入字体和阅读背景')),
               value: settings,
               onChanged:
                   busy ? null : (v) => setState(() => settings = v ?? false),
             ),
           ],
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              '文库8的在线书架保存在其服务器；登录账号、密码、会话和离线下载不写入快照。文件格式为 LiteTale .litetale，不能直接导入其他应用的 .lnr 文件。',
+              context.ui(
+                '文库8的在线书架保存在其服务器；登录账号、密码、会话和离线下载不写入快照。文件格式为 LiteTale .litetale，不能直接导入其他应用的 .lnr 文件。',
+              ),
             ),
           ),
           AppButton.filledIcon(
@@ -233,7 +238,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
             icon: Icon(
               exporting ? Icons.save_alt_outlined : Icons.file_open_outlined,
             ),
-            label: Text(exporting ? '保存到文件' : '选择快照文件'),
+            label: Text(exporting ? context.ui('保存到文件') : context.ui('选择快照文件')),
           ),
           if (busy)
             const Padding(

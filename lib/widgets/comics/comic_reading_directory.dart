@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/settings/settings_widgets.dart';
@@ -80,7 +81,7 @@ Future<ComicReadingLocation?> showComicReadingDirectory(
             'accent': Theme.of(context).colorScheme.primary.toARGB32(),
             'sections': [
               {'title': '页书签', 'rows': markRows},
-              {'title': '目录', 'rows': chapterRows},
+              {'title': context.ui('目录'), 'rows': chapterRows},
             ],
           },
     );
@@ -96,9 +97,8 @@ Future<ComicReadingLocation?> showComicReadingDirectory(
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
       return IosTopBarScaffold(
-        backgroundColor:
-            usesMaterialYou ? colors.surfaceContainerLow : null,
-        appBar: settingsAppBar(context, '目录与书签'),
+        backgroundColor: usesMaterialYou ? colors.surfaceContainerLow : null,
+        appBar: settingsAppBar(context, context.ui('目录与书签')),
         body: ListView.builder(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
           itemCount: markRows.length + chapterRows.length + 2,
@@ -107,7 +107,7 @@ Future<ComicReadingLocation?> showComicReadingDirectory(
               return Padding(
                 padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
                 child: Text(
-                  index == 0 ? '页书签' : '目录',
+                  index == 0 ? context.ui('页书签') : context.ui('目录'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: usesMaterialYou ? colors.primary : null,
                     fontWeight:

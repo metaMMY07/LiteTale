@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -205,14 +206,17 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
             ? null
             : _resolveShelfNovelSource(state, effectiveValue);
     final selectedValue = effectiveValue;
-    final selectedLabel = _shelfSourceLabel(
-      effectiveValue,
-      isAllSources: isAllSources,
-      showingComics: showingComics,
-      source: source,
-      sourceEntries: sourceEntries,
-      comicEntries: _allComicEntries,
-    );
+    final selectedLabel =
+        isAllSources
+            ? context.ui("全部书源")
+            : _shelfSourceLabel(
+              effectiveValue,
+              isAllSources: isAllSources,
+              showingComics: showingComics,
+              source: source,
+              sourceEntries: sourceEntries,
+              comicEntries: _allComicEntries,
+            );
     final wenku8Only =
         !showingComics && !isAllSources && source == SourceId.wenku8;
     final showWenku8 =
@@ -310,7 +314,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         if (apple && folderId == null)
           AppleGlassAction(
             id: 'local-comics',
-            label: '本地阅读',
+            label: context.ui('本地阅读'),
             symbol: 'folder',
             fallbackIcon: CupertinoIcons.folder,
             onPressed:
@@ -322,7 +326,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
           ),
         AppleGlassAction(
           id: folderId == null ? 'new-folder' : 'rename-folder',
-          label: folderId == null ? '新建文件夹' : '重命名文件夹',
+          label: folderId == null ? context.ui('新建文件夹') : context.ui('重命名文件夹'),
           symbol: folderId == null ? 'folder.badge.plus' : 'pencil',
           fallbackIcon:
               apple
@@ -339,7 +343,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         ),
         AppleGlassAction(
           id: 'edit',
-          label: '编辑书架',
+          label: context.ui('编辑书架'),
           symbol: 'square.and.pencil',
           fallbackIcon:
               apple ? CupertinoIcons.square_pencil : Icons.edit_note_rounded,
@@ -351,7 +355,10 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
       ] else ...[
         AppleGlassAction(
           id: 'interaction',
-          label: mode == _ShelfMode.select ? '切换到拖动排序' : '切换到多选',
+          label:
+              mode == _ShelfMode.select
+                  ? context.ui('切换到拖动排序')
+                  : context.ui('切换到多选'),
           symbol:
               mode == _ShelfMode.select
                   ? 'arrow.up.arrow.down'
@@ -376,7 +383,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         ),
         AppleGlassAction(
           id: 'move',
-          label: '移动所选书籍',
+          label: context.ui('移动所选书籍'),
           symbol: 'folder',
           fallbackIcon:
               apple ? CupertinoIcons.folder : Icons.drive_file_move_outline,
@@ -387,7 +394,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         ),
         AppleGlassAction(
           id: 'delete',
-          label: '删除所选项目',
+          label: context.ui('删除所选项目'),
           symbol: 'trash',
           fallbackIcon: apple ? CupertinoIcons.trash : Icons.delete_outline,
           onPressed:
@@ -399,7 +406,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         ),
         AppleGlassAction(
           id: 'close',
-          label: '退出编辑',
+          label: context.ui('退出编辑'),
           symbol: 'xmark',
           fallbackIcon: apple ? CupertinoIcons.xmark : Icons.close_rounded,
           onPressed: _busy ? null : () => _setMode(scope, _ShelfMode.browse),
@@ -440,8 +447,10 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
     final title =
         folder?.title ??
         (folderId == null
-            ? (apple || MediaQuery.sizeOf(context).width < 600 ? '书架' : '我的书架')
-            : '文件夹');
+            ? (apple || MediaQuery.sizeOf(context).width < 600
+                ? context.ui('书架')
+                : context.ui('我的书架'))
+            : context.ui('文件夹'));
     final routeScope = '$selectedValue/${scope.group ?? ''}/${folderId ?? ''}';
 
     return IosTopBarScaffold(
@@ -489,7 +498,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                       actions: [
                         AppleGlassAction(
                           id: 'back',
-                          label: '返回',
+                          label: context.ui('返回'),
                           symbol: 'chevron.left',
                           fallbackIcon: CupertinoIcons.chevron_left,
                           onPressed: () => Navigator.maybePop(context),
@@ -535,7 +544,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                     if (state.tip.isNotEmpty)
                       AppIconButton(
                         icon: const Icon(Icons.info_outline, size: 19),
-                        tooltip: '原站书架容量',
+                        tooltip: context.ui('原站书架容量'),
                         onPressed: () => _showShelfCapacity(context, state.tip),
                       ),
                   ],
@@ -592,7 +601,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                 child: Center(
                   child: AppButton.text(
                     onPressed: _cubit.loadBookcases,
-                    child: const Text('加载文库8书架'),
+                    child: Text(context.ui('加载文库8书架')),
                   ),
                 ),
               ),
@@ -603,15 +612,19 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
                   child: Center(
                     child:
                         searching && !stillLoading
-                            ? const Text('未找到匹配的书籍')
+                            ? Text(context.ui('未找到匹配的书籍'))
                             : showingComics
                             ? (!_comicsLoaded
                                 ? const AppLoadingIndicator()
-                                : const Text('暂无收藏的漫画'))
+                                : Text(context.ui('暂无收藏的漫画')))
                             : refreshing ||
                                 (!wenku8Only && state.isLoadingLocalBooks)
                             ? const AppLoadingIndicator()
-                            : Text(folderId == null ? '书架为空' : '文件夹为空'),
+                            : Text(
+                              folderId == null
+                                  ? context.ui('书架为空')
+                                  : context.ui('文件夹为空'),
+                            ),
                   ),
                 ),
               ),
@@ -771,10 +784,10 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
 
   Widget _notice(String message, VoidCallback? retry, {SourceId? source}) =>
       MaterialBanner(
-        content: Text(message),
+        content: Text(context.ui(message)),
         actions: [
           if (source != null) SourceWebsiteLink(source: source),
-          AppButton.text(onPressed: retry, child: const Text('重试')),
+          AppButton.text(onPressed: retry, child: Text(context.ui('重试'))),
         ],
       );
 
@@ -836,7 +849,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
 
   void _message(String text) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.ui(text))));
     }
   }
 
@@ -865,7 +880,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
   ) => [
     if (scope.folder != null ||
         _organization.folders.any((folder) => folder.books.any(ids.contains)))
-      (title: '书架根目录', folderId: null, siteGroupId: null),
+      (title: context.ui('书架根目录'), folderId: null, siteGroupId: null),
     for (final folder in _organization.folders)
       if (folder.id != scope.folder &&
           folder.visibleFor(scope.source, comicSource: scope.comicSource) &&
@@ -920,7 +935,7 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
       context: context,
       builder:
           (dialog) => AlertDialog.adaptive(
-            title: const Text('删除所选项目？'),
+            title: Text(context.ui('删除所选项目？')),
             content: Text(
               [
                 if (totalBooks > 0) '所选 $totalBooks 本书将从书架移除。',
@@ -930,11 +945,11 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
               AppButton.text(
                 onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('删除'),
+                child: Text(context.ui('删除')),
               ),
             ],
           ),
@@ -1473,16 +1488,16 @@ Future<bool> _confirmAndRemoveShelfComic(
     context: context,
     builder:
         (c) => AlertDialog.adaptive(
-          title: const Text('移除收藏'),
+          title: Text(context.ui('移除收藏')),
           content: Text('确定从书架移除《${comic.title}》吗？'),
           actions: [
             AppButton.text(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('取消'),
+              child: Text(context.ui('取消')),
             ),
             AppButton.text(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('移除'),
+              child: Text(context.ui('移除')),
             ),
           ],
         ),
@@ -1517,12 +1532,13 @@ class _ShelfSourcePicker extends StatelessWidget {
 
   Future<void> _pickSource(BuildContext context) async {
     final options = <int, String>{
-      for (var i = 0; i < entries.length; i++) i: entries[i].label,
+      for (var i = 0; i < entries.length; i++)
+        i: entries[i].value == 'all' ? context.ui('全部书源') : entries[i].label,
     };
     final currentIndex = entries.indexWhere((e) => e.value == selectedValue);
     final index = await chooseSetting(
       context,
-      '书架筛选',
+      context.ui('书架筛选'),
       options,
       currentIndex < 0 ? 0 : currentIndex,
     );
@@ -1546,7 +1562,10 @@ class _ShelfSourcePicker extends StatelessWidget {
         selected: selectedValue,
         items: [
           for (final item in entries)
-            {'value': item.value, 'label': item.label},
+            {
+              'value': item.value,
+              'label': item.value == 'all' ? context.ui('全部书源') : item.label,
+            },
         ],
         semanticsLabel: '书架筛选，当前$selectedLabel',
         onSelect: onSelected,
@@ -1615,13 +1634,13 @@ Future<void> _showShelfCapacity(BuildContext context, String tip) =>
       context: context,
       builder:
           (dialogContext) => AlertDialog.adaptive(
-            title: const Text('书架容量'),
+            title: Text(context.ui('书架容量')),
             content: Text(tip),
             actions: [
               if (usesMaterialYou)
                 AppButton.text(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('知道了'),
+                  child: Text(context.ui('知道了')),
                 ),
             ],
           ),

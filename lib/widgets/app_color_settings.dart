@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -57,9 +58,9 @@ class AppColorSettings extends StatelessWidget {
             await context.read<AppAccentCubit>().select(value);
           } catch (_) {
             if (context.mounted) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('配色已切换，但未能保存，请重试')));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(context.ui('配色已切换，但未能保存，请重试'))),
+              );
             }
           }
         }
@@ -73,7 +74,7 @@ class AppColorSettings extends StatelessWidget {
             picked,
             hexInputBar: false,
             labelTypes: const [],
-            confirmLabel: '应用',
+            confirmLabel: context.ui('应用'),
           );
           if (result != null && context.mounted) {
             await choose(customAccentValue(result));
@@ -91,17 +92,17 @@ class AppColorSettings extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '应用颜色',
+                        context.ui('应用颜色'),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                     CupertinoButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('完成'),
+                      child: Text(context.ui('完成')),
                     ),
                   ],
                 ),
-                const Text('采用 iOS 系统颜色，自动适配深浅色外观。'),
+                Text(context.ui('采用 iOS 系统颜色，自动适配深浅色外观。')),
                 const SizedBox(height: 20),
                 Wrap(
                   spacing: 16,
@@ -151,12 +152,15 @@ class AppColorSettings extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('主题配色', style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                context.ui('主题配色'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
-              const Text('选择喜欢的颜色，立即应用到整个界面。'),
+              Text(context.ui('选择喜欢的颜色，立即应用到整个界面。')),
               const SizedBox(height: 16),
               ChoiceChip(
-                label: const Text('跟随系统壁纸'),
+                label: Text(context.ui('跟随系统壁纸')),
                 avatar: const Icon(Icons.wallpaper_rounded, size: 18),
                 selected: selected == 'system',
                 onSelected: (_) => choose('system'),
@@ -190,13 +194,15 @@ class AppColorSettings extends StatelessWidget {
                   radius: 9,
                 ),
                 label: Text(
-                  selected.startsWith('custom:') ? '自定义颜色（已选择）' : '自定义颜色',
+                  selected.startsWith('custom:')
+                      ? '自定义颜色（已选择）'
+                      : context.ui('自定义颜色'),
                 ),
                 onPressed: chooseCustom,
               ),
               const SizedBox(height: 12),
               Text(
-                '壁纸取色需要 Android 12 或更新版本；不可用时使用鸢尾紫。',
+                context.ui('壁纸取色需要 Android 12 或更新版本；不可用时使用鸢尾紫。'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

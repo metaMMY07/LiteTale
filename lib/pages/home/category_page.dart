@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:flutter/material.dart';
@@ -217,11 +218,23 @@ class _CategoryPageState extends State<CategoryPage> {
                         )
                         : AppSegmentedButton<String>(
                           showSelectedIcon: false,
-                          segments: const [
-                            ButtonSegment(value: "0", label: Text('更新')),
-                            ButtonSegment(value: "1", label: Text('热门')),
-                            ButtonSegment(value: "2", label: Text('完结')),
-                            ButtonSegment(value: "3", label: Text('动画')),
+                          segments: [
+                            ButtonSegment(
+                              value: "0",
+                              label: Text(context.ui('更新')),
+                            ),
+                            ButtonSegment(
+                              value: "1",
+                              label: Text(context.ui('热门')),
+                            ),
+                            ButtonSegment(
+                              value: "2",
+                              label: Text(context.ui('完结')),
+                            ),
+                            ButtonSegment(
+                              value: "3",
+                              label: Text(context.ui('动画')),
+                            ),
                           ],
                           selected: {_viewMode},
                           onSelectionChanged:
@@ -236,7 +249,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   child:
                       usesAppleGlass
                           ? AppleGlassMenu(
-                            label: _selectedTag ?? '分类',
+                            label: _selectedTag ?? context.ui('分类'),
                             selected: _selectedTag,
                             items: [
                               for (final group in _tagGroups!)
@@ -250,7 +263,7 @@ class _CategoryPageState extends State<CategoryPage> {
                             onSelect: (tag) => _changeSelection(tag: tag),
                           )
                           : AppPopupMenuButton<String>(
-                            tooltip: '分类',
+                            tooltip: context.ui('分类'),
                             constraints:
                                 usesMaterialYou
                                     ? BoxConstraints.tightFor(
@@ -296,7 +309,7 @@ class _CategoryPageState extends State<CategoryPage> {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      _selectedTag ?? '分类',
+                                      _selectedTag ?? context.ui('分类'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -376,7 +389,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   child: AppButton.textIcon(
                     onPressed: _loadTags,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('重试加载分类'),
+                    label: Text(context.ui('重试加载分类')),
                     style: TextButton.styleFrom(
                       foregroundColor: Theme.of(context).colorScheme.error,
                     ),
@@ -415,7 +428,7 @@ class _CategoryPageState extends State<CategoryPage> {
                         source: SourceId.wenku8,
                         requestKey: ('tags', _tagRequest),
                       )
-                      : const Center(child: Text('请选择分类'))
+                      : Center(child: Text(context.ui('请选择分类')))
                   : _pageError != null && _currentPage == null
                   ? RefreshIndicator.adaptive(
                     onRefresh: () => _loadTagPage(_selectedTag!, refresh: true),
@@ -437,7 +450,7 @@ class _CategoryPageState extends State<CategoryPage> {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                '加载失败 (下拉刷新)',
+                                context.ui('加载失败 (下拉刷新)'),
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
                               const SizedBox(height: 8),
@@ -469,7 +482,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   )
                   : _currentPage!.records.isEmpty &&
                       _currentPage!.currentPage >= _currentPage!.maxPage
-                  ? const Center(child: Text('当前分类暂无书目'))
+                  ? Center(child: Text(context.ui('当前分类暂无书目')))
                   : NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
                       if (notification is ScrollEndNotification &&
@@ -506,7 +519,7 @@ class _CategoryPageState extends State<CategoryPage> {
                                   AppButton.text(
                                     onPressed:
                                         () => _loadTagPage(_selectedTag!),
-                                    child: const Text('加载失败，点击重试'),
+                                    child: Text(context.ui('加载失败，点击重试')),
                                   ),
                                   const SourceWebsiteLink(
                                     source: SourceId.wenku8,

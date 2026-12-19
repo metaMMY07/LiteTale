@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/ios_solid_surface.dart';
@@ -210,7 +211,7 @@ class IosSettingsRow extends StatelessWidget {
                             titleText,
                             const SizedBox(height: 2),
                             Text(
-                              description!,
+                              context.ui(description!),
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -470,7 +471,7 @@ class MaterialSettingsRow extends StatelessWidget {
                             titleText,
                             const SizedBox(height: 2),
                             Text(
-                              description!,
+                              context.ui(description!),
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
@@ -577,7 +578,7 @@ Future<void> settingsAction(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('操作未能完成，请重试')));
+      ).showSnackBar(SnackBar(content: Text(context.ui('操作未能完成，请重试'))));
     }
   }
 }
@@ -736,7 +737,7 @@ class SettingsEntry extends StatelessWidget {
                     children: [
                       if (description != null)
                         Text(
-                          description!,
+                          context.ui(description!),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       if (option != null)
@@ -878,7 +879,7 @@ Future<T?> chooseSetting<T>(
       actions: [
         AppButton.text(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(context.ui('取消')),
         ),
       ],
     );
@@ -1032,9 +1033,9 @@ class _NumericSettingDialogState extends State<_NumericSettingDialog> {
       actions: [
         AppButton.text(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(context.ui('取消')),
         ),
-        AppButton.filled(onPressed: _submit, child: const Text('确定')),
+        AppButton.filled(onPressed: _submit, child: Text(context.ui('确定'))),
       ],
     );
   }
@@ -1134,7 +1135,7 @@ Future<Color?> pickSettingsColor(
                           borderRadius: BorderRadius.zero,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('取消'),
+                          child: Text(context.ui('取消')),
                         ),
                       ),
                       VerticalDivider(
@@ -1164,7 +1165,7 @@ Future<Color?> pickSettingsColor(
                     children: [
                       TextButton(
                         onPressed: () => Navigator.pop(dialogContext),
-                        child: const Text('取消'),
+                        child: Text(context.ui('取消')),
                       ),
                       const SizedBox(width: 8),
                       FilledButton(

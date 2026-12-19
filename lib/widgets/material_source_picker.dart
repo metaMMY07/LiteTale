@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/theme/material_you.dart';
@@ -41,7 +42,10 @@ class MaterialSourcePicker extends StatelessWidget {
         textColor: colors.onPrimaryContainer,
         iconColor: colors.onPrimaryContainer,
         leading: const Icon(Icons.local_library_outlined),
-        title: Text('当前书源', style: Theme.of(context).textTheme.labelMedium),
+        title: Text(
+          context.ui('当前书源'),
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
         subtitle: Text(
           value.label,
           style: Theme.of(context).textTheme.titleMedium,

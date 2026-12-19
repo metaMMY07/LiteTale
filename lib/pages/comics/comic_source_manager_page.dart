@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +14,8 @@ import 'package:wild/comics/venera/comic_source_registry.dart';
 import 'package:wild/comics/venera/pixiv_comic_api.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/settings/settings_widgets.dart';
-import 'package:wild/sources/book_source.dart' show activeSource, sourceRevision;
+import 'package:wild/sources/book_source.dart'
+    show activeSource, sourceRevision;
 import 'package:wild/sources/source_api.dart' as novel_api;
 import 'package:wild/theme/horizontal_page_transitions.dart';
 import 'package:wild/widgets/app_loading_indicator.dart';
@@ -109,6 +111,7 @@ void installComicSourceIntegration() {
     await service.ensureLoaded();
     await action(service);
   }
+
   controller.sourceRepositoryOpener = (value) async {
     await registry.ensureLoaded();
     final source =
@@ -315,9 +318,9 @@ void installComicSourceIntegration() {
       return true;
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('漫画源打开失败：$e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('漫画源打开失败：$e')));
       } else {
         messenger?.showSnackBar(SnackBar(content: Text('漫画源打开失败：$e')));
       }
@@ -538,9 +541,9 @@ FutureOr<Object?> _handleSourceUi(
   switch (message['function']) {
     case 'showMessage':
       if (!context.mounted) return null;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('${message['message'] ?? ''}')),
-      );
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text('${message['message'] ?? ''}')));
       return null;
     case 'launchUrl':
       return _launchSourceUrl(message['url']);
@@ -625,7 +628,7 @@ int _showSourceLoadingDialog(
                               ),
                               minSize: 32,
                               onPressed: dismissByUser,
-                              child: const Text('取消'),
+                              child: Text(context.ui('取消')),
                             ),
                           ],
                         ],
@@ -636,7 +639,9 @@ int _showSourceLoadingDialog(
                     type: MaterialType.card,
                     shape: const StadiumBorder(),
                     color:
-                        Theme.of(dialogContext).colorScheme.surfaceContainerHigh,
+                        Theme.of(
+                          dialogContext,
+                        ).colorScheme.surfaceContainerHigh,
                     elevation: 4,
                     child: Padding(
                       padding: EdgeInsets.symmetric(
@@ -651,7 +656,7 @@ int _showSourceLoadingDialog(
                             const SizedBox(width: 8),
                             TextButton(
                               onPressed: dismissByUser,
-                              child: const Text('取消'),
+                              child: Text(context.ui('取消')),
                             ),
                           ],
                         ],
@@ -780,14 +785,14 @@ Future<int?> _showSourceSelectDialog(
             ],
             cancelButton: CupertinoActionSheetAction(
               onPressed: () => Navigator.pop(sheetContext),
-              child: const Text('取消'),
+              child: Text(context.ui('取消')),
             ),
           ),
     );
   }
   return _showMaterialSelectSheet(
     context,
-    title: title.isEmpty ? '请选择' : title,
+    title: title.isEmpty ? context.ui('请选择') : title,
     options: options,
     selectedIndex: initialIndex ?? -1,
   );
@@ -977,12 +982,12 @@ class _SourceInputDialogState extends State<_SourceInputDialog> {
         actions: [
           CupertinoDialogAction(
             onPressed: _validating ? null : () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(context.ui('取消')),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
             onPressed: _validating ? null : () => unawaited(_submit()),
-            child: const Text('确定'),
+            child: Text(context.ui('确定')),
           ),
         ],
       );
@@ -1009,11 +1014,11 @@ class _SourceInputDialogState extends State<_SourceInputDialog> {
       actions: [
         AppButton.text(
           onPressed: _validating ? null : () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(context.ui('取消')),
         ),
         AppButton.filled(
           onPressed: _validating ? null : () => unawaited(_submit()),
-          child: const Text('确定'),
+          child: Text(context.ui('确定')),
         ),
       ],
     );
@@ -1052,7 +1057,7 @@ Future<int?> _showMaterialSelectSheet(
                       child: Text(title, style: theme.textTheme.titleLarge),
                     ),
                     AppIconButton(
-                      tooltip: '关闭',
+                      tooltip: context.ui('关闭'),
                       onPressed: () => Navigator.pop(sheetContext),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -1168,20 +1173,21 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
       error = null;
     });
     try {
-      final file = await (widget.pickFile?.call() ??
-          openFile(
-            acceptedTypeGroups: [
-              const XTypeGroup(
-                label: '漫画源',
-                extensions: ['js', 'json'],
-                uniformTypeIdentifiers: [
-                  'public.javascript',
-                  'public.json',
-                  'public.text',
+      final file =
+          await (widget.pickFile?.call() ??
+              openFile(
+                acceptedTypeGroups: [
+                  XTypeGroup(
+                    label: context.ui('漫画源'),
+                    extensions: ['js', 'json'],
+                    uniformTypeIdentifiers: [
+                      'public.javascript',
+                      'public.json',
+                      'public.text',
+                    ],
+                  ),
                 ],
-              ),
-            ],
-          ));
+              ));
       if (file == null || !mounted) return;
       if (await file.length() > 2 * 1024 * 1024) {
         throw const FormatException('文件超过 2 MiB');
@@ -1195,9 +1201,9 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
       );
       if (!mounted) return;
       final feedback = _importFeedback(result);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(feedback)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(feedback)));
     } catch (e) {
       if (mounted) setState(() => error = '导入失败：$e');
     } finally {
@@ -1301,12 +1307,12 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
           if (apple) ...[
             IosSettingsSection(
               key: const ValueKey('comic-source-import-section'),
-              title: '导入',
+              title: context.ui('导入'),
               rows: [
                 IosSettingsRow(
                   key: const ValueKey('comic-source-import'),
                   icon: CupertinoIcons.add,
-                  title: '导入漫画源',
+                  title: context.ui('导入漫画源'),
                   onTap: busy ? null : _import,
                 ),
               ],
@@ -1314,7 +1320,7 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
             if (entries.isNotEmpty)
               IosSettingsSection(
                 key: const ValueKey('comic-source-list-section'),
-                title: '已导入漫画源',
+                title: context.ui('已导入漫画源'),
                 rows: [
                   for (final source in entries)
                     IosSettingsRow(
@@ -1348,12 +1354,12 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
           ] else ...[
             MaterialSettingsSection(
               key: const ValueKey('comic-source-import-section'),
-              title: '导入',
+              title: context.ui('导入'),
               rows: [
                 MaterialSettingsRow(
                   key: const ValueKey('comic-source-import'),
                   icon: Icons.library_add_outlined,
-                  title: '导入漫画源',
+                  title: context.ui('导入漫画源'),
                   onTap: busy ? null : _import,
                 ),
               ],
@@ -1361,7 +1367,7 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
             if (entries.isNotEmpty)
               MaterialSettingsSection(
                 key: const ValueKey('comic-source-list-section'),
-                title: '已导入漫画源',
+                title: context.ui('已导入漫画源'),
                 rows: [
                   for (final source in entries)
                     MaterialSettingsRow(
@@ -1375,7 +1381,7 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
                             key: ValueKey(
                               'remove-comic-source-${source.identity}',
                             ),
-                            tooltip: '移除漫画源',
+                            tooltip: context.ui('移除漫画源'),
                             onPressed:
                                 busy ? null : () => _confirmRemove(source),
                             icon: Icon(
@@ -1397,7 +1403,7 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
             child: Text(
-              '支持导入 Venera 漫画源脚本与 Pixiv JSON 规则；移除漫画源会保留书架收藏与阅读历史。',
+              context.ui('支持导入 Venera 漫画源脚本与 Pixiv JSON 规则；移除漫画源会保留书架收藏与阅读历史。'),
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
@@ -1406,7 +1412,7 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
         ],
       ),
     );
-    final appBar = settingsAppBar(context, '漫画源');
+    final appBar = settingsAppBar(context, context.ui('漫画源'));
     return apple
         ? IosTopBarScaffold(appBar: appBar, body: content)
         : Scaffold(appBar: appBar, body: content);
@@ -1420,17 +1426,17 @@ Future<bool?> _showConfirmRemoveDialog(BuildContext context, String name) {
       context: context,
       builder:
           (dialogContext) => CupertinoAlertDialog(
-            title: const Text('移除漫画源'),
+            title: Text(context.ui('移除漫画源')),
             content: content,
             actions: [
               CupertinoDialogAction(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
               CupertinoDialogAction(
                 isDestructiveAction: true,
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('移除'),
+                child: Text(context.ui('移除')),
               ),
             ],
           ),
@@ -1440,16 +1446,16 @@ Future<bool?> _showConfirmRemoveDialog(BuildContext context, String name) {
     context: context,
     builder:
         (dialogContext) => AlertDialog(
-          title: const Text('移除漫画源'),
+          title: Text(context.ui('移除漫画源')),
           content: content,
           actions: [
             AppButton.text(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
+              child: Text(context.ui('取消')),
             ),
             AppButton.filled(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('移除'),
+              child: Text(context.ui('移除')),
             ),
           ],
         ),
@@ -1512,7 +1518,7 @@ class _ImportedComicSourceSettingsPageState
           context: context,
           builder:
               (dialogContext) => CupertinoAlertDialog(
-                title: const Text('登录账号'),
+                title: Text(context.ui('登录账号')),
                 content: Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Column(
@@ -1520,13 +1526,13 @@ class _ImportedComicSourceSettingsPageState
                     children: [
                       CupertinoTextField(
                         controller: user,
-                        placeholder: '账号',
+                        placeholder: context.ui('账号'),
                         textInputAction: TextInputAction.next,
                       ),
                       const SizedBox(height: 8),
                       CupertinoTextField(
                         controller: password,
-                        placeholder: '密码',
+                        placeholder: context.ui('密码'),
                         obscureText: true,
                       ),
                     ],
@@ -1535,12 +1541,12 @@ class _ImportedComicSourceSettingsPageState
                 actions: [
                   CupertinoDialogAction(
                     onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const Text('取消'),
+                    child: Text(context.ui('取消')),
                   ),
                   CupertinoDialogAction(
                     isDefaultAction: true,
                     onPressed: () => Navigator.pop(dialogContext, true),
-                    child: const Text('登录'),
+                    child: Text(context.ui('登录')),
                   ),
                 ],
               ),
@@ -1550,7 +1556,7 @@ class _ImportedComicSourceSettingsPageState
           context: context,
           builder:
               (dialogContext) => AlertDialog(
-                title: const Text('登录账号'),
+                title: Text(context.ui('登录账号')),
                 content: SizedBox(
                   width: 340,
                   child: Column(
@@ -1559,8 +1565,8 @@ class _ImportedComicSourceSettingsPageState
                       TextField(
                         controller: user,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: '账号',
+                        decoration: InputDecoration(
+                          labelText: context.ui('账号'),
                           prefixIcon: Icon(Icons.person_outline_rounded),
                         ),
                       ),
@@ -1570,8 +1576,8 @@ class _ImportedComicSourceSettingsPageState
                         obscureText: true,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => Navigator.pop(dialogContext, true),
-                        decoration: const InputDecoration(
-                          labelText: '密码',
+                        decoration: InputDecoration(
+                          labelText: context.ui('密码'),
                           prefixIcon: Icon(Icons.lock_outline_rounded),
                         ),
                       ),
@@ -1581,11 +1587,11 @@ class _ImportedComicSourceSettingsPageState
                 actions: [
                   AppButton.text(
                     onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const Text('取消'),
+                    child: Text(context.ui('取消')),
                   ),
                   AppButton.filled(
                     onPressed: () => Navigator.pop(dialogContext, true),
-                    child: const Text('登录'),
+                    child: Text(context.ui('登录')),
                   ),
                 ],
               ),
@@ -1681,18 +1687,15 @@ class _ImportedComicSourceSettingsPageState
   Future<void> _verifyPixivSource() async {
     if (busy || !mounted) return;
     final repo = widget.source.repository;
-    final fallbackTarget = Uri.https(
-      'www.pixiv.net',
-      '/ajax/search/illustrations/漫画',
-      const {
-        'lang': 'zh',
-        'word': '漫画',
-        'p': '1',
-        'type': 'manga',
-        'mode': 'safe',
-        's_mode': 's_tag_full',
-      },
-    );
+    final fallbackTarget =
+        Uri.https('www.pixiv.net', '/ajax/search/illustrations/漫画', const {
+          'lang': 'zh',
+          'word': '漫画',
+          'p': '1',
+          'type': 'manga',
+          'mode': 'safe',
+          's_mode': 's_tag_full',
+        });
     final issue =
         _pixivLastAccessIssue(repo.api) ??
         SourceAccessIssue(
@@ -1709,7 +1712,7 @@ class _ImportedComicSourceSettingsPageState
             'Referer': 'https://www.pixiv.net/',
             'Accept': 'application/json',
           },
-          message: '请在原站完成验证或登录，确认后将复核接口返回的可读 JSON 状态。',
+          message: context.ui('请在原站完成验证或登录，确认后将复核接口返回的可读 JSON 状态。'),
         );
     final confirmed = await Navigator.of(context).push<bool>(
       HorizontalCoverPageRoute<bool>(
@@ -1731,7 +1734,7 @@ class _ImportedComicSourceSettingsPageState
     if (confirmed == true && mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已完成原站验证')));
+      ).showSnackBar(SnackBar(content: Text(context.ui('已完成原站验证'))));
     }
   }
 
@@ -1761,19 +1764,22 @@ class _ImportedComicSourceSettingsPageState
             icon: CupertinoIcons.slider_horizontal_3,
             title: title,
             trailing: switchControl,
-            onTap: busy || rt == null ? null : () => unawaited(toggle(!checked)),
+            onTap:
+                busy || rt == null ? null : () => unawaited(toggle(!checked)),
           )
           : MaterialSettingsRow(
             key: ValueKey('comic-source-setting-$keyName'),
             icon: Icons.tune_rounded,
             title: title,
             trailing: switchControl,
-            onTap: busy || rt == null ? null : () => unawaited(toggle(!checked)),
+            onTap:
+                busy || rt == null ? null : () => unawaited(toggle(!checked)),
           );
     }
 
     if (type == 'callback') {
-      void invoke() => unawaited(_run(() => rt!.call('settings.$keyName.callback')));
+      void invoke() =>
+          unawaited(_run(() => rt!.call('settings.$keyName.callback')));
       return apple
           ? IosSettingsRow(
             key: ValueKey('comic-source-setting-$keyName'),
@@ -1813,7 +1819,7 @@ class _ImportedComicSourceSettingsPageState
               title: title,
               trailing: AppleGlassMenu(
                 key: ValueKey('comic-source-setting-menu-$keyName'),
-                label: displayValue.isEmpty ? '选择' : displayValue,
+                label: displayValue.isEmpty ? context.ui('选择') : displayValue,
                 selected: selectedIndex >= 0 ? '$selectedIndex' : null,
                 width: math.min(200.0, constraints.maxWidth * 0.47),
                 textOnly: true,
@@ -1882,13 +1888,13 @@ class _ImportedComicSourceSettingsPageState
           ? IosSettingsRow(
             key: const ValueKey('comic-source-open-discovery'),
             icon: CupertinoIcons.compass,
-            title: '在发现页打开此漫画源',
+            title: context.ui('在发现页打开此漫画源'),
             onTap: busy ? null : _openInDiscovery,
           )
           : MaterialSettingsRow(
             key: const ValueKey('comic-source-open-discovery'),
             icon: Icons.explore_outlined,
-            title: '在发现页打开此漫画源',
+            title: context.ui('在发现页打开此漫画源'),
             onTap: busy ? null : _openInDiscovery,
           ),
       if (isPixiv)
@@ -1896,13 +1902,13 @@ class _ImportedComicSourceSettingsPageState
             ? IosSettingsRow(
               key: const ValueKey('comic-source-pixiv-verify'),
               icon: CupertinoIcons.checkmark_shield,
-              title: '原站验证',
+              title: context.ui('原站验证'),
               onTap: busy ? null : () => unawaited(_verifyPixivSource()),
             )
             : MaterialSettingsRow(
               key: const ValueKey('comic-source-pixiv-verify'),
               icon: Icons.verified_user_outlined,
-              title: '原站验证',
+              title: context.ui('原站验证'),
               onTap: busy ? null : () => unawaited(_verifyPixivSource()),
             ),
       if (hasAccount)
@@ -1910,7 +1916,7 @@ class _ImportedComicSourceSettingsPageState
             ? IosSettingsRow(
               key: const ValueKey('comic-source-account-row'),
               icon: CupertinoIcons.person_crop_circle,
-              title: loggedIn ? '退出账号' : '登录账号',
+              title: loggedIn ? context.ui('退出账号') : context.ui('登录账号'),
               onTap:
                   busy
                       ? null
@@ -1923,7 +1929,7 @@ class _ImportedComicSourceSettingsPageState
             : MaterialSettingsRow(
               key: const ValueKey('comic-source-account-row'),
               icon: Icons.manage_accounts_outlined,
-              title: loggedIn ? '退出账号' : '登录账号',
+              title: loggedIn ? context.ui('退出账号') : context.ui('登录账号'),
               onTap:
                   busy
                       ? null
@@ -1956,8 +1962,8 @@ class _ImportedComicSourceSettingsPageState
               key: const ValueKey('comic-source-remove-button'),
               icon: CupertinoIcons.trash,
               iconColor: colors.error,
-              title: '移除此漫画源',
-              description: '保留书架收藏与阅读历史',
+              title: context.ui('移除此漫画源'),
+              description: context.ui('保留书架收藏与阅读历史'),
               trailing: null,
               onTap: busy ? null : _removeSource,
             )
@@ -1965,12 +1971,13 @@ class _ImportedComicSourceSettingsPageState
               key: const ValueKey('comic-source-remove-button'),
               icon: Icons.delete_outline_rounded,
               iconColor: colors.error,
-              title: '移除此漫画源',
-              description: '保留书架收藏与阅读历史',
+              title: context.ui('移除此漫画源'),
+              description: context.ui('保留书架收藏与阅读历史'),
               trailing: null,
               onTap: busy ? null : _removeSource,
             );
-    final compatibilityNote = '${source.metadata['compatibilityNote'] ?? ''}'.trim();
+    final compatibilityNote =
+        '${source.metadata['compatibilityNote'] ?? ''}'.trim();
 
     final body = LeftAlignedScrollView(
       phoneInset: apple ? 16 : (usesMaterialYou ? 20 : 16),
@@ -1990,15 +1997,21 @@ class _ImportedComicSourceSettingsPageState
               child: CenteredLoadingIndicator(),
             ),
           if (apple) ...[
-            IosSettingsSection(title: '使用与账号', rows: actionRows),
+            IosSettingsSection(title: context.ui('使用与账号'), rows: actionRows),
             if (settingRows.isNotEmpty)
-              IosSettingsSection(title: '源设置', rows: settingRows),
-            IosSettingsSection(title: '管理', rows: [removeRow]),
+              IosSettingsSection(title: context.ui('源设置'), rows: settingRows),
+            IosSettingsSection(title: context.ui('管理'), rows: [removeRow]),
           ] else ...[
-            MaterialSettingsSection(title: '使用与账号', rows: actionRows),
+            MaterialSettingsSection(
+              title: context.ui('使用与账号'),
+              rows: actionRows,
+            ),
             if (settingRows.isNotEmpty)
-              MaterialSettingsSection(title: '源设置', rows: settingRows),
-            MaterialSettingsSection(title: '管理', rows: [removeRow]),
+              MaterialSettingsSection(
+                title: context.ui('源设置'),
+                rows: settingRows,
+              ),
+            MaterialSettingsSection(title: context.ui('管理'), rows: [removeRow]),
           ],
           if (compatibilityNote.isNotEmpty)
             Padding(
@@ -2006,9 +2019,9 @@ class _ImportedComicSourceSettingsPageState
               child: Text(
                 compatibilityNote,
                 key: const ValueKey('comic-source-compatibility-note'),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ),
         ],

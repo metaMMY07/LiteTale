@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/services/launcher_icon_service.dart';
 
@@ -42,7 +43,7 @@ class _LauncherIconSettingsState extends State<LauncherIconSettings> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('应用图标切换失败，请重试')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('应用图标切换失败，请重试'))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -57,9 +58,12 @@ class _LauncherIconSettingsState extends State<LauncherIconSettings> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('应用图标', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            context.ui('应用图标'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
-          const Text('选择桌面上的书本颜色，界面主题可以单独设置。'),
+          Text(context.ui('选择桌面上的书本颜色，界面主题可以单独设置。')),
           const SizedBox(height: 16),
           Wrap(
             spacing: 10,
@@ -113,7 +117,10 @@ class _LauncherIconSettingsState extends State<LauncherIconSettings> {
             ],
           ),
           const SizedBox(height: 12),
-          Text('部分桌面需要片刻刷新图标。', style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            context.ui('部分桌面需要片刻刷新图标。'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );

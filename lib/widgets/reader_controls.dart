@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/theme/material_you.dart';
@@ -125,7 +126,7 @@ class ReaderToolbar extends StatelessWidget {
     final trailingActions = <Widget>[
       ReaderRoundAction(
         key: const ValueKey('reader-catalog'),
-        label: '目录',
+        label: context.ui('目录'),
         size: apple ? iosBarHeight : 48,
         iconSize: apple ? AppleGlassActions.defaultIconSize : null,
         grouped: apple,
@@ -137,7 +138,7 @@ class ReaderToolbar extends StatelessWidget {
       if (onAutoScroll != null) ...[
         if (!apple) const SizedBox(width: 8),
         ReaderRoundAction(
-          label: '自动滚动',
+          label: context.ui('自动滚动'),
           size: apple ? iosBarHeight : 48,
           iconSize: apple ? AppleGlassActions.defaultIconSize : null,
           grouped: apple,
@@ -149,7 +150,7 @@ class ReaderToolbar extends StatelessWidget {
       if (!apple) const SizedBox(width: 8),
       ReaderRoundAction(
         key: const ValueKey('reader-settings'),
-        label: '阅读设置',
+        label: context.ui('阅读设置'),
         size: apple ? iosBarHeight : 48,
         iconSize: apple ? AppleGlassActions.defaultIconSize : null,
         grouped: apple,
@@ -163,7 +164,7 @@ class ReaderToolbar extends StatelessWidget {
         if (!apple) const SizedBox(width: 8),
         ReaderRoundAction(
           key: const ValueKey('reader-speech'),
-          label: '听书',
+          label: context.ui('听书'),
           size: apple ? iosBarHeight : 48,
           iconSize: apple ? AppleGlassActions.defaultIconSize : null,
           grouped: apple,
@@ -247,7 +248,7 @@ class ReaderToolbar extends StatelessWidget {
                 dimension: 48,
                 child: ReaderControlSurface(
                   child: AppIconButton(
-                    tooltip: '返回',
+                    tooltip: context.ui('返回'),
                     padding: EdgeInsets.zero,
                     onPressed: onBack,
                     icon: const Icon(Icons.arrow_back_rounded),
@@ -265,7 +266,7 @@ class ReaderToolbar extends StatelessWidget {
                 actions: [
                   AppleGlassAction(
                     id: 'catalog',
-                    label: '目录',
+                    label: context.ui('目录'),
                     symbol: 'list.bullet',
                     fallbackIcon: CupertinoIcons.list_bullet,
                     onPressed: onCatalog,
@@ -273,14 +274,14 @@ class ReaderToolbar extends StatelessWidget {
                   if (onAutoScroll != null)
                     AppleGlassAction(
                       id: 'auto-scroll',
-                      label: '自动滚动',
+                      label: context.ui('自动滚动'),
                       symbol: 'play.fill',
                       fallbackIcon: CupertinoIcons.play_fill,
                       onPressed: onAutoScroll,
                     ),
                   AppleGlassAction(
                     id: 'settings',
-                    label: '阅读设置',
+                    label: context.ui('阅读设置'),
                     symbol: 'gearshape',
                     fallbackIcon: CupertinoIcons.gear,
                     onPressed: onSettings,
@@ -288,7 +289,7 @@ class ReaderToolbar extends StatelessWidget {
                   if (speech case (visible: true, :final open))
                     AppleGlassAction(
                       id: 'speech',
-                      label: '听书',
+                      label: context.ui('听书'),
                       symbol: 'headphones',
                       fallbackIcon: CupertinoIcons.headphones,
                       onPressed: open,
@@ -649,7 +650,8 @@ class _ReaderPageScrubberState extends State<ReaderPageScrubber> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Semantics(
-            label: widget.unit == '段' ? '跳转段落' : '${widget.label}跳转书页',
+            label:
+                widget.unit == '段' ? context.ui('跳转段落') : '${widget.label}跳转书页',
             child: slider,
           ),
           Text(

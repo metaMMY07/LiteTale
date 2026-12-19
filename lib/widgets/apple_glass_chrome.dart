@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -265,7 +266,7 @@ class AppleGlassChoiceBar extends StatelessWidget {
     child: _AppleChrome(
       parameters: {
         'kind': 'segments',
-        'labels': labels,
+        'labels': labels.map(context.ui).toList(),
         'accent': Theme.of(context).colorScheme.primary.toARGB32(),
         'index': index,
         if (enabled != null) 'enabled': enabled!,
@@ -274,14 +275,18 @@ class AppleGlassChoiceBar extends StatelessWidget {
       onAction: (a, v) {
         if (a == 'select') onSelect(v as int);
       },
-      attachmentFallback: _GlassSegmentsPreview(labels: labels, index: index),
+      attachmentFallback: _GlassSegmentsPreview(
+        labels: labels.map(context.ui).toList(),
+        index: index,
+      ),
       fallback:
           labels.length < 2
               ? Center(child: Text(labels.isEmpty ? '' : labels.first))
               : CupertinoSegmentedControl<int>(
                 groupValue: index,
                 children: {
-                  for (var i = 0; i < labels.length; i++) i: Text(labels[i]),
+                  for (var i = 0; i < labels.length; i++)
+                    i: Text(context.ui(labels[i])),
                 },
                 onValueChanged: (v) {
                   onSelect(v);
@@ -501,6 +506,7 @@ class AppleGlassBottomBar extends StatelessWidget {
     child: _AppleChrome(
       parameters: {
         'kind': 'tabs',
+        'labels': _labels.map(context.ui).toList(),
         'index': index,
         'dark': Theme.of(context).brightness == Brightness.dark,
         'accent': Theme.of(context).colorScheme.primary.toARGB32(),
@@ -514,7 +520,10 @@ class AppleGlassBottomBar extends StatelessWidget {
         onTap: onSelect,
         items: [
           for (var i = 0; i < _labels.length; i++)
-            BottomNavigationBarItem(icon: Icon(_icons[i]), label: _labels[i]),
+            BottomNavigationBarItem(
+              icon: Icon(_icons[i]),
+              label: context.ui(_labels[i]),
+            ),
         ],
       ),
     ),
@@ -1034,6 +1043,9 @@ class AppleGlassToolbar extends StatelessWidget {
       child: _AppleChrome(
         parameters: {
           'kind': 'toolbar',
+          'discoverTitle': context.ui('发现'),
+          'themeLabel': context.ui('切换深浅色模式'),
+          'searchLabel': context.ui('搜索'),
           'source': source,
           'sourceButtonWidth': AppleGlassSourceGeometry.widthFor(
             MediaQuery.sizeOf(context).width,
@@ -1071,7 +1083,7 @@ class AppleGlassToolbar extends StatelessWidget {
                   height: AppleGlassSourceGeometry.height,
                   child: PopupMenuButton<String>(
                     key: const ValueKey('ios-source-switch'),
-                    tooltip: '切换书源',
+                    tooltip: context.ui('切换书源'),
                     initialValue: sourceSelected,
                     onSelected: selectSource,
                     itemBuilder:
@@ -1095,16 +1107,16 @@ class AppleGlassToolbar extends StatelessWidget {
                 label: Text(source),
               ),
             const Spacer(),
-            const Text('发现', style: iosHomeTitleStyle),
+            Text(context.ui('发现'), style: iosHomeTitleStyle),
             const Spacer(),
             IconButton(
               onPressed: onTheme,
-              tooltip: '切换深浅色模式',
+              tooltip: context.ui('切换深浅色模式'),
               icon: const Icon(CupertinoIcons.moon),
             ),
             IconButton(
               onPressed: onSearch,
-              tooltip: '搜索',
+              tooltip: context.ui('搜索'),
               icon: const Icon(CupertinoIcons.search),
             ),
           ],
@@ -1263,7 +1275,7 @@ class _DockPreview extends StatelessWidget {
                           children: [
                             const SizedBox(height: 25),
                             Text(
-                              AppleGlassBottomBar._labels[i],
+                              context.ui(AppleGlassBottomBar._labels[i]),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textScaler: MediaQuery.textScalerOf(
@@ -1319,7 +1331,7 @@ class _ToolbarPreview extends StatelessWidget {
               height: 44,
               child: Center(
                 child: Text(
-                  '发现',
+                  context.ui('发现'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: iosHomeTitleStyle.copyWith(
@@ -1368,7 +1380,7 @@ class AppleGlassSegments extends StatelessWidget {
         'kind': 'segments',
         'index': index,
         'lastLabel': lastLabel,
-        'labels': ['推荐', '分类', thirdLabel, lastLabel],
+        'labels': ['推荐', '分类', thirdLabel, lastLabel].map(context.ui).toList(),
         'dark': Theme.of(context).brightness == Brightness.dark,
         'accent': Theme.of(context).colorScheme.primary.toARGB32(),
       },
@@ -1376,16 +1388,16 @@ class AppleGlassSegments extends StatelessWidget {
         if (action == 'select') onSelect(value as int);
       },
       attachmentFallback: _GlassSegmentsPreview(
-        labels: ['推荐', '分类', thirdLabel, lastLabel],
+        labels: ['推荐', '分类', thirdLabel, lastLabel].map(context.ui).toList(),
         index: index,
       ),
       fallback: CupertinoSlidingSegmentedControl<int>(
         groupValue: index,
         children: {
-          0: const Text('推荐'),
-          1: const Text('分类'),
-          2: Text(thirdLabel),
-          3: Text(lastLabel),
+          0: Text(context.ui('推荐')),
+          1: Text(context.ui('分类')),
+          2: Text(context.ui(thirdLabel)),
+          3: Text(context.ui(lastLabel)),
         },
         onValueChanged: (value) {
           if (value != null) onSelect(value);

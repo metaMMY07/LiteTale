@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:flutter/material.dart';
@@ -173,12 +174,12 @@ class SearchOnlySourceNotice extends StatelessWidget {
           children: [
             Text(name, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            const Text('此书源通过搜索查找书籍，未提供首页推荐。'),
+            Text(context.ui('此书源通过搜索查找书籍，未提供首页推荐。')),
             const SizedBox(height: 16),
             AppButton.filledIcon(
               onPressed: onSearch,
               icon: const Icon(Icons.search),
-              label: const Text('搜索书名或作者'),
+              label: Text(context.ui('搜索书名或作者')),
             ),
           ],
         ),
@@ -252,13 +253,13 @@ class RecommendationFeed extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          const Expanded(child: Text('已通过网页加载推荐')),
+                          Expanded(child: Text(context.ui('已通过网页加载推荐'))),
                           AppButton.text(
                             onPressed:
                                 () => context.read<RecommendCubit>().load(
                                   forceRefresh: true,
                                 ),
-                            child: const Text('重新加载'),
+                            child: Text(context.ui('重新加载')),
                           ),
                         ],
                       ),
@@ -273,7 +274,7 @@ class RecommendationFeed extends StatelessWidget {
             if (moreBooks.isNotEmpty)
               ..._HomeBlockWidget.slivers(
                 context,
-                w8.HomeBlock(title: '更多小说', list: moreBooks),
+                w8.HomeBlock(title: context.ui('更多小说'), list: moreBooks),
               ),
             if (hasMore)
               SliverToBoxAdapter(
@@ -350,7 +351,7 @@ class _LightNovelShelfBlock {
             children: [
               Expanded(
                 child: Text(
-                  '轻书架近期录入',
+                  context.ui('轻书架近期录入'),
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
@@ -363,7 +364,7 @@ class _LightNovelShelfBlock {
                       LightNovelShelfService.catalogUrl,
                       '轻书架',
                     ),
-                child: const Text('更多'),
+                child: Text(context.ui('更多')),
               ),
             ],
           ),
@@ -373,7 +374,7 @@ class _LightNovelShelfBlock {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
-            '来自轻书架 · 详情与阅读需该站账号',
+            context.ui('来自轻书架 · 详情与阅读需该站账号'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),

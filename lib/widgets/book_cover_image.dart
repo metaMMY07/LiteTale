@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -188,7 +189,8 @@ class _CoverSurfaceState extends State<_CoverSurface>
 
   void _resolve({bool force = false}) {
     final revision = sourceRevision.value;
-    final key = '${widget.cacheNamespace ?? widget.source.name}:$revision:${widget.url}';
+    final key =
+        '${widget.cacheNamespace ?? widget.source.name}:$revision:${widget.url}';
     final needsPreview =
         Theme.of(context).platform == TargetPlatform.iOS ||
         widget.onColor != null;
@@ -442,7 +444,7 @@ class _CoverSurfaceState extends State<_CoverSurface>
               Center(
                 child: IconButton(
                   key: const ValueKey('cover-retry'),
-                  tooltip: '重新加载封面',
+                  tooltip: context.ui('重新加载封面'),
                   onPressed: _retry,
                   style: IconButton.styleFrom(
                     backgroundColor: colors.surface.withValues(alpha: .88),

@@ -1043,8 +1043,12 @@ class ReaderCubit extends Cubit<ReaderState> {
       boldText: metrics.boldText,
       fontWeight: fontWeightCubit?.state ?? FontWeightCubit.defaultWeight,
     );
-    final fontFamily = fontSettingsCubit.state.resolveReaderFamily(
-      chapter == null ? _sourceFont : chapter.fontFamily,
+    final fontFamily = readerFamilyForText(
+      fontSettingsCubit.state.resolveReaderFamily(
+        chapter == null ? _sourceFont : chapter.fontFamily,
+      ),
+      content,
+      language: LocalEpubLibrary.instance.book(aid)?.language,
     );
     final pages = ReaderPaginationCache.instance.paginate(
       sourceId: sourceOf(aid).name,
@@ -1148,6 +1152,10 @@ class ReaderCubit extends Cubit<ReaderState> {
             content: data.content,
             userFont: font,
             options: {
+              'language': readerLanguage(
+                data.content,
+                language: LocalEpubLibrary.instance.book(aid)?.language,
+              ),
               'width': layout.leafWidth,
               'height': layout.viewportSize.height,
               'pixelRatio': metrics.devicePixelRatio,

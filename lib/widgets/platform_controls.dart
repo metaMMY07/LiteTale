@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -662,8 +663,17 @@ class AppTextField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   @override
   Widget build(BuildContext context) {
+    // Mobile text fields keep focus on outside touch by default. Limit
+    // this behavior to search, and keep prefix/clear taps in the same region.
+    void dismissSearch(PointerDownEvent event) {
+      (focusNode ?? FocusManager.instance.primaryFocus)?.unfocus();
+    }
+
+    final dismiss =
+        textInputAction == TextInputAction.search ? dismissSearch : null;
     if (!usesAppleGlass) {
       return TextField(
+        onTapOutside: dismiss,
         controller: controller,
         focusNode: focusNode,
         decoration: decoration,
@@ -699,6 +709,7 @@ class AppTextField extends StatelessWidget {
             ),
           ),
         CupertinoTextField(
+          onTapOutside: dismiss,
           controller: controller,
           focusNode: focusNode,
           keyboardType: keyboardType,
@@ -930,7 +941,10 @@ class AppDropdownButtonFormField<T> extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             AppleGlassMenu(
-              label: index < 0 ? '请选择' : controlLabel(entries[index].child),
+              label:
+                  index < 0
+                      ? context.ui('请选择')
+                      : controlLabel(entries[index].child),
               width: 240,
               selected: '$index',
               items: [

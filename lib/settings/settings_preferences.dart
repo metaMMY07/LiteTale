@@ -4,6 +4,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/src/rust/api/database.dart';
 
+const appLanguageNames = {
+  'system': '跟随系统',
+  'zh-Hans': '简体中文',
+  'zh-Hant': '繁體中文',
+  'en': 'English',
+};
+
 const hanVariantNames = <String, String>{
   'system': '跟随应用语言',
   'zh-CN': '简体中文（中国大陆）',
@@ -41,6 +48,7 @@ class SettingsPreferences {
   const SettingsPreferences({
     this.autoUpdate = true,
     this.updateChannel = 'stable',
+    this.appLanguage = 'system',
     this.hanVariant = 'system',
     this.logLevel = 'error',
     this.blackTheme = false,
@@ -52,6 +60,7 @@ class SettingsPreferences {
 
   final bool autoUpdate;
   final String updateChannel;
+  final String appLanguage;
   final String hanVariant;
   final String logLevel;
   final bool blackTheme;
@@ -64,6 +73,7 @@ class SettingsPreferences {
     'version': 1,
     'autoUpdate': autoUpdate,
     'updateChannel': updateChannel,
+    'appLanguage': appLanguage,
     'hanVariant': hanVariant,
     'logLevel': logLevel,
     'blackTheme': blackTheme,
@@ -94,6 +104,7 @@ class SettingsPreferences {
     return SettingsPreferences(
       autoUpdate: flag('autoUpdate', defaults.autoUpdate),
       updateChannel: option('updateChannel', 'stable', ['stable', 'preview']),
+      appLanguage: option('appLanguage', 'system', appLanguageNames.keys),
       hanVariant: option('hanVariant', 'system', hanVariantNames.keys),
       logLevel: option('logLevel', 'error', ['off', 'error', 'info', 'debug']),
       blackTheme: flag('blackTheme', false),
@@ -107,6 +118,7 @@ class SettingsPreferences {
   SettingsPreferences copyWith({
     bool? autoUpdate,
     String? updateChannel,
+    String? appLanguage,
     String? hanVariant,
     String? logLevel,
     bool? blackTheme,
@@ -117,6 +129,7 @@ class SettingsPreferences {
   }) => SettingsPreferences(
     autoUpdate: autoUpdate ?? this.autoUpdate,
     updateChannel: updateChannel ?? this.updateChannel,
+    appLanguage: appLanguage ?? this.appLanguage,
     hanVariant: hanVariant ?? this.hanVariant,
     logLevel: logLevel ?? this.logLevel,
     blackTheme: blackTheme ?? this.blackTheme,

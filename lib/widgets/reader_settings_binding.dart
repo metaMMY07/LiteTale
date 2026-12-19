@@ -15,6 +15,7 @@ import 'package:wild/pages/novel/right_padding_cubit.dart';
 import 'package:wild/pages/novel/theme_cubit.dart';
 import 'package:wild/pages/novel/top_bar_height_cubit.dart';
 import 'package:wild/settings/settings_preferences.dart';
+import 'package:wild/l10n/app_strings.dart';
 
 enum ReaderSettingsSection {
   typography('排版'),
@@ -76,6 +77,7 @@ class ReaderSettingsBinding {
   };
 
   Map<String, Object?> snapshot() {
+    final strings = AppStrings.of(_context);
     final colors = Theme.of(_context).colorScheme;
     Map<String, Object?> slider(
       String id,
@@ -91,13 +93,13 @@ class ReaderSettingsBinding {
       'id': id,
       'kind': 'slider',
       'icon': icon,
-      'title': title,
+      'title': strings.text(title),
       'description': '',
       'value': value,
       'min': min,
       'max': max,
       'step': step,
-      'unit': unit,
+      'unit': strings.text(unit),
     };
     Map<String, Object?> row(
       String id,
@@ -112,15 +114,18 @@ class ReaderSettingsBinding {
       'id': id,
       'kind': kind,
       'icon': icon,
-      'title': title,
+      'title': strings.text(title),
       'description': '',
       'value': value,
-      if (choices != null) 'choices': choices,
+      if (choices != null) ...{
+        'choices': choices,
+        'choiceLabels': {for (final key in choices) key: strings.text(key)},
+      },
       if (!enabled) 'enabled': false,
     };
     final includeAll = section == null;
     return {
-      'title': section?.title ?? '阅读设置',
+      'title': strings.text(section?.title ?? '阅读设置'),
       'dark': colors.brightness == Brightness.dark,
       'accent': colors.primary.toARGB32(),
       'sections': [
@@ -144,7 +149,7 @@ class ReaderSettingsBinding {
           },
         if (includeAll || section == ReaderSettingsSection.typography)
           {
-            'title': includeAll ? '排版' : '',
+            'title': strings.text(includeAll ? '排版' : ''),
             'rows': [
               slider(
                 'size',
@@ -226,7 +231,7 @@ class ReaderSettingsBinding {
           },
         if (includeAll || section == ReaderSettingsSection.readingMode)
           {
-            'title': includeAll ? '阅读方式' : '',
+            'title': strings.text(includeAll ? '阅读方式' : ''),
             'rows': [
               row(
                 'mode',
@@ -251,7 +256,7 @@ class ReaderSettingsBinding {
           },
         if (includeAll || section == ReaderSettingsSection.appearance)
           {
-            'title': includeAll ? '阅读器外观' : '',
+            'title': strings.text(includeAll ? '阅读器外观' : ''),
             'rows': [
               if (footerPreferences case final preferences?)
                 row(
@@ -338,7 +343,7 @@ class ReaderSettingsBinding {
           },
         if (includeAll && autoScroll != null)
           {
-            'title': '自动滚动',
+            'title': strings.text('自动滚动'),
             'rows': [
               slider(
                 'speed',
@@ -383,7 +388,12 @@ class ReaderSettingsBinding {
       if (value is! num || !value.toDouble().isFinite) return {};
       final min = row['min'] as double, max = row['max'] as double;
       final step = row['step'] as double;
-      final decimals = step < 0.1 ? 2 : step < 1 ? 1 : 0;
+      final decimals =
+          step < 0.1
+              ? 2
+              : step < 1
+              ? 1
+              : 0;
       final snapped = (min +
               ((value.toDouble().clamp(min, max) - min) / step).round() * step)
           .clamp(min, max);

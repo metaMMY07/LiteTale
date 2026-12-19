@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,7 +45,7 @@ class FontSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IosTopBarScaffold(
-    appBar: settingsAppBar(context, '字体设置'),
+    appBar: settingsAppBar(context, context.ui('字体设置')),
     body: BlocBuilder<FontSettingsCubit, FontSettingsState>(
       builder: (context, state) {
         final colors = Theme.of(context).colorScheme;
@@ -55,12 +56,12 @@ class FontSettingsPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '选择你喜欢的字形',
+                context.ui('选择你喜欢的字形'),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
               Text(
-                '支持 TTF、OTF 字体（最大 64 MB）。导入后立即生效，重启后保留；两项设置相互独立。',
+                context.ui('支持 TTF、OTF 字体（最大 64 MB）。导入后立即生效，重启后保留；两项设置相互独立。'),
                 style: TextStyle(color: colors.onSurfaceVariant),
               ),
               if (state.restoreWarning != null) ...[
@@ -91,7 +92,9 @@ class FontSettingsPage extends StatelessWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                scope == FontScope.app ? '全局界面字体' : '小说阅读字体',
+                                scope == FontScope.app
+                                    ? context.ui('全局界面字体')
+                                    : context.ui('小说阅读字体'),
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                             ),
@@ -101,8 +104,8 @@ class FontSettingsPage extends StatelessWidget {
                         Text(
                           state.fontFor(scope)?.name ??
                               (scope == FontScope.app
-                                  ? '默认 · 系统界面字体'
-                                  : '默认 · 霞鹜新致宋'),
+                                  ? context.ui('默认 · 系统界面字体')
+                                  : context.ui('默认 · 霞鹜新致宋')),
                           key: ValueKey('font-name-${scope.name}'),
                           style: TextStyle(color: colors.onSurfaceVariant),
                         ),
@@ -143,7 +146,10 @@ class FontSettingsPage extends StatelessWidget {
                                 key: ValueKey('font-import-${scope.name}'),
                                 icon: CupertinoIcons.doc_on_doc,
                                 busy: state.busy == scope,
-                                label: state.busy == scope ? '正在处理…' : '导入字体',
+                                label:
+                                    state.busy == scope
+                                        ? context.ui('正在处理…')
+                                        : context.ui('导入字体'),
                                 onPressed:
                                     state.busy != null
                                         ? null
@@ -168,7 +174,9 @@ class FontSettingsPage extends StatelessWidget {
                                         )
                                         : const Icon(Icons.file_open_outlined),
                                 label: Text(
-                                  state.busy == scope ? '正在处理…' : '导入字体',
+                                  state.busy == scope
+                                      ? context.ui('正在处理…')
+                                      : context.ui('导入字体'),
                                 ),
                               ),
                             AppButton.text(
@@ -179,14 +187,16 @@ class FontSettingsPage extends StatelessWidget {
                                       ? null
                                       : () =>
                                           _change(context, scope, reset: true),
-                              child: const Text('恢复默认'),
+                              child: Text(context.ui('恢复默认')),
                             ),
                           ],
                         ),
                         if (scope == FontScope.reader) ...[
                           const SizedBox(height: 8),
                           Text(
-                            '用于分页和滚动阅读。文库8与轻小说百科支持自选字体；轻书架加密正文使用书源字体，章节标题使用这里选择的字体。',
+                            context.ui(
+                              '用于分页和滚动阅读。文库8与轻小说百科支持自选字体；轻书架加密正文使用书源字体，章节标题使用这里选择的字体。',
+                            ),
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(color: colors.onSurfaceVariant),
                           ),

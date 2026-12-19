@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/theme/material_you.dart';
@@ -226,8 +227,8 @@ class _SearchPageState extends State<SearchPage> {
         requestKey: _request,
         message:
             request is BiliSearchRequest && request.openOriginalPage
-                ? '正在打开原站…'
-                : '正在搜索，请稍候…',
+                ? context.ui('正在打开原站…')
+                : context.ui('正在搜索，请稍候…'),
         action:
             request is BiliSearchRequest
                 ? AppButton.outlinedIcon(
@@ -237,7 +238,7 @@ class _SearchPageState extends State<SearchPage> {
                           : () =>
                               setState(() => request.openOriginalPage = true),
                   icon: const Icon(Icons.open_in_browser_rounded),
-                  label: const Text('在应用内继续搜索'),
+                  label: Text(context.ui('在应用内继续搜索')),
                 )
                 : null,
       );
@@ -251,7 +252,7 @@ class _SearchPageState extends State<SearchPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('可在原站页面继续本次搜索'),
+                Text(context.ui('可在原站页面继续本次搜索')),
                 const SizedBox(height: 12),
                 BiliRecoveryButton(
                   error: request,
@@ -271,7 +272,7 @@ class _SearchPageState extends State<SearchPage> {
             children: [
               const Icon(Icons.wifi_off_rounded, size: 40),
               const SizedBox(height: 16),
-              const Text('搜索未完成'),
+              Text(context.ui('搜索未完成')),
               const SizedBox(height: 8),
               Text(
                 activeSource.value == SourceId.wenku8
@@ -294,9 +295,9 @@ class _SearchPageState extends State<SearchPage> {
     if (_results != null) {
       if (_results!.records.isEmpty &&
           !sourceUsesCatalogSearch(activeSource.value)) {
-        return const AppEmptyState(
+        return AppEmptyState(
           icon: Icons.search_off_rounded,
-          message: '没有找到相关书籍，试试其他关键词',
+          message: context.ui('没有找到相关书籍，试试其他关键词'),
         );
       }
       return Column(
@@ -354,9 +355,9 @@ class _SearchPageState extends State<SearchPage> {
               child: Text(
                 _error == null
                     ? (sourceUsesCatalogSearch(activeSource.value)
-                        ? '继续查找下一页目录'
-                        : '加载更多')
-                    : '加载失败，点击重试',
+                        ? context.ui('继续查找下一页目录')
+                        : context.ui('加载更多'))
+                    : context.ui('加载失败，点击重试'),
               ),
             ),
         ],
@@ -393,7 +394,9 @@ class _SearchPageState extends State<SearchPage> {
                 ),
                 title: Text(history.searchKey),
                 subtitle: Text(
-                  history.searchType == 'author' ? '作者搜索' : '书名搜索',
+                  history.searchType == 'author'
+                      ? context.ui('作者搜索')
+                      : context.ui('书名搜索'),
                 ),
                 trailing: Icon(
                   Icons.north_west_rounded,
@@ -422,7 +425,11 @@ class _SearchPageState extends State<SearchPage> {
                   : Icons.history,
             ),
             title: Text(history.searchKey),
-            subtitle: Text(history.searchType == 'author' ? '作者搜索' : '书名搜索'),
+            subtitle: Text(
+              history.searchType == 'author'
+                  ? context.ui('作者搜索')
+                  : context.ui('书名搜索'),
+            ),
             onTap: () {
               _searchController.text = history.searchKey;
               _searchType = history.searchType;
@@ -432,15 +439,15 @@ class _SearchPageState extends State<SearchPage> {
         },
       );
     }
-    return const AppEmptyState(
+    return AppEmptyState(
       icon: Icons.manage_search_rounded,
-      message: '输入关键词，点击搜索或键盘上的搜索键',
+      message: context.ui('输入关键词，点击搜索或键盘上的搜索键'),
     );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('搜索')),
+    appBar: AppBar(title: Text(context.ui('搜索'))),
     body: SafeArea(
       top: false,
       child: Column(
@@ -456,11 +463,10 @@ class _SearchPageState extends State<SearchPage> {
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.secondaryContainer.withValues(
-                            alpha: 0.65,
-                          ),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .secondaryContainer
+                              .withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(
                             materialInnerRadius,
                           ),
@@ -478,7 +484,7 @@ class _SearchPageState extends State<SearchPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '此书源按目录逐页查找书名，可继续查找后续目录。',
+                                context.ui('此书源按目录逐页查找书名，可继续查找后续目录。'),
                                 style: Theme.of(
                                   context,
                                 ).textTheme.bodySmall?.copyWith(
@@ -492,7 +498,7 @@ class _SearchPageState extends State<SearchPage> {
                           ],
                         ),
                       )
-                      : const Text('此书源按目录逐页查找书名，可继续查找后续目录。'),
+                      : Text(context.ui('此书源按目录逐页查找书名，可继续查找后续目录。')),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -500,9 +506,12 @@ class _SearchPageState extends State<SearchPage> {
               controller: _searchController,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: _searchType == 'author' ? '输入作者名' : '输入书名',
+                hintText:
+                    _searchType == 'author'
+                        ? context.ui('输入作者名')
+                        : context.ui('输入书名'),
                 prefixIcon: AppIconButton(
-                  tooltip: '搜索',
+                  tooltip: context.ui('搜索'),
                   icon: const Icon(Icons.search),
                   onPressed: _search,
                 ),
@@ -511,7 +520,7 @@ class _SearchPageState extends State<SearchPage> {
                   children: [
                     if (usesMaterialYou && _searchController.text.isNotEmpty)
                       AppIconButton(
-                        tooltip: '清空',
+                        tooltip: context.ui('清空'),
                         icon: const Icon(Icons.close_rounded, size: 18),
                         onPressed: () {
                           _searchController.clear();
@@ -519,7 +528,7 @@ class _SearchPageState extends State<SearchPage> {
                         },
                       ),
                     AppIconButton(
-                      tooltip: '执行搜索',
+                      tooltip: context.ui('执行搜索'),
                       icon: const Icon(Icons.arrow_forward_rounded),
                       onPressed: _search,
                     ),
@@ -538,10 +547,13 @@ class _SearchPageState extends State<SearchPage> {
               child: AppSegmentedButton<String>(
                 showSelectedIcon: false,
                 segments: [
-                  const ButtonSegment(value: 'articlename', label: Text('书名')),
+                  ButtonSegment(
+                    value: 'articlename',
+                    label: Text(context.ui('书名')),
+                  ),
                   ButtonSegment(
                     value: 'author',
-                    label: const Text('作者'),
+                    label: Text(context.ui('作者')),
                     enabled: sourceSupportsAuthorSearch(activeSource.value),
                   ),
                 ],

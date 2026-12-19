@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:async';
 
@@ -270,16 +271,16 @@ class _BiliVerificationPageState extends State<BiliVerificationPage> {
       appBar: AppBar(
         title: Text(
           widget.request.contentRequired
-              ? '哔哩原站阅读'
+              ? context.ui('哔哩原站阅读')
               : widget.request.manualSearch
-              ? '原站搜索'
+              ? context.ui('原站搜索')
               : widget.request.isSearchVerification
-              ? '搜索验证'
-              : '哔哩原站验证',
+              ? context.ui('搜索验证')
+              : context.ui('哔哩原站验证'),
         ),
         actions: [
           AppIconButton(
-            tooltip: '重新打开原站页面',
+            tooltip: context.ui('重新打开原站页面'),
             onPressed:
                 _initialized && !_checking && !_closed ? _openTarget : null,
             icon: const Icon(Icons.refresh_rounded),
@@ -303,7 +304,7 @@ class _BiliVerificationPageState extends State<BiliVerificationPage> {
                 actions: [
                   AppButton.text(
                     onPressed: () => setState(() => _error = null),
-                    child: const Text('知道了'),
+                    child: Text(context.ui('知道了')),
                   ),
                 ],
               ),
@@ -352,14 +353,14 @@ class _BiliVerificationPageState extends State<BiliVerificationPage> {
                         _blocked
                             ? '当前页面无法验证'
                             : _checking
-                            ? '正在确认…'
+                            ? context.ui('正在确认…')
                             : widget.request.contentRequired
                             ? '正文已完整，继续阅读'
                             : widget.request.manualSearch
-                            ? '返回搜索结果'
+                            ? context.ui('返回搜索结果')
                             : widget.request.kind == BiliProbeKind.chapter
                             ? '验证完成并继续阅读'
-                            : '验证完成并返回',
+                            : context.ui('验证完成并返回'),
                       ),
                     ),
                   ),

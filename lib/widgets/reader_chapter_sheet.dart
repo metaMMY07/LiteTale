@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/theme/material_you.dart';
@@ -38,7 +39,7 @@ Future<Chapter?> showReaderChapterSheet(
       context,
       configuration:
           () => {
-            'title': '目录',
+            'title': context.ui('目录'),
             'dark': colors.brightness == Brightness.dark,
             'accent': colors.primary.toARGB32(),
             'sections': sections,
@@ -154,12 +155,12 @@ class _ReaderChapterPanelState extends State<ReaderChapterPanel> {
                     children: [
                       Expanded(
                         child: Text(
-                          '目录',
+                          context.ui('目录'),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
                       IconButton(
-                        tooltip: '关闭目录',
+                        tooltip: context.ui('关闭目录'),
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close),
                       ),

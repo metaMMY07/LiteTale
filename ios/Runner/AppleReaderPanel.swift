@@ -536,7 +536,7 @@ private struct ReaderNativeRow: View {
           }
         )) {
           ForEach(row.choices, id: \.self) { choice in
-            Text(choice).tag(choice)
+            Text((row.data["choiceLabels"] as? [String: String])?[choice] ?? choice).tag(choice)
           }
         }
         .pickerStyle(.inline)

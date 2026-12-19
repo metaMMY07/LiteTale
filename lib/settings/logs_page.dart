@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -24,13 +25,13 @@ class _LogsPageState extends State<LogsPage> {
       if (done && mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('日志已导出')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('日志已导出'))));
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('日志导出失败，请重试')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('日志导出失败，请重试'))));
       }
     } finally {
       if (mounted) setState(() => saving = false);
@@ -40,10 +41,10 @@ class _LogsPageState extends State<LogsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('应用日志'),
+      title: Text(context.ui('应用日志')),
       actions: [
         AppIconButton(
-          tooltip: '导出日志',
+          tooltip: context.ui('导出日志'),
           onPressed: saving ? null : _save,
           icon: const Icon(Icons.save_alt_outlined),
         ),
@@ -57,7 +58,7 @@ class _LogsPageState extends State<LogsPage> {
           return LeftAlignedScrollView(
             topInset: 24,
             bottomInset: 24,
-            child: const Text('还没有操作记录。可在设置中调整日志级别。'),
+            child: Text(context.ui('还没有操作记录。可在设置中调整日志级别。')),
           );
         }
         return LeftAlignedListView.builder(

@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -87,10 +88,13 @@ class _SourceChoices extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('选择书源', style: theme.textTheme.titleLarge),
+                    child: Text(
+                      context.ui('选择书源'),
+                      style: theme.textTheme.titleLarge,
+                    ),
                   ),
                   AppIconButton(
-                    tooltip: '关闭',
+                    tooltip: context.ui('关闭'),
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -153,7 +157,9 @@ class _SourceChoices extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             uri == null
-                                ? (source.isRule ? '导入的书源 · 原网址未配置' : '本地书籍')
+                                ? (source.isRule
+                                    ? '导入的书源 · 原网址未配置'
+                                    : context.ui('本地书籍'))
                                 : '$uri',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color:

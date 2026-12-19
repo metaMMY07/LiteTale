@@ -79,7 +79,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('未能移除漫画，请重试。')));
+          ).showSnackBar(SnackBar(content: Text(context.ui('未能移除漫画，请重试。'))));
         }
       },
     );
@@ -96,9 +96,9 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
           await openComicRepositoryForSource(context, entry.sourceValue);
       if (repo == null) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('该漫画源已移除，请重新导入后查看')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.ui('该漫画源已移除，请重新导入后查看'))),
+          );
         }
         return;
       }
@@ -115,7 +115,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('暂时无法打开这本漫画，请重试。')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('暂时无法打开这本漫画，请重试。'))));
       }
     } finally {
       _openingBook = false;
@@ -237,7 +237,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('我的书架'),
+        title: Text(context.ui('我的书架')),
         automaticallyImplyLeading: false,
         leadingWidth: MediaQuery.sizeOf(context).width.clamp(0, 400) * .42,
         leading: Padding(
@@ -309,20 +309,20 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                   const SourceWebsiteLink(source: SourceId.wenku8),
                 AppButton.text(
                   onPressed: isRefreshing ? null : cubit.loadBookcases,
-                  child: const Text('重试'),
+                  child: Text(context.ui('重试')),
                 ),
               ],
             ),
           if (!showingComics && !wenku8Only && state.localReadFailed)
             MaterialBanner(
-              content: const Text('部分本机收藏暂时无法读取'),
+              content: Text(context.ui('部分本机收藏暂时无法读取')),
               actions: [
                 AppButton.text(
                   onPressed:
                       state.isLoadingLocalBooks
                           ? null
                           : () => cubit.loadLocalShelves(refresh: true),
-                  child: const Text('重试'),
+                  child: Text(context.ui('重试')),
                 ),
               ],
             ),
@@ -353,7 +353,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                               child: Center(
                                 child: AppButton.text(
                                   onPressed: cubit.loadBookcases,
-                                  child: const Text('加载文库8书架'),
+                                  child: Text(context.ui('加载文库8书架')),
                                 ),
                               ),
                             ),
@@ -364,15 +364,15 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
                                 child: Center(
                                   child:
                                       query.isNotEmpty && !stillLoading
-                                          ? const Text('未找到匹配的书籍')
+                                          ? Text(context.ui('未找到匹配的书籍'))
                                           : showingComics
                                           ? (!_comicsLoaded
                                               ? const AppLoadingIndicator()
-                                              : const Text('暂无收藏的漫画'))
+                                              : Text(context.ui('暂无收藏的漫画')))
                                           : !wenku8Only &&
                                               state.isLoadingLocalBooks
                                           ? const AppLoadingIndicator()
-                                          : const Text('书架为空'),
+                                          : Text(context.ui('书架为空')),
                                 ),
                               ),
                             ),
@@ -493,7 +493,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('暂时无法打开这本书，请重试。')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('暂时无法打开这本书，请重试。'))));
       }
     } finally {
       pendingFlight?.image.dispose();
@@ -506,16 +506,16 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
       context: context,
       builder:
           (dialog) => AlertDialog.adaptive(
-            title: const Text('确认删除'),
-            content: const Text('确定要删除选中的书籍吗？'),
+            title: Text(context.ui('确认删除')),
+            content: Text(context.ui('确定要删除选中的书籍吗？')),
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(dialog),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
               AppButton.text(
                 onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('删除'),
+                child: Text(context.ui('删除')),
               ),
             ],
           ),
@@ -531,7 +531,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
       context: context,
       builder:
           (dialog) => AlertDialog.adaptive(
-            title: const Text('移动到书架'),
+            title: Text(context.ui('移动到书架')),
             content: SizedBox(
               width: double.maxFinite,
               child: ListView.builder(
@@ -552,7 +552,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(dialog),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
             ],
           ),
@@ -577,7 +577,7 @@ class _ClassicBookshelfPageState extends State<_ClassicBookshelfPage> {
 }
 
 Widget _shelfLocalLibraryButton(BuildContext context, {bool comics = false}) {
-  final label = comics ? '本地漫画' : '本地书籍';
+  final label = comics ? context.ui('本地漫画') : context.ui('本地书籍');
   void openLibrary() => Navigator.of(context).push(
     HorizontalCoverPageRoute(
       builder: (_) => LocalEpubLibraryPage(startInComics: comics),

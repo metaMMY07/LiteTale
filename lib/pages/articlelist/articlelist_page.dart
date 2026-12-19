@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/widgets/book_grid_delegate.dart';
@@ -53,7 +54,7 @@ class _ArticlelistPageState extends State<ArticlelistPage> {
                       () => context.read<ArticlelistCubit>().loadNovels(
                         refresh: true,
                       ),
-                  child: const Text('重试'),
+                  child: Text(context.ui('重试')),
                 ),
               ],
             ),

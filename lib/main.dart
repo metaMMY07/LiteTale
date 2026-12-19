@@ -7,6 +7,7 @@ import 'package:wild/sources/book_source.dart' show supportsLocalEpub;
 import 'package:wild/widgets/bili_browser_host.dart';
 import 'package:wild/widgets/huanmeng_browser_host.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:wild/cubits/app_accent_cubit.dart';
 import 'package:wild/cubits/reader_curl_cubit.dart';
@@ -295,9 +296,13 @@ class _YourAppState extends State<YourApp> with WidgetsBindingObserver {
                         settings,
                       ),
                       initialRoute: '/init',
-                      supportedLocales: const [Locale('zh', 'CN')],
-                      localizationsDelegates:
-                          GlobalMaterialLocalizations.delegates,
+                      locale: AppStrings.preference(settings.appLanguage),
+                      supportedLocales: AppStrings.locales,
+                      localeListResolutionCallback: AppStrings.resolve,
+                      localizationsDelegates: const [
+                        AppStrings.delegate,
+                        ...GlobalMaterialLocalizations.delegates,
+                      ],
                       onGenerateRoute: (settings) {
                         if (settings.name == novelInfoRouteName) {
                           return novelInfoRoute(settings);

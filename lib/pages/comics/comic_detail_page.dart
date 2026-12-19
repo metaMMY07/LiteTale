@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -256,7 +257,9 @@ class _ComicDetailPageState extends State<ComicDetailPage>
     final error = await _cubit.refreshDetail();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error == null ? '目录已刷新' : '刷新失败: $error')),
+      SnackBar(
+        content: Text(error == null ? context.ui('目录已刷新') : '刷新失败: $error'),
+      ),
     );
   }
 
@@ -302,7 +305,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                   children: [
                     Text(
-                      '简介',
+                      context.ui('简介'),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -401,7 +404,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         errorIconColor: Theme.of(context).colorScheme.error,
                         fallbackWebsiteUrl:
                             defaultTargetPlatform == TargetPlatform.iOS &&
-                                    widget.repository.config.site == ComicSite.copy &&
+                                    widget.repository.config.site ==
+                                        ComicSite.copy &&
                                     state.error is ComicException
                                 ? null
                                 : widget.repository.api
@@ -555,7 +559,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
           );
 
           final appBar = AppBar(
-            title: apple ? null : const Text('漫画详情', maxLines: 1),
+            title: apple ? null : Text(context.ui('漫画详情'), maxLines: 1),
             centerTitle: apple ? true : null,
             backgroundColor:
                 apple || usesMaterialYou ? Colors.transparent : null,
@@ -589,14 +593,14 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         if (hasTags)
                           AppleGlassAction(
                             id: 'tags',
-                            label: '书籍标签',
+                            label: context.ui('书籍标签'),
                             symbol: 'tag',
                             fallbackIcon: CupertinoIcons.tag,
                             onPressed: () => tagsButton.showTags(context),
                           ),
                         AppleGlassAction(
                           id: 'refresh',
-                          label: '刷新目录',
+                          label: context.ui('刷新目录'),
                           symbol: 'arrow.clockwise',
                           fallbackIcon: CupertinoIcons.refresh,
                           onPressed:
@@ -606,7 +610,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         ),
                         AppleGlassAction(
                           id: 'select',
-                          label: state.selectionMode ? '退出多选' : '多选预加载',
+                          label:
+                              state.selectionMode
+                                  ? context.ui('退出多选')
+                                  : context.ui('多选预加载'),
                           symbol:
                               state.selectionMode
                                   ? 'xmark'
@@ -626,7 +633,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         children: [
                           if (hasTags) tagsButton,
                           AppIconButton(
-                            tooltip: '刷新目录',
+                            tooltip: context.ui('刷新目录'),
                             color: actionColor,
                             iconSize: AppleGlassActions.defaultIconSize,
                             icon: const Icon(CupertinoIcons.refresh),
@@ -636,7 +643,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                                     : () => unawaited(_refreshDetail()),
                           ),
                           AppIconButton(
-                            tooltip: state.selectionMode ? '退出多选' : '多选预加载',
+                            tooltip:
+                                state.selectionMode
+                                    ? context.ui('退出多选')
+                                    : context.ui('多选预加载'),
                             color: actionColor,
                             iconSize: AppleGlassActions.defaultIconSize,
                             icon: Icon(
@@ -659,7 +669,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                 if (detail != null)
                   IconButton(
                     key: const ValueKey('comic-detail-refresh'),
-                    tooltip: '刷新目录',
+                    tooltip: context.ui('刷新目录'),
                     onPressed:
                         state.refreshing
                             ? null
@@ -669,7 +679,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                 if (detail != null)
                   IconButton(
                     key: const ValueKey('comic-detail-select'),
-                    tooltip: state.selectionMode ? '退出多选' : '多选章节',
+                    tooltip:
+                        state.selectionMode
+                            ? context.ui('退出多选')
+                            : context.ui('多选章节'),
                     onPressed: () => _cubit.toggleSelectionMode(),
                     icon: Icon(
                       state.selectionMode
@@ -729,10 +742,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
           child: DetailCtaLabelTransition(
             label:
                 ctaChapterId.isEmpty
-                    ? '暂无可读章节'
+                    ? context.ui('暂无可读章节')
                     : resume == null
-                    ? '开始阅读'
-                    : '继续阅读',
+                    ? context.ui('开始阅读')
+                    : context.ui('继续阅读'),
             maxLines: apple ? 1 : 2,
             overflow: apple ? TextOverflow.ellipsis : null,
             textAlign: TextAlign.center,
@@ -769,7 +782,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
             ? ReaderRoundAction(
               key: const ValueKey('comic-detail-bookmark'),
               size: actionHeight,
-              label: state.isBookmarked ? '移出书架' : '加入书架',
+              label:
+                  state.isBookmarked ? context.ui('移出书架') : context.ui('加入书架'),
               selected: state.isBookmarked,
               symbol: state.isBookmarked ? 'bookmark.fill' : 'bookmark',
               tint: state.isBookmarked ? colors.primary : null,
@@ -794,7 +808,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         );
                 final child = Center(
                   child: Semantics(
-                    label: state.isBookmarked ? '移出书架' : '加入书架',
+                    label:
+                        state.isBookmarked
+                            ? context.ui('移出书架')
+                            : context.ui('加入书架'),
                     button: true,
                     child:
                         state.isBookmarked
@@ -936,7 +953,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '简介',
+                      context.ui('简介'),
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: colors.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -970,7 +987,8 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                     Expanded(
                       child: Text(
                         state.downloadStatus.paused
-                            ? (state.downloadStatus.pauseMessage ?? '缓存已暂停')
+                            ? (state.downloadStatus.pauseMessage ??
+                                context.ui('缓存已暂停'))
                             : '正在缓存：${state.downloadStatus.completedChapters}/${state.downloadStatus.totalChapters} 话',
                         style: theme.textTheme.bodySmall,
                       ),
@@ -985,11 +1003,11 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                             unawaited(_cubit.cacheSelectedChapters());
                           }
                         },
-                        child: const Text('验证并继续'),
+                        child: Text(context.ui('验证并继续')),
                       ),
                     TextButton(
                       onPressed: _cubit.cancelDownload,
-                      child: const Text('关闭'),
+                      child: Text(context.ui('关闭')),
                     ),
                   ],
                 ),
@@ -1011,7 +1029,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                 Row(
                   children: [
                     Expanded(
-                      child: Text('目录', style: theme.textTheme.titleLarge),
+                      child: Text(
+                        context.ui('目录'),
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ),
                     Text(
                       '共 $totalCount 话',
@@ -1026,7 +1047,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                             () => _cubit.selectAllVisible(
                               chapters.getRange(start, end),
                             ),
-                        child: const Text('全选'),
+                        child: Text(context.ui('全选')),
                       ),
                       FilledButton.tonal(
                         onPressed:
@@ -1064,7 +1085,11 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                               : Icons.swap_vert_rounded,
                           size: 16,
                         ),
-                        label: Text(state.sortReversed ? '倒序' : '正序'),
+                        label: Text(
+                          state.sortReversed
+                              ? context.ui('倒序')
+                              : context.ui('正序'),
+                        ),
                       ),
                   ],
                 ),
@@ -1173,7 +1198,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             child: Center(
               child: Text(
-                '暂无可阅读章节',
+                context.ui('暂无可阅读章节'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -1203,7 +1228,9 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                                   ),
                             ),
                     child: Text(
-                      state.activeGroup.loading ? '加载中...' : '加载更多章节',
+                      state.activeGroup.loading
+                          ? context.ui('加载中...')
+                          : context.ui('加载更多章节'),
                     ),
                   ),
                 ),

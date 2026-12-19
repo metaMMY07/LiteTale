@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -24,7 +25,8 @@ Map<String, Object?> _nativeCommentsConfiguration(
   final theme = Theme.of(context);
   final dark = comicReaderBarBrightness(context) == Brightness.dark;
   final accent = theme.colorScheme.primary.toARGB32();
-  final title = '$chapterName · 评论${state.total == null ? '' : ' ${state.total}'}';
+  final title =
+      '$chapterName · 评论${state.total == null ? '' : ' ${state.total}'}';
 
   final commentRows = <Map<String, Object?>>[
     for (final comment in state.items)
@@ -115,9 +117,7 @@ Future<void> showComicChapterComments(
     final selection = await AppleReaderPanel.show(
       context,
       configuration: () => buildConfig(cubit.state),
-      updates: cubit.stream
-          .where((_) => context.mounted)
-          .map(buildConfig),
+      updates: cubit.stream.where((_) => context.mounted).map(buildConfig),
       onChange: (event) async {
         final id = event['id'];
         if (id == 'more') {
@@ -158,7 +158,9 @@ Future<void> showComicChapterComments(
         snapToPages: Theme.of(context).platform == TargetPlatform.android,
         builder:
             (context, scroll, handle) => ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
               child: ColoredBox(
                 color: background,
                 child: SafeArea(
@@ -230,11 +232,11 @@ class ComicChapterCommentsPanel extends StatelessWidget {
       );
     }
     if (state.items.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(24),
         child: AppEmptyState(
           icon: Icons.chat_bubble_outline_rounded,
-          message: '这一话还没有评论',
+          message: context.ui('这一话还没有评论'),
         ),
       );
     }
@@ -242,7 +244,7 @@ class ComicChapterCommentsPanel extends StatelessWidget {
         ? Center(
           child: AppButton.text(
             onPressed: () => cubit.load(),
-            child: const Text('加载更多评论'),
+            child: Text(context.ui('加载更多评论')),
           ),
         )
         : const SizedBox(height: 8);
@@ -263,7 +265,7 @@ class ComicChapterCommentsPanel extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                comment.userName.isEmpty ? '读者' : comment.userName,
+                comment.userName.isEmpty ? context.ui('读者') : comment.userName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelLarge,
@@ -273,9 +275,9 @@ class ComicChapterCommentsPanel extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 comment.createdAt,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ],
@@ -287,161 +289,158 @@ class ComicChapterCommentsPanel extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<ComicCommentsCubit, ComicCommentsState>(
-        bloc: cubit,
-        builder: (context, state) {
-          final colors = Theme.of(context).colorScheme;
-          final apple = usesAppleGlass;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '$chapterName · 评论${state.total == null ? '' : ' ${state.total}'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    if (apple)
-                      IconButton(
-                        key: const ValueKey('comic-comments-close'),
-                        tooltip: '关闭评论',
-                        onPressed: () => Navigator.maybePop(context),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 44,
-                          height: 44,
-                        ),
-                        style: IconButton.styleFrom(
-                          fixedSize: const Size.square(44),
-                          minimumSize: const Size.square(44),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: EdgeInsets.zero,
-                        ),
-                        icon: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: ShapeDecoration(
-                            color: colors.surface,
-                            shape: CircleBorder(
-                              side: iosHairlineBorderSide(context),
-                            ),
-                          ),
-                          child: Icon(
-                            CupertinoIcons.xmark,
-                            size: 18,
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      )
-                    else
-                      AppIconButton(
-                        key: const ValueKey('comic-comments-close'),
-                        tooltip: '关闭评论',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.maybePop(context),
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: RefreshIndicator.adaptive(
-                    onRefresh: () => cubit.load(refresh: true),
-                    child:
-                        apple
-                            ? ListView(
-                              controller: scrollController,
-                              primary: false,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(
-                                16,
-                                4,
-                                16,
-                                16 + MediaQuery.paddingOf(context).bottom,
-                              ),
-                              children: [
-                                if (state.items.isNotEmpty)
-                                  IosGroupedCardSurface(
-                                    key: const ValueKey(
-                                      'comic-comments-ios-group',
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        for (
-                                          var i = 0;
-                                          i < state.items.length;
-                                          i++
-                                        ) ...[
-                                          if (i > 0)
-                                            iosGroupedDivider(
-                                              context,
-                                              indent:
-                                                  const EdgeInsetsDirectional.only(
-                                                    start: 16,
-                                                  ),
-                                            ),
-                                          KeyedSubtree(
-                                            key: ValueKey(
-                                              'chapter-comment:${state.items[i].key}',
-                                            ),
-                                            child: _buildCommentContent(
-                                              context,
-                                              comment: state.items[i],
-                                              colors: colors,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                const SizedBox(height: 12),
-                                _buildFooter(context, state),
-                              ],
-                            )
-                            : ListView.builder(
-                              controller: scrollController,
-                              primary: false,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(
-                                16,
-                                4,
-                                16,
-                                16 + MediaQuery.paddingOf(context).bottom,
-                              ),
-                              itemCount: state.items.length + 1,
-                              itemBuilder: (context, index) {
-                                if (index == state.items.length) {
-                                  return _buildFooter(context, state);
-                                }
-                                final comment = state.items[index];
-                                return IosSolidCard(
-                                  key: ValueKey(
-                                    'chapter-comment:${comment.key}',
-                                  ),
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  child: _buildCommentContent(
-                                    context,
-                                    comment: comment,
-                                    colors: colors,
-                                  ),
-                                );
-                              },
-                            ),
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<ComicCommentsCubit, ComicCommentsState>(
+    bloc: cubit,
+    builder: (context, state) {
+      final colors = Theme.of(context).colorScheme;
+      final apple = usesAppleGlass;
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$chapterName · 评论${state.total == null ? '' : ' ${state.total}'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                if (apple)
+                  IconButton(
+                    key: const ValueKey('comic-comments-close'),
+                    tooltip: context.ui('关闭评论'),
+                    onPressed: () => Navigator.maybePop(context),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 44,
+                      height: 44,
+                    ),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(44),
+                      minimumSize: const Size.square(44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: ShapeDecoration(
+                        color: colors.surface,
+                        shape: CircleBorder(
+                          side: iosHairlineBorderSide(context),
+                        ),
+                      ),
+                      child: Icon(
+                        CupertinoIcons.xmark,
+                        size: 18,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  )
+                else
+                  AppIconButton(
+                    key: const ValueKey('comic-comments-close'),
+                    tooltip: context.ui('关闭评论'),
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: RefreshIndicator.adaptive(
+                onRefresh: () => cubit.load(refresh: true),
+                child:
+                    apple
+                        ? ListView(
+                          controller: scrollController,
+                          primary: false,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            4,
+                            16,
+                            16 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          children: [
+                            if (state.items.isNotEmpty)
+                              IosGroupedCardSurface(
+                                key: const ValueKey('comic-comments-ios-group'),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < state.items.length;
+                                      i++
+                                    ) ...[
+                                      if (i > 0)
+                                        iosGroupedDivider(
+                                          context,
+                                          indent:
+                                              const EdgeInsetsDirectional.only(
+                                                start: 16,
+                                              ),
+                                        ),
+                                      KeyedSubtree(
+                                        key: ValueKey(
+                                          'chapter-comment:${state.items[i].key}',
+                                        ),
+                                        child: _buildCommentContent(
+                                          context,
+                                          comment: state.items[i],
+                                          colors: colors,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            const SizedBox(height: 12),
+                            _buildFooter(context, state),
+                          ],
+                        )
+                        : ListView.builder(
+                          controller: scrollController,
+                          primary: false,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            4,
+                            16,
+                            16 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          itemCount: state.items.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == state.items.length) {
+                              return _buildFooter(context, state);
+                            }
+                            final comment = state.items[index];
+                            return IosSolidCard(
+                              key: ValueKey('chapter-comment:${comment.key}'),
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: _buildCommentContent(
+                                context,
+                                comment: comment,
+                                colors: colors,
+                              ),
+                            );
+                          },
+                        ),
               ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       );
+    },
+  );
 }

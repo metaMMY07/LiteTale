@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/models/source_comment.dart';
@@ -203,7 +204,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
               source: source,
               onRecovered: _refresh,
               allowManualVerification: true,
-              label: '站点验证',
+              label: context.ui('站点验证'),
               filled: true,
             )
             : source == SourceId.bili || source == SourceId.huanmeng
@@ -219,7 +220,10 @@ class _ReviewsPageState extends State<ReviewsPage> {
         children: [
           const Icon(Icons.chat_bubble_outline, size: 32),
           const SizedBox(height: 12),
-          Text('评论加载失败', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            context.ui('评论加载失败'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           Text('$_error', textAlign: TextAlign.center),
           const SizedBox(height: 12),
@@ -244,10 +248,10 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final apple = usesAppleGlass;
     final pageTitle =
         widget.threadId != null
-            ? '评论回复'
+            ? context.ui('评论回复')
             : apple && _feed == CommentFeed.reviews
-            ? '书评'
-            : '评论';
+            ? context.ui('书评')
+            : context.ui('评论');
     return Scaffold(
       appBar:
           apple
@@ -279,14 +283,14 @@ class _ReviewsPageState extends State<ReviewsPage> {
                     if (_feeds.length > 1) ...[
                       SizedBox(height: apple ? 8 : 16),
                       AppSegmentedButton<CommentFeed>(
-                        segments: const [
+                        segments: [
                           ButtonSegment(
                             value: CommentFeed.comments,
-                            label: Text('简评'),
+                            label: Text(context.ui('简评')),
                           ),
                           ButtonSegment(
                             value: CommentFeed.reviews,
-                            label: Text('书评'),
+                            label: Text(context.ui('书评')),
                           ),
                         ],
                         selected: {_feed},
@@ -304,11 +308,11 @@ class _ReviewsPageState extends State<ReviewsPage> {
                         _items.isEmpty &&
                         _notice == null &&
                         _error == null)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 28),
                         child: AppEmptyState(
                           icon: Icons.chat_bubble_outline_rounded,
-                          message: '暂无评论',
+                          message: context.ui('暂无评论'),
                         ),
                       ),
                     for (final comment in _items)
@@ -350,7 +354,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                                 minSize: 44,
                                 onPressed: _load,
                                 child: Text(
-                                  '加载更多评论',
+                                  context.ui('加载更多评论'),
                                   style: TextStyle(
                                     color: theme.colorScheme.primary,
                                     fontWeight: FontWeight.w600,
@@ -361,7 +365,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                           )
                           : AppButton.text(
                             onPressed: _load,
-                            child: const Text('加载更多评论'),
+                            child: Text(context.ui('加载更多评论')),
                           ),
                   ],
                 ),
@@ -455,7 +459,9 @@ class _CommentTileState extends State<_CommentTile> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    comment.author.isEmpty ? '匿名读者' : comment.author,
+                    comment.author.isEmpty
+                        ? context.ui('匿名读者')
+                        : comment.author,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -468,7 +474,7 @@ class _CommentTileState extends State<_CommentTile> {
                   if (comment.spoiler && !_revealed)
                     AppButton.tonal(
                       onPressed: () => setState(() => _revealed = true),
-                      child: const Text('含剧透，点击查看'),
+                      child: Text(context.ui('含剧透，点击查看')),
                     )
                   else ...[
                     if (comment.title.isNotEmpty)
@@ -488,10 +494,15 @@ class _CommentTileState extends State<_CommentTile> {
                     if (comment.content.length > 450)
                       AppButton.text(
                         onPressed: () => setState(() => _expanded = !_expanded),
-                        child: Text(_expanded ? '收起' : '展开全文'),
+                        child: Text(
+                          _expanded ? context.ui('收起') : context.ui('展开全文'),
+                        ),
                       ),
                     if (comment.preview)
-                      Text('原站公开摘要', style: theme.textTheme.bodySmall),
+                      Text(
+                        context.ui('原站公开摘要'),
+                        style: theme.textTheme.bodySmall,
+                      ),
                     if (comment.replies.isNotEmpty)
                       AppButton.text(
                         onPressed: () => setState(() => _replies = !_replies),
@@ -619,7 +630,7 @@ class _CommentTileState extends State<_CommentTile> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            author.isEmpty ? '匿名读者' : author,
+            author.isEmpty ? context.ui('匿名读者') : author,
             style: theme.textTheme.labelLarge?.copyWith(
               color: colors.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -679,7 +690,7 @@ class _CommentTileState extends State<_CommentTile> {
                       minSize: 32,
                       onPressed: () => setState(() => _revealed = true),
                       child: Text(
-                        '含剧透，点击查看',
+                        context.ui('含剧透，点击查看'),
                         style: TextStyle(color: colors.primary),
                       ),
                     ),
@@ -710,7 +721,7 @@ class _CommentTileState extends State<_CommentTile> {
                   if (comment.preview)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('原站公开摘要', style: muted),
+                      child: Text(context.ui('原站公开摘要'), style: muted),
                     ),
                   if (comment.replies.isNotEmpty)
                     Align(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
@@ -84,7 +85,7 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('拷贝漫画登录成功')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('拷贝漫画登录成功'))));
       }
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -100,7 +101,7 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
       setState(() => _error = null);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('已完成网页登录校验')));
+      ).showSnackBar(SnackBar(content: Text(context.ui('已完成网页登录校验'))));
     }
   }
 
@@ -128,7 +129,7 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
 
     return IosTopBarScaffold(
       appBar: AppBar(
-        title: const Text('拷贝漫画账号与内存缓存'),
+        title: Text(context.ui('拷贝漫画账号与内存缓存')),
         automaticallyImplyLeading: !apple,
         leadingWidth: apple ? 60 : null,
         leading:
@@ -183,7 +184,7 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
                         if (loggedIn)
                           AppButton.outlined(
                             onPressed: _busy ? null : _logout,
-                            child: const Text('退出登录'),
+                            child: Text(context.ui('退出登录')),
                           ),
                       ],
                     ),
@@ -193,7 +194,7 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.cloud_outlined),
-                        title: const Text('拷贝远端书架'),
+                        title: Text(context.ui('拷贝远端书架')),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap:
                             () => Navigator.of(context).push(
@@ -219,7 +220,7 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        '账号密码登录',
+                        context.ui('账号密码登录'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -241,12 +242,16 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
                         obscureText: _obscure,
                         textInputAction: TextInputAction.done,
                         onSubmitted:
-                            (_) => _busy ? null : unawaited(_loginWithPassword()),
+                            (_) =>
+                                _busy ? null : unawaited(_loginWithPassword()),
                         decoration: InputDecoration(
-                          labelText: '密码',
+                          labelText: context.ui('密码'),
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
-                            tooltip: _obscure ? '显示密码' : '隐藏密码',
+                            tooltip:
+                                _obscure
+                                    ? context.ui('显示密码')
+                                    : context.ui('隐藏密码'),
                             onPressed:
                                 () => setState(() => _obscure = !_obscure),
                             icon: Icon(
@@ -260,7 +265,9 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
                       const SizedBox(height: 12),
                       AppButton.tonal(
                         onPressed: _busy ? null : _loginWithPassword,
-                        child: Text(_busy ? '登录中...' : '账号密码登录'),
+                        child: Text(
+                          _busy ? context.ui('登录中...') : context.ui('账号密码登录'),
+                        ),
                       ),
                     ],
                   ),
@@ -279,12 +286,12 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
             Card(
               child: ListTile(
                 leading: const Icon(Icons.cleaning_services_outlined),
-                title: const Text('清理漫画图片内存缓存'),
+                title: Text(context.ui('清理漫画图片内存缓存')),
                 onTap: () {
                   unawaited(ComicWorkspaceController.instance.clearCaches());
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(const SnackBar(content: Text('已清理漫画图片缓存')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(context.ui('已清理漫画图片缓存'))),
+                  );
                 },
               ),
             ),
@@ -549,9 +556,9 @@ class _ComicWebLoginPageState extends State<ComicWebLoginPage> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('网页登录拷贝漫画'),
+        title: Text(context.ui('网页登录拷贝漫画')),
         leading: IconButton(
-          tooltip: '关闭',
+          tooltip: context.ui('关闭'),
           onPressed: () => Navigator.of(context).pop<bool>(false),
           icon: const Icon(Icons.close),
         ),
@@ -637,7 +644,7 @@ class _ComicRemoteShelfPageState extends State<_ComicRemoteShelfPage> {
     final apple = usesAppleGlass;
     return IosTopBarScaffold(
       appBar: AppBar(
-        title: const Text('拷贝远端书架'),
+        title: Text(context.ui('拷贝远端书架')),
         automaticallyImplyLeading: !apple,
         leadingWidth: apple ? 60 : null,
         leading:
@@ -653,7 +660,7 @@ class _ComicRemoteShelfPageState extends State<_ComicRemoteShelfPage> {
                 : null,
         actions: [
           IconButton(
-            tooltip: '刷新远端书架',
+            tooltip: context.ui('刷新远端书架'),
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -680,7 +687,7 @@ class _ComicRemoteShelfPageState extends State<_ComicRemoteShelfPage> {
                 ),
               )
               : (_page?.items.isEmpty ?? true)
-              ? const Center(child: Text('远端书架暂无收藏'))
+              ? Center(child: Text(context.ui('远端书架暂无收藏')))
               : CustomScrollView(
                 slivers: [
                   SliverPadding(

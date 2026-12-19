@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/comics/comics.dart';
@@ -54,7 +55,7 @@ class ComicReaderTopBar extends StatelessWidget {
     final barBrightness = comicReaderBarBrightness(context);
     final neutralColor =
         barBrightness == Brightness.dark ? Colors.white : Colors.black;
-    final bookmarkLabel = bookmarked ? '移除本页书签' : '添加本页书签';
+    final bookmarkLabel = context.ui(bookmarked ? '移除本页书签' : '添加本页书签');
     final bookmarkPressed = bookmarkBusy ? null : onBookmark;
     final surfaceColor =
         barBrightness == Brightness.dark ? Colors.black : colors.surface;
@@ -96,7 +97,7 @@ class ComicReaderTopBar extends StatelessWidget {
             )
           else
             AppIconButton(
-              tooltip: '返回',
+              tooltip: context.ui('返回'),
               iconSize: 22,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 44, height: 44),
@@ -121,7 +122,7 @@ class ComicReaderTopBar extends StatelessWidget {
               actions: [
                 AppleGlassAction(
                   id: 'reload',
-                  label: '刷新本话',
+                  label: context.ui('刷新本话'),
                   symbol: 'arrow.clockwise',
                   fallbackIcon: CupertinoIcons.refresh,
                   onPressed: onRetryChapter,
@@ -143,7 +144,7 @@ class ComicReaderTopBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 AppIconButton(
-                  tooltip: '刷新本话',
+                  tooltip: context.ui('刷新本话'),
                   iconSize: 22,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
@@ -357,7 +358,10 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
     final pageText =
         widget.pageCount <= 0
             ? '0 / 0'
-            : '第 ${previewPage + 1} / ${widget.pageCount} 页';
+            : context.uiFormat('第 {0} / {1} 页', [
+              previewPage + 1,
+              widget.pageCount,
+            ]);
 
     final pageTextWidget = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 92),
@@ -433,7 +437,7 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           _buildBottomIconButton(
-            tooltip: '上一话',
+            tooltip: context.ui('上一话'),
             icon:
                 apple
                     ? CupertinoIcons.backward_end_fill
@@ -443,7 +447,7 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
             foregroundColor: actionForeground,
           ),
           _buildBottomIconButton(
-            tooltip: '目录',
+            tooltip: context.ui('目录'),
             icon:
                 apple
                     ? CupertinoIcons.list_bullet
@@ -452,7 +456,7 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
             foregroundColor: actionForeground,
           ),
           _buildBottomIconButton(
-            tooltip: '本话评论',
+            tooltip: context.ui('本话评论'),
             icon:
                 apple
                     ? CupertinoIcons.bubble_left
@@ -462,13 +466,13 @@ class _ComicReaderBottomBarState extends State<ComicReaderBottomBar> {
             badgeCount: widget.commentCount,
           ),
           _buildBottomIconButton(
-            tooltip: '阅读设置',
+            tooltip: context.ui('阅读设置'),
             icon: apple ? CupertinoIcons.gear : Icons.settings_outlined,
             onPressed: widget.onSettings,
             foregroundColor: actionForeground,
           ),
           _buildBottomIconButton(
-            tooltip: '下一话',
+            tooltip: context.ui('下一话'),
             icon:
                 apple
                     ? CupertinoIcons.forward_end_fill
@@ -523,19 +527,23 @@ class ComicReaderSettingsBinding {
     final brightness = comicReaderBarBrightness(context);
     final colors = Theme.of(context).colorScheme;
     return {
-      'title': '漫画阅读设置',
+      'title': context.ui('漫画阅读设置'),
       'dark': brightness == Brightness.dark,
       'accent': colors.primary.toARGB32(),
       'sections': [
         {
-          'title': '阅读',
+          'title': context.ui('阅读'),
           'rows': [
             {
               'id': 'mode',
               'kind': 'choice',
               'icon': 'book.pages',
-              'title': '阅读模式',
+              'title': context.ui('阅读模式'),
               'value': value.mode.label,
+              'choiceLabels': {
+                for (final mode in ComicReaderMode.values)
+                  mode.label: context.ui(mode.label),
+              },
               'choices': [
                 for (final mode in ComicReaderMode.values) mode.label,
               ],
@@ -544,14 +552,14 @@ class ComicReaderSettingsBinding {
               'id': 'reverseCatalog',
               'kind': 'toggle',
               'icon': 'arrow.up.arrow.down',
-              'title': '目录倒序',
+              'title': context.ui('目录倒序'),
               'value': value.reverseCatalog,
             },
             {
               'id': 'keepScreenOn',
               'kind': 'toggle',
               'icon': 'sun.max',
-              'title': '保持屏幕常亮',
+              'title': context.ui('保持屏幕常亮'),
               'value': value.keepScreenOn,
             },
           ],
@@ -622,7 +630,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              '漫画阅读设置',
+              context.ui('漫画阅读设置'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -631,19 +639,19 @@ class ComicReaderSettingsPanel extends StatelessWidget {
         ],
         if (apple)
           IosSettingsSection(
-            title: '阅读',
+            title: context.ui('阅读'),
             rows: [
               IosSettingsRow(
                 icon: CupertinoIcons.book,
-                title: '阅读模式',
-                value: current.mode.label,
+                title: context.ui('阅读模式'),
+                value: context.ui(current.mode.label),
                 trailing: AppleGlassMenu(
-                  label: current.mode.label,
+                  label: context.ui(current.mode.label),
                   selected: current.mode.name,
                   textOnly: true,
                   items: [
                     for (final m in ComicReaderMode.values)
-                      {'value': m.name, 'label': m.label},
+                      {'value': m.name, 'label': context.ui(m.label)},
                   ],
                   onSelect: (name) {
                     for (final m in ComicReaderMode.values) {
@@ -657,7 +665,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
               ),
               IosSettingsRow(
                 icon: CupertinoIcons.arrow_up_arrow_down,
-                title: '目录倒序',
+                title: context.ui('目录倒序'),
                 trailing: Switch.adaptive(
                   value: current.reverseCatalog,
                   onChanged:
@@ -666,7 +674,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
               ),
               IosSettingsRow(
                 icon: CupertinoIcons.sun_max,
-                title: '保持屏幕常亮',
+                title: context.ui('保持屏幕常亮'),
                 trailing: Switch.adaptive(
                   value: current.keepScreenOn,
                   onChanged:
@@ -677,7 +685,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
           )
         else
           MaterialSettingsSection(
-            title: '阅读',
+            title: context.ui('阅读'),
             rows: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
@@ -687,7 +695,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Text(
-                        '阅读模式',
+                        context.ui('阅读模式'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: theme.colorScheme.onSurface,
                         ),
@@ -711,7 +719,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
                           ButtonSegment(
                             value: mode,
                             label: Text(
-                              mode.label,
+                              context.ui(mode.label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -726,7 +734,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
               ),
               MaterialSettingsRow(
                 icon: Icons.swap_vert_rounded,
-                title: '目录倒序',
+                title: context.ui('目录倒序'),
                 description: '调整详情页与阅读内章节顺序',
                 onTap:
                     () => onChanged(
@@ -740,7 +748,7 @@ class ComicReaderSettingsPanel extends StatelessWidget {
               ),
               MaterialSettingsRow(
                 icon: Icons.brightness_high_outlined,
-                title: '保持屏幕常亮',
+                title: context.ui('保持屏幕常亮'),
                 onTap:
                     () => onChanged(
                       current.copyWith(keepScreenOn: !current.keepScreenOn),
@@ -830,7 +838,7 @@ class _ComicReaderSettingsPageState extends State<ComicReaderSettingsPage> {
           body = _flutterSettingsScroll(context, current);
         }
         return IosTopBarScaffold(
-          appBar: settingsAppBar(context, '漫画阅读'),
+          appBar: settingsAppBar(context, context.ui('漫画阅读')),
           body: body,
         );
       },
@@ -935,7 +943,7 @@ Future<ComicChapter?> showComicChapterPickerSheet(
       context,
       configuration:
           () => {
-            'title': '目录',
+            'title': context.ui('目录'),
             'dark': brightness == Brightness.dark,
             'accent': colors.primary.toARGB32(),
             'sections': [
@@ -1044,12 +1052,12 @@ class _ComicChapterPanelState extends State<_ComicChapterPanel> {
                     children: [
                       Expanded(
                         child: Text(
-                          '目录 (${widget.chapters.length})',
+                          '${context.ui('目录')} (${widget.chapters.length})',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
                       IconButton(
-                        tooltip: '关闭目录',
+                        tooltip: context.ui('关闭目录'),
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close),
                       ),

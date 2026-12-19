@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/ios_solid_surface.dart';
@@ -114,16 +115,18 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
             context: context,
             builder:
                 (ctx) => AlertDialog.adaptive(
-                  title: const Text('移除书源规则'),
-                  content: const Text('保留这本书源的书架、历史与离线内容。重新导入相同书源后可继续使用。'),
+                  title: Text(context.ui('移除书源规则')),
+                  content: Text(
+                    context.ui('保留这本书源的书架、历史与离线内容。重新导入相同书源后可继续使用。'),
+                  ),
                   actions: [
                     AppButton.text(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('取消'),
+                      child: Text(context.ui('取消')),
                     ),
                     AppButton.filled(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('移除规则'),
+                      child: Text(context.ui('移除规则')),
                     ),
                   ],
                 ),
@@ -154,7 +157,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
       context: context,
       builder:
           (dialog) => CupertinoActionSheet(
-            title: Text(entry?.definition.name ?? '导入书源'),
+            title: Text(entry?.definition.name ?? context.ui('导入书源')),
             message:
                 entry == null
                     ? null
@@ -171,7 +174,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
             ],
             cancelButton: CupertinoActionSheetAction(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('取消'),
+              child: Text(context.ui('取消')),
             ),
           ),
     );
@@ -195,18 +198,18 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
           if (registry.warning != null) Text(registry.warning!),
           if (loading) const Center(child: AppLoadingIndicator(size: 24)),
           IosSettingsSection(
-            title: '导入',
+            title: context.ui('导入'),
             rows: [
               IosSettingsRow(
                 icon: CupertinoIcons.add,
-                title: '导入书源',
+                title: context.ui('导入书源'),
                 onTap: busy ? null : () => _choose(),
               ),
             ],
           ),
           if (entries.isNotEmpty)
             IosSettingsSection(
-              title: '已添加书源',
+              title: context.ui('已添加书源'),
               rows: [
                 for (final entry in entries)
                   IosSettingsRow(
@@ -229,7 +232,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
                               CupertinoIcons.trash,
                               size: 19,
                               color: colors.error,
-                              semanticLabel: '移除规则',
+                              semanticLabel: context.ui('移除规则'),
                             ),
                           ),
                         const CupertinoListTileChevron(),
@@ -242,7 +245,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
             child: Text(
-              '支持从本地文件或链接导入 LiteTale JSON 和部分阅读书源规则。预览后可选择要保存的书源。',
+              context.ui('支持从本地文件或链接导入 LiteTale JSON 和部分阅读书源规则。预览后可选择要保存的书源。'),
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
@@ -268,14 +271,16 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                   child: Text(
-                    '添加与管理书源',
+                    context.ui('添加与管理书源'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: const Text(
-                    '支持 LiteTale JSON 和部分阅读书源规则。预览新增、更新及不兼容项后，再选择要保存的书源。',
+                  child: Text(
+                    context.ui(
+                      '支持 LiteTale JSON 和部分阅读书源规则。预览新增、更新及不兼容项后，再选择要保存的书源。',
+                    ),
                   ),
                 ),
                 Padding(
@@ -290,7 +295,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
                                 ? null
                                 : () => _import(_SourceImportInput.file),
                         icon: const Icon(Icons.file_open_outlined),
-                        label: const Text('本地文件'),
+                        label: Text(context.ui('本地文件')),
                       ),
                       AppButton.outlinedIcon(
                         onPressed:
@@ -298,7 +303,7 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
                                 ? null
                                 : () => _import(_SourceImportInput.link),
                         icon: const Icon(Icons.link),
-                        label: const Text('链接导入'),
+                        label: Text(context.ui('链接导入')),
                       ),
                     ],
                   ),
@@ -337,26 +342,30 @@ class _RuleSourceManagerState extends State<RuleSourceManager> {
                     onSelected: (value) => _action(entry, value),
                     itemBuilder:
                         (_) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'website',
-                            child: Text('原站验证'),
+                            child: Text(context.ui('原站验证')),
                           ),
                           if (entry.enabled)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'use',
-                              child: Text('使用此书源'),
+                              child: Text(context.ui('使用此书源')),
                             ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'rename',
-                            child: Text('重命名'),
+                            child: Text(context.ui('重命名')),
                           ),
                           PopupMenuItem(
                             value: 'enable',
-                            child: Text(entry.enabled ? '停用' : '启用'),
+                            child: Text(
+                              entry.enabled
+                                  ? context.ui('停用')
+                                  : context.ui('启用'),
+                            ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'remove',
-                            child: Text('移除规则'),
+                            child: Text(context.ui('移除规则')),
                           ),
                         ],
                   ),
@@ -417,11 +426,11 @@ class _SourceInputDialogState extends State<_SourceInputDialog> {
     actions: [
       AppButton.text(
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
+        child: Text(context.ui('取消')),
       ),
       AppButton.filled(
         onPressed: () => Navigator.pop(context, _controller.text),
-        child: const Text('确定'),
+        child: Text(context.ui('确定')),
       ),
     ],
   );
@@ -505,7 +514,7 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('确认导入书源')),
+    appBar: AppBar(title: Text(context.ui('确认导入书源'))),
     body: LeftAlignedScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -531,7 +540,7 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
             child: AppButton.filledIcon(
               onPressed: saving || selected.isEmpty ? null : _save,
               icon: const Icon(Icons.download_done_rounded),
-              label: Text(saving ? '正在保存…' : '导入所选书源'),
+              label: Text(saving ? context.ui('正在保存…') : context.ui('导入所选书源')),
             ),
           ),
         ],
@@ -549,7 +558,7 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
           title: Text(
             item.name == null ? '第 ${index + 1} 项未通过' : '${item.name} · 未通过',
           ),
-          subtitle: Text(item.error ?? '规则无效'),
+          subtitle: Text(item.error ?? context.ui('规则无效')),
         ),
       );
     }
@@ -612,9 +621,9 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
               ),
             ),
           if (copyOnly)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Text('选中后另存为新书源。'),
+              child: Text(context.ui('选中后另存为新书源。')),
             )
           else if (existing != null)
             Padding(
@@ -628,9 +637,14 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
                 items: [
                   DropdownMenuItem(
                     value: false,
-                    child: Text(unchanged ? '跳过相同规则' : '替换规则，保留原书源数据'),
+                    child: Text(
+                      unchanged ? context.ui('跳过相同规则') : '替换规则，保留原书源数据',
+                    ),
                   ),
-                  const DropdownMenuItem(value: true, child: Text('另存为新书源')),
+                  DropdownMenuItem(
+                    value: true,
+                    child: Text(context.ui('另存为新书源')),
+                  ),
                 ],
                 onChanged:
                     saving

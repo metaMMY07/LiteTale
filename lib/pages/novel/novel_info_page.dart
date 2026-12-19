@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/android_detail_insets.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
@@ -85,8 +86,8 @@ class NovelInfoPage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!supportsLocalEpub && novelId.startsWith('epub:')) {
       return Scaffold(
-        appBar: AppBar(title: usesAppleGlass ? null : const Text('小说详情')),
-        body: const Center(child: Text('此设备无法打开本地 EPUB')),
+        appBar: AppBar(title: usesAppleGlass ? null : Text(context.ui('小说详情'))),
+        body: Center(child: Text(context.ui('此设备无法打开本地 EPUB'))),
       );
     }
     Future<void> navigateToDownload(BuildContext context) async {
@@ -197,7 +198,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                               context.read<NovelInfoCubit>().load();
                             }
                           },
-                          child: const Text('登录轻书架'),
+                          child: Text(context.ui('登录轻书架')),
                         ),
                       ],
                     ),
@@ -248,7 +249,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
             );
     return scaffold(
       appBar: AppBar(
-        title: apple ? null : const Text('小说详情', maxLines: 1),
+        title: apple ? null : Text(context.ui('小说详情'), maxLines: 1),
         centerTitle: apple ? true : null,
         backgroundColor: apple || usesMaterialYou ? Colors.transparent : null,
         surfaceTintColor: apple || usesMaterialYou ? Colors.transparent : null,
@@ -304,7 +305,9 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(error == null ? '目录已刷新' : '刷新失败: $error'),
+                    content: Text(
+                      error == null ? context.ui('目录已刷新') : '刷新失败: $error',
+                    ),
                   ),
                 );
               }
@@ -314,7 +317,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                 if (hasComments)
                   AppIconButton(
                     key: const ValueKey('detail-comments'),
-                    tooltip: '书评',
+                    tooltip: context.ui('书评'),
                     color: actionColor,
                     iconSize: apple ? AppleGlassActions.defaultIconSize : null,
                     icon: Icon(
@@ -327,7 +330,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                 if (!localEpub)
                   AppIconButton(
                     key: const ValueKey('detail-refresh'),
-                    tooltip: '刷新目录',
+                    tooltip: context.ui('刷新目录'),
                     color: actionColor,
                     iconSize: apple ? AppleGlassActions.defaultIconSize : null,
                     icon: Icon(
@@ -344,7 +347,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                           ? CupertinoIcons.arrow_down_to_line
                           : Icons.download_outlined,
                     ),
-                    tooltip: '离线下载',
+                    tooltip: context.ui('离线下载'),
                     onPressed: download,
                   ),
               ];
@@ -363,7 +366,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                       if (hasTags)
                         AppleGlassAction(
                           id: 'tags',
-                          label: '书籍标签',
+                          label: context.ui('书籍标签'),
                           symbol: 'tag',
                           fallbackIcon: CupertinoIcons.tag,
                           onPressed: () => tags.showTags(context),
@@ -371,7 +374,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                       if (hasComments)
                         AppleGlassAction(
                           id: 'comments',
-                          label: '书评',
+                          label: context.ui('书评'),
                           symbol: 'bubble.left',
                           fallbackIcon: CupertinoIcons.chat_bubble,
                           onPressed: openComments,
@@ -379,7 +382,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                       if (!localEpub)
                         AppleGlassAction(
                           id: 'refresh',
-                          label: '刷新目录',
+                          label: context.ui('刷新目录'),
                           symbol: 'arrow.clockwise',
                           fallbackIcon: CupertinoIcons.refresh,
                           onPressed: state.refreshing ? null : refreshDetail,
@@ -387,7 +390,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                       if (wenku8)
                         AppleGlassAction(
                           id: 'download',
-                          label: '离线下载',
+                          label: context.ui('离线下载'),
                           symbol: 'arrow.down.to.line',
                           fallbackIcon: CupertinoIcons.arrow_down_to_line,
                           onPressed: download,
@@ -629,7 +632,7 @@ Future<void> _toggleBookShelf(BuildContext context, String novelId) async {
         action:
             wenku8 && shouldOfferWenku8SiteVerification(e)
                 ? SnackBarAction(
-                  label: '原站验证',
+                  label: context.ui('原站验证'),
                   onPressed: () async {
                     if (!context.mounted) return;
                     // Verify the site without navigating to a mutating URL again.

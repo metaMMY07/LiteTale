@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/services/huanmeng_api_session.dart';
 import 'package:wild/sources/book_source.dart';
@@ -43,7 +44,7 @@ class _HuanmengRecoveryButtonState extends State<HuanmengRecoveryButton> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('原站暂时无法打开，请稍后重试。')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('原站暂时无法打开，请稍后重试。'))));
       }
     } finally {
       if (mounted) setState(() => opening = false);
@@ -54,7 +55,7 @@ class _HuanmengRecoveryButtonState extends State<HuanmengRecoveryButton> {
   Widget build(BuildContext context) => AppButton.outlinedIcon(
     onPressed: opening ? null : _open,
     icon: const Icon(Icons.open_in_browser),
-    label: const Text('打开幻梦原站验证'),
+    label: Text(context.ui('打开幻梦原站验证')),
   );
 }
 
@@ -168,14 +169,16 @@ class _HuanmengVerificationPageState extends State<HuanmengVerificationPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('幻梦原站验证')),
+    appBar: AppBar(title: Text(context.ui('幻梦原站验证'))),
     body: Column(
       children: [
         if (error != null)
           Padding(padding: const EdgeInsets.all(12), child: Text(error!)),
         Expanded(
           child:
-              initialized ? web.build() : const Center(child: Text('正在打开原站…')),
+              initialized
+                  ? web.build()
+                  : Center(child: Text(context.ui('正在打开原站…'))),
         ),
         SafeArea(
           top: false,
@@ -183,13 +186,13 @@ class _HuanmengVerificationPageState extends State<HuanmengVerificationPage> {
             padding: const EdgeInsets.all(12),
             child: Column(
               children: [
-                const Text('请完成原站要求。返回有效书籍数据后即可继续。'),
+                Text(context.ui('请完成原站要求。返回有效书籍数据后即可继续。')),
                 const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   child: AppButton.filled(
                     onPressed: ready && !confirming ? _confirm : null,
-                    child: const Text('验证完成并继续'),
+                    child: Text(context.ui('验证完成并继续')),
                   ),
                 ),
               ],

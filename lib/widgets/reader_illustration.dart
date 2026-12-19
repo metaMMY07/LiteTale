@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/pages/novel/reader_image_viewer.dart';
 import 'package:wild/services/reader_images.dart';
@@ -136,7 +137,7 @@ class _ReaderImageRegionState extends State<ReaderImageRegion> {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: '预览插图',
+    label: context.ui('预览插图'),
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _open,

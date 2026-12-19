@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:wild/comics/comics.dart';
@@ -37,9 +38,9 @@ class ComicBookshelfView extends StatelessWidget {
       builder: (context, _, _) {
         final local = repository.bookmarks;
         if (local.isEmpty) {
-          return const AppEmptyState(
+          return AppEmptyState(
             icon: Icons.collections_bookmark_outlined,
-            message: '暂无收藏的漫画',
+            message: context.ui('暂无收藏的漫画'),
           );
         }
         return CustomScrollView(
@@ -88,16 +89,20 @@ class ComicBookshelfView extends StatelessWidget {
                         context: context,
                         builder:
                             (c) => AlertDialog.adaptive(
-                              title: const Text('移除收藏'),
-                              content: Text('确定从书架移除《${item.title}》吗？'),
+                              title: Text(context.ui('移除收藏')),
+                              content: Text(
+                                context.uiFormat(context.ui('确定从书架移除《{0}》吗？'), [
+                                  item.title,
+                                ]),
+                              ),
                               actions: [
                                 AppButton.text(
                                   onPressed: () => Navigator.pop(c, false),
-                                  child: const Text('取消'),
+                                  child: Text(context.ui('取消')),
                                 ),
                                 AppButton.text(
                                   onPressed: () => Navigator.pop(c, true),
-                                  child: const Text('移除'),
+                                  child: Text(context.ui('移除')),
                                 ),
                               ],
                             ),
@@ -140,9 +145,9 @@ class ComicHistoryView extends StatelessWidget {
       builder: (context, _, _) {
         final history = repository.history;
         if (history.isEmpty) {
-          return const AppEmptyState(
+          return AppEmptyState(
             icon: Icons.history_rounded,
-            message: '暂无阅读历史',
+            message: context.ui('暂无阅读历史'),
           );
         }
         return ListView.builder(
@@ -196,10 +201,13 @@ class ComicHistoryEntryCard extends StatelessWidget {
   final Future<ComicRepository?> Function() resolveRepository;
   final Future<void> Function() onDelete;
 
-  String get _capsuleLabel {
+  String _capsuleLabel(BuildContext context) {
     final chapter = entry.chapterName.trim();
     final pageCount = entry.pageCount > 0 ? entry.pageCount : 1;
-    final pagePart = '第 ${entry.safePageIndex + 1} / $pageCount 页';
+    final pagePart = context.uiFormat('第 {0} / {1} 页', [
+      entry.safePageIndex + 1,
+      pageCount,
+    ]);
     return chapter.isEmpty ? pagePart : '$chapter · $pagePart';
   }
 
@@ -210,7 +218,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
       if (repository == null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('该漫画源已移除，请重新导入后查看')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('该漫画源已移除，请重新导入后查看'))));
         return;
       }
       await openComicDetail(context, repository: repository, comic: summary);
@@ -234,7 +242,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
       if (repository == null) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('该漫画源已移除，请重新导入后查看')));
+        ).showSnackBar(SnackBar(content: Text(context.ui('该漫画源已移除，请重新导入后查看'))));
         return;
       }
       final detail = await repository.detail(entry.comicId);
@@ -278,7 +286,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
-    final capsuleLabel = _capsuleLabel;
+    final capsuleLabel = _capsuleLabel(context);
     final resolvedSourceLabel =
         (sourceLabel != null && sourceLabel!.isNotEmpty)
             ? sourceLabel!
@@ -301,12 +309,16 @@ class ComicHistoryEntryCard extends StatelessWidget {
             context: context,
             builder:
                 (dialogContext) => AlertDialog.adaptive(
-                  title: const Text('删除历史记录'),
-                  content: Text('确定要删除《${entry.comicTitle}》的阅读历史吗？'),
+                  title: Text(context.ui('删除历史记录')),
+                  content: Text(
+                    context.uiFormat(context.ui('确定要删除《{0}》的阅读历史吗？'), [
+                      entry.comicTitle,
+                    ]),
+                  ),
                   actions: [
                     AppButton.text(
                       onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('取消'),
+                      child: Text(context.ui('取消')),
                     ),
                     AppButton.text(
                       onPressed: () async {
@@ -314,14 +326,14 @@ class ComicHistoryEntryCard extends StatelessWidget {
                         await onDelete();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('已删除阅读历史'),
+                            SnackBar(
+                              content: Text(context.ui('已删除阅读历史')),
                               duration: Duration(seconds: 2),
                             ),
                           );
                         }
                       },
-                      child: const Text('确定'),
+                      child: Text(context.ui('确定')),
                     ),
                   ],
                 ),
@@ -356,12 +368,15 @@ class ComicHistoryEntryCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '来源：$resolvedSourceLabel',
+                      context.uiField(context.ui('来源'), resolvedSourceLabel),
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '最后阅读：${dateFormat.format(entry.updatedAt.toLocal())}',
+                      context.uiField(
+                        context.ui('最后阅读'),
+                        dateFormat.format(entry.updatedAt.toLocal()),
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -407,7 +422,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    '继续阅读 - $capsuleLabel',
+                                    '${context.ui('继续阅读')} - $capsuleLabel',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelLarge?.copyWith(
@@ -451,7 +466,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
                                 ),
                                 const TextSpan(text: ' '),
                                 TextSpan(
-                                  text: '继续阅读 - $capsuleLabel',
+                                  text: '${context.ui('继续阅读')} - $capsuleLabel',
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: colorScheme.primary,
                                   ),
@@ -482,7 +497,7 @@ class ComicBookshelfPage extends StatelessWidget {
     final apple = usesAppleGlass;
     return IosTopBarScaffold(
       appBar: AppBar(
-        title: const Text('漫画书架'),
+        title: Text(context.ui('漫画书架')),
         automaticallyImplyLeading: !apple,
         leadingWidth: apple ? 60 : null,
         leading:

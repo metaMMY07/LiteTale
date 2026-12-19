@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ class NovelDownloadInfoPage extends StatelessWidget {
       create: (context) => NovelDownloadInfoCubit(novelId)..load(),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('下载详情'),
+          title: Text(context.ui('下载详情')),
           actions: [
             BlocBuilder<NovelDownloadInfoCubit, NovelDownloadInfoState>(
               builder: (context, state) {
@@ -34,23 +35,23 @@ class NovelDownloadInfoPage extends StatelessWidget {
                   return const SizedBox.shrink();
                 }
                 return AppIconButton(
-                  tooltip: '删除下载',
+                  tooltip: context.ui('删除下载'),
                   icon: const Icon(Icons.delete_outline_rounded),
                   onPressed: () async {
                     final confirmed = await showAdaptiveDialog<bool>(
                       context: context,
                       builder:
                           (context) => AlertDialog.adaptive(
-                            title: const Text('确认删除'),
-                            content: const Text('确定要删除这本小说的下载内容吗？'),
+                            title: Text(context.ui('确认删除')),
+                            content: Text(context.ui('确定要删除这本小说的下载内容吗？')),
                             actions: [
                               AppButton.text(
                                 onPressed: () => Navigator.pop(context, false),
-                                child: const Text('取消'),
+                                child: Text(context.ui('取消')),
                               ),
                               AppButton.text(
                                 onPressed: () => Navigator.pop(context, true),
-                                child: const Text('删除'),
+                                child: Text(context.ui('删除')),
                               ),
                             ],
                           ),
@@ -88,13 +89,13 @@ class NovelDownloadInfoPage extends StatelessWidget {
                             onPressed: () {
                               context.read<NovelDownloadInfoCubit>().load();
                             },
-                            child: const Text('重试'),
+                            child: Text(context.ui('重试')),
                           )
                           : AppButton.elevated(
                             onPressed: () {
                               context.read<NovelDownloadInfoCubit>().load();
                             },
-                            child: const Text('重试'),
+                            child: Text(context.ui('重试')),
                           ),
                     ],
                   ),
@@ -210,17 +211,17 @@ class _NovelDownloadInfoContent extends StatelessWidget {
                           children: [
                             _StatItem(
                               icon: Icons.update_rounded,
-                              label: '更新',
+                              label: context.ui('更新'),
                               value: download.finUpdate,
                             ),
                             _StatItem(
                               icon: Icons.local_fire_department_rounded,
-                              label: '热度',
+                              label: context.ui('热度'),
                               value: download.trending,
                             ),
                             _StatItem(
                               icon: Icons.download_done_rounded,
-                              label: '下载进度',
+                              label: context.ui('下载进度'),
                               value:
                                   '${download.downloadChapterCount}/${download.chooseChapterCount}',
                             ),
@@ -233,17 +234,17 @@ class _NovelDownloadInfoContent extends StatelessWidget {
                       children: [
                         _StatItem(
                           icon: Icons.update,
-                          label: '更新',
+                          label: context.ui('更新'),
                           value: download.finUpdate,
                         ),
                         _StatItem(
                           icon: Icons.local_fire_department,
-                          label: '热度',
+                          label: context.ui('热度'),
                           value: download.trending,
                         ),
                         _StatItem(
                           icon: Icons.download,
-                          label: '下载进度',
+                          label: context.ui('下载进度'),
                           value:
                               '${download.downloadChapterCount}/${download.chooseChapterCount}',
                         ),
@@ -367,7 +368,7 @@ class _NovelHeader extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      '动画化',
+                      context.ui('动画化'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -465,7 +466,10 @@ class _NovelDescription extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('简介', style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            context.ui('简介'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           Html(
             data: description,

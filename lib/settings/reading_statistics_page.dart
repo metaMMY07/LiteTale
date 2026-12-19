@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -75,11 +76,11 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
 
   Widget _buildSourceFilterAction(BuildContext context) {
     final menuButton = Semantics(
-      label: '选择统计书源',
+      label: context.ui('选择统计书源'),
       button: true,
       child: AppPopupMenuButton<_SourceFilterChoice>(
         key: const ValueKey('statistics-source-filter'),
-        tooltip: '选择统计书源',
+        tooltip: context.ui('选择统计书源'),
         icon: const Icon(Icons.filter_list_rounded),
         onSelected: (choice) {
           if (_source != choice.source) {
@@ -91,7 +92,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
               CheckedPopupMenuItem(
                 value: const _SourceFilterChoice(null),
                 checked: _source == null,
-                child: const Text('全部书源'),
+                child: Text(context.ui('全部书源')),
               ),
               for (final source in SourceId.values)
                 CheckedPopupMenuItem(
@@ -125,7 +126,7 @@ class _ReadingStatisticsPageState extends State<ReadingStatisticsPage> {
         return IosTopBarScaffold(
           appBar: settingsAppBar(
             context,
-            '阅读统计',
+            context.ui('阅读统计'),
             actions: [_buildSourceFilterAction(context)],
           ),
           body:
@@ -255,7 +256,7 @@ class _StatisticsActivityAndHourlyState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SectionCard(
-              title: '阅读活动',
+              title: context.ui('阅读活动'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -298,19 +299,19 @@ class _StatisticsActivityAndHourlyState
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '阅读时段',
+              title: context.ui('阅读时段'),
               subtitle: _relativeDayTitle(selectedDate, widget.today),
               child: _HourlyChart(values: dayHours),
             ),
             const SizedBox(height: 14),
             _SectionCard(
-              title: '按书籍查看趋势',
+              title: context.ui('按书籍查看趋势'),
               subtitle: '选中日期：${_dateLabel(selectedDate)}',
               child:
                   usesAppleGlass
                       ? IosAccentPillButton(
                         buttonKey: const ValueKey('statistics-open-details'),
-                        label: '查看详情',
+                        label: context.ui('查看详情'),
                         icon: CupertinoIcons.chart_bar,
                         fullWidth: true,
                         minHeight: 48,
@@ -321,7 +322,7 @@ class _StatisticsActivityAndHourlyState
                         child: AppButton.tonalIcon(
                           onPressed: widget.onOpenDetails,
                           icon: const Icon(Icons.bar_chart_rounded),
-                          label: const Text('查看详情'),
+                          label: Text(context.ui('查看详情')),
                         ),
                       ),
             ),
@@ -390,7 +391,7 @@ class _SelectedDayDetails extends StatelessWidget {
         const SizedBox(height: 8),
         if (rankedBooks.isEmpty)
           Text(
-            '这一天还没有阅读记录。',
+            context.ui('这一天还没有阅读记录。'),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
@@ -559,7 +560,7 @@ class _ActivityHeatmap extends StatelessWidget {
               runSpacing: 6,
               children: [
                 Text(
-                  isEmptySnapshot ? '开始阅读后，活动格子会逐步点亮' : '近 1 年',
+                  isEmptySnapshot ? '开始阅读后，活动格子会逐步点亮' : context.ui('近 1 年'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -633,7 +634,7 @@ class _HeatmapLegend extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '少',
+          context.ui('少'),
           style: Theme.of(
             context,
           ).textTheme.labelSmall?.copyWith(color: labelColor),
@@ -652,7 +653,7 @@ class _HeatmapLegend extends StatelessWidget {
         ],
         const SizedBox(width: 6),
         Text(
-          '多',
+          context.ui('多'),
           style: Theme.of(
             context,
           ).textTheme.labelSmall?.copyWith(color: labelColor),
@@ -788,7 +789,7 @@ class _ReadingStatisticsDetailPageState
           _StatisticsPeriod.months => '本年各月',
         };
         return IosTopBarScaffold(
-          appBar: settingsAppBar(context, '阅读趋势'),
+          appBar: settingsAppBar(context, context.ui('阅读趋势')),
           body: LeftAlignedScrollView(
             topInset: 8,
             bottomInset: 24,
@@ -806,18 +807,18 @@ class _ReadingStatisticsDetailPageState
                 ),
                 Center(
                   child: AppSegmentedButton<_StatisticsPeriod>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: _StatisticsPeriod.days,
-                        label: Text('日'),
+                        label: Text(context.ui('日')),
                       ),
                       ButtonSegment(
                         value: _StatisticsPeriod.weeks,
-                        label: Text('周'),
+                        label: Text(context.ui('周')),
                       ),
                       ButtonSegment(
                         value: _StatisticsPeriod.months,
-                        label: Text('月'),
+                        label: Text(context.ui('月')),
                       ),
                     ],
                     selected: {_period},
@@ -828,12 +829,12 @@ class _ReadingStatisticsDetailPageState
                 ),
                 const SizedBox(height: 18),
                 _SectionCard(
-                  title: '按书籍堆叠的阅读时长',
+                  title: context.ui('按书籍堆叠的阅读时长'),
                   subtitle: '$periodLabel · ${_dateLabel(widget.date)}',
                   child:
                       buckets.every((bucket) => bucket.secondsByBook.isEmpty)
-                          ? const _EmptyChart(
-                            message: '这段时间没有阅读记录。开始阅读后，图表会按书籍累积。',
+                          ? _EmptyChart(
+                            message: context.ui('这段时间没有阅读记录。开始阅读后，图表会按书籍累积。'),
                           )
                           : _StackedBookChart(
                             buckets: buckets,
@@ -842,13 +843,13 @@ class _ReadingStatisticsDetailPageState
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: '时间分布',
+                  title: context.ui('时间分布'),
                   subtitle: '选中日期 · ${_dateLabel(widget.date)}',
                   child: _HourlyChart(values: dayHours),
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
-                  title: '统计摘要',
+                  title: context.ui('统计摘要'),
                   subtitle: '$sourceLabel · 本地累积',
                   child: LayoutBuilder(
                     builder:
@@ -1057,11 +1058,7 @@ class _Metric extends StatelessWidget {
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.title,
-    this.subtitle,
-    required this.child,
-  });
+  const _SectionCard({required this.title, this.subtitle, required this.child});
   final String title;
   final String? subtitle;
   final Widget child;
@@ -1169,7 +1166,7 @@ class _HourlyChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (values.values.every((value) => value == 0)) {
-      return const _EmptyChart(message: '这一天还没有阅读时段。');
+      return _EmptyChart(message: context.ui('这一天还没有阅读时段。'));
     }
     final colors = Theme.of(context).colorScheme;
     return SizedBox(
@@ -1308,13 +1305,13 @@ class _StackedBookChartState extends State<_StackedBookChart> {
                 color: palette[i],
                 label:
                     _displayedBooks[i] == '__other__'
-                        ? '其他书籍'
+                        ? context.ui('其他书籍')
                         : (widget.titles[_displayedBooks[i]] ??
                             _displayedBooks[i]),
               ),
           ],
         ),
-        if (_books.isEmpty) const _EmptyChart(message: '没有书籍阅读时长。'),
+        if (_books.isEmpty) _EmptyChart(message: context.ui('没有书籍阅读时长。')),
       ],
     );
   }

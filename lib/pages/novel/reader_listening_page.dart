@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -519,7 +520,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
             if (context.mounted) {
               ScaffoldMessenger.of(
                 context,
-              ).showSnackBar(const SnackBar(content: Text('音色设置暂未保存')));
+              ).showSnackBar(SnackBar(content: Text(context.ui('音色设置暂未保存'))));
             }
           }),
         );
@@ -651,12 +652,12 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
     void exit() => Navigator.of(context).pop();
     return usesAppleGlass
         ? IosReaderBackButton(
-          label: '退出听书',
+          label: context.ui('退出听书'),
           keepGlassInSheets: true,
           onPressed: exit,
         )
         : ReaderRoundAction(
-          label: '退出听书',
+          label: context.ui('退出听书'),
           onPressed: exit,
           icon: Icons.arrow_back,
         );
@@ -744,14 +745,14 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
                   !_valid || !_showMenu || _loading || previous == null
                       ? null
                       : () => _openChapter(previous),
-              child: const Text('上一章'),
+              child: Text(context.ui('上一章')),
             ),
             AppButton.text(
               onPressed:
                   !_valid || !_showMenu || _loading || next == null
                       ? null
                       : () => _openChapter(next),
-              child: const Text('下一章'),
+              child: Text(context.ui('下一章')),
             ),
           ],
         ),
@@ -833,7 +834,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
                   wavePlaying: _speech.playing,
                   activeColor: trackColor,
                   unit: '段',
-                  label: '第',
+                  label: context.ui('第'),
                   index: index,
                   count: _speech.segmentCount,
                   revision: (_chapter.aid, _chapter.cid),
@@ -860,7 +861,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
                               : available
                               ? _speech.play
                               : null,
-                      child: const Text('重试'),
+                      child: Text(context.ui('重试')),
                     ),
                   ],
                 ),
@@ -923,7 +924,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
                     _valid ? () => _directory(context) : null,
                   ),
                   Semantics(
-                    label: '听书模式',
+                    label: context.ui('听书模式'),
                     child: Icon(
                       usesAppleGlass
                           ? CupertinoIcons.headphones
@@ -957,7 +958,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
       spacing: 8,
       children: [
         _ListeningSkipButton(
-          label: '上一段',
+          label: context.ui('上一段'),
           icon: Icons.skip_previous_rounded,
           onPressed: previous,
           angle: -6,
@@ -970,7 +971,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
           ),
         ),
         _ListeningSkipButton(
-          label: '下一段',
+          label: context.ui('下一段'),
           icon: Icons.skip_next_rounded,
           onPressed: next,
           angle: 6,
@@ -985,7 +986,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
       children: [
         Expanded(
           child: _ListeningOptionButton(
-            tooltip: '播放倍速',
+            tooltip: context.ui('播放倍速'),
             onPressed: () => _rate(context),
             icon: const Icon(Icons.speed_rounded),
             label: Text('${_rateLabel(_speech.rate)}×'),
@@ -993,7 +994,7 @@ class _ReaderListeningPageState extends State<ReaderListeningPage>
         ),
         Expanded(
           child: _ListeningOptionButton(
-            tooltip: '定时停止',
+            tooltip: context.ui('定时停止'),
             onPressed: () => _sleep(context),
             selected: _sleepChoice != 0,
             icon: Icon(

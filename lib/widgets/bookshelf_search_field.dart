@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/theme/material_you.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
@@ -38,12 +39,12 @@ class _BookshelfSearchFieldState extends State<BookshelfSearchField> {
         prefixIcon:
             usesAppleGlass
                 ? AppIconButton(
-                  tooltip: '搜索书架',
+                  tooltip: context.ui('搜索书架'),
                   icon: const Icon(Icons.search),
                   onPressed: _focus.requestFocus,
                 )
                 : const Icon(Icons.search_rounded),
-        hintText: '查找书名、作者',
+        hintText: context.ui('查找书名、作者'),
         border:
             usesMaterialYou
                 ? null
@@ -54,7 +55,7 @@ class _BookshelfSearchFieldState extends State<BookshelfSearchField> {
             widget.controller.text.isEmpty
                 ? null
                 : AppIconButton(
-                  tooltip: '清除搜索',
+                  tooltip: context.ui('清除搜索'),
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () {
                     widget.controller.clear();

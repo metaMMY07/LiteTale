@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -123,12 +124,11 @@ bool _opensWebsiteInSettings(SourceId source) =>
     source == SourceId.huanmeng ||
     (source.isRule && source.ruleId == 'sfacg_public');
 
-List<Map<String, String>> sourcePickerMenuItems({
-  bool includeComics = false,
-}) => [
-  for (final entry in discoverySourceEntries(includeComics: includeComics))
-    entry.toMenuItem(),
-];
+List<Map<String, String>> sourcePickerMenuItems({bool includeComics = false}) =>
+    [
+      for (final entry in discoverySourceEntries(includeComics: includeComics))
+        entry.toMenuItem(),
+    ];
 
 Future<void> selectDiscoverySource(
   BuildContext context,
@@ -142,7 +142,7 @@ Future<void> selectDiscoverySource(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('书源选择未能保存，请重试')));
+      ).showSnackBar(SnackBar(content: Text(context.ui('书源选择未能保存，请重试'))));
     }
   }
 }
@@ -249,10 +249,13 @@ Future<String?> showDiscoverySourcePickerSheet(
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('切换发现源', style: theme.textTheme.titleLarge),
+                      child: Text(
+                        context.ui('切换发现源'),
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ),
                     AppIconButton(
-                      tooltip: '关闭',
+                      tooltip: context.ui('关闭'),
                       onPressed: () => Navigator.pop(sheetContext),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -438,22 +441,22 @@ class SourceSettings extends StatelessWidget {
               AppButton.text(
                 onPressed:
                     () => Navigator.pop(dialogContext, _SiteAction.website),
-                child: const Text('原站验证'),
+                child: Text(context.ui('原站验证')),
               ),
               AppButton.text(
                 onPressed:
                     () => Navigator.pop(dialogContext, _SiteAction.signIn),
-                child: Text(signedIn ? '重新登录' : '登录'),
+                child: Text(signedIn ? context.ui('重新登录') : context.ui('登录')),
               ),
               if (signedIn)
                 AppButton.text(
                   onPressed:
                       () => Navigator.pop(dialogContext, _SiteAction.signOut),
-                  child: const Text('退出登录'),
+                  child: Text(context.ui('退出登录')),
                 ),
               AppButton.text(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
             ],
           ),
@@ -483,7 +486,7 @@ class SourceSettings extends StatelessWidget {
           if (context.mounted) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('退出失败，请重试')));
+            ).showSnackBar(SnackBar(content: Text(context.ui('退出失败，请重试'))));
           }
         }
       case null:
@@ -498,7 +501,7 @@ class SourceSettings extends StatelessWidget {
       builder:
           (context, constraints) => IosSettingsRow(
             icon: CupertinoIcons.book,
-            title: '当前书源',
+            title: context.ui('当前书源'),
             trailing: AppleGlassMenu(
               key: const ValueKey('source-picker-button'),
               label: source.label,
@@ -540,7 +543,7 @@ class SourceSettings extends StatelessWidget {
       MaterialSettingsRow(
         key: const ValueKey('source-picker-button'),
         icon: Icons.local_library_outlined,
-        title: '当前书源',
+        title: context.ui('当前书源'),
         value: source.label,
         valueColor: Theme.of(context).colorScheme.primary,
         trailing: const Icon(Icons.unfold_more_rounded),
@@ -560,10 +563,10 @@ class SourceSettings extends StatelessWidget {
         final opensWebsite = _opensWebsiteInSettings(source);
         final title =
             hasAccount
-                ? '原站登录'
+                ? context.ui('原站登录')
                 : opensWebsite
-                ? '打开原网站'
-                : '原站验证';
+                ? context.ui('打开原网站')
+                : context.ui('原站验证');
         if (usesAppleGlass) {
           return IosSettingsSection(
             key: const ValueKey('source-settings-section'),

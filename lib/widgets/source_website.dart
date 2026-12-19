@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -36,7 +37,7 @@ Future<void> openSourceWebsite(
   if (context.mounted) {
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(const SnackBar(content: Text('无法打开浏览器，可复制网址后手动访问')));
+    )?.showSnackBar(SnackBar(content: Text(context.ui('无法打开浏览器，可复制网址后手动访问'))));
   }
 }
 
@@ -110,7 +111,7 @@ Future<bool> openSourceVerification(
         verificationUri: site,
         allowedOrigins: [site],
         expectedContent: SourceExpectedContent.html,
-        message: '手动原站验证，仅检查此网页；书籍内容仍需重新请求。',
+        message: context.ui('手动原站验证，仅检查此网页；书籍内容仍需重新请求。'),
       );
   final page = HorizontalCoverPageRoute<bool>(
     fullscreenDialog: true,
@@ -201,7 +202,7 @@ class SourceWebsiteLink extends StatelessWidget {
       if (verified && context.mounted) await onVerified?.call();
     }
 
-    final openLabel = Text(chapter == null ? '原站验证' : '在浏览器打开原站章节');
+    final openLabel = Text(chapter == null ? context.ui('原站验证') : '在浏览器打开原站章节');
     final openButton =
         filledAction
             ? AppButton.filledIcon(
@@ -252,7 +253,7 @@ class SourceWebsiteLink extends StatelessWidget {
                   mode: LaunchMode.inAppBrowserView,
                 ),
             icon: const Icon(Icons.language_rounded),
-            label: const Text('在应用内用 Safari 阅读'),
+            label: Text(context.ui('在应用内用 Safari 阅读')),
           ),
         actionsRow,
       ],
@@ -497,7 +498,7 @@ class _SourceLoadingIndicatorState extends State<SourceLoadingIndicator> {
             action,
           ] else if (_slow) ...[
             const SizedBox(height: 16),
-            const Text('加载较久，可在应用内进行原站验证。', textAlign: TextAlign.center),
+            Text(context.ui('加载较久，可在应用内进行原站验证。'), textAlign: TextAlign.center),
             const SizedBox(height: 8),
             SourceWebsiteLink(source: widget.source),
           ],

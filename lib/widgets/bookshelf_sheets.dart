@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/theme/ios_dock_insets.dart';
 import 'package:wild/theme/material_you.dart';
@@ -13,7 +14,8 @@ Future<String?> showBookshelfFolderName(
   BuildContext context, {
   String? initialName,
 }) async {
-  final title = initialName == null ? '新建文件夹' : '重命名文件夹';
+  final title =
+      initialName == null ? context.ui('新建文件夹') : context.ui('重命名文件夹');
   const routeSettings = RouteSettings(name: bookshelfFolderSheetRouteName);
   if (usesAppleGlass) {
     final available = await AppleReaderPanel.available;
@@ -29,7 +31,7 @@ Future<String?> showBookshelfFolderName(
             () => {
               'kind': 'bookshelfFolderName',
               'title': title,
-              'submit': initialName == null ? '创建文件夹' : '确认重命名',
+              'submit': context.ui(initialName == null ? '创建文件夹' : '确认重命名'),
               'initialName': initialName ?? '',
               'dark': theme.brightness == Brightness.dark,
               'accent': theme.colorScheme.primary.toARGB32(),
@@ -68,12 +70,15 @@ Future<BookshelfDestination?> showBookshelfMoveSheet(
   showDragHandle: true,
   builder:
       (sheetContext) => _ShelfSheet(
-        title: '移动 $bookCount 本书',
+        title: context.uiFormat(context.ui('移动 {0} 本书'), [bookCount]),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('选择目标文件夹', style: Theme.of(sheetContext).textTheme.bodySmall),
+            Text(
+              context.ui('选择目标文件夹'),
+              style: Theme.of(sheetContext).textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             Flexible(
               child: Material(
@@ -99,7 +104,7 @@ Future<BookshelfDestination?> showBookshelfMoveSheet(
                       subtitle:
                           destination.siteGroupId == null
                               ? null
-                              : const Text('文库8原站分组'),
+                              : Text(context.ui('文库8原站分组')),
                       onTap: () => Navigator.of(sheetContext).pop(destination),
                     );
                   },
@@ -195,7 +200,7 @@ class _FolderNameFieldState extends State<_FolderNameField> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
           decoration: InputDecoration(
-            hintText: '请输入文件夹名称',
+            hintText: context.ui('请输入文件夹名称'),
             filled: true,
             fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
             border:
@@ -220,7 +225,11 @@ class _FolderNameFieldState extends State<_FolderNameField> {
                     size: 17,
                     color: Theme.of(context).colorScheme.onPrimary,
                   ),
-                  label: Text(widget.initialName == null ? '创建文件夹' : '确认重命名'),
+                  label: Text(
+                    widget.initialName == null
+                        ? context.ui('创建文件夹')
+                        : context.ui('确认重命名'),
+                  ),
                 ),
           ),
         ),

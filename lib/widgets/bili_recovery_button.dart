@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/services/huanmeng_api_session.dart';
 import 'package:wild/widgets/huanmeng_recovery_button.dart';
@@ -96,9 +97,9 @@ class _BiliRecoveryButtonState extends State<BiliRecoveryButton> {
       await widget.onRecovered();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('未能完成哔哩原站验证，请稍后重试。')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.ui('未能完成哔哩原站验证，请稍后重试。'))),
+        );
       }
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -126,7 +127,7 @@ class _BiliRecoveryButtonState extends State<BiliRecoveryButton> {
         request.contentRequired
             ? '打开原站加载完整正文'
             : request.manualSearch
-            ? '在应用内继续搜索'
+            ? context.ui('在应用内继续搜索')
             : '打开哔哩原站验证',
       ),
     );

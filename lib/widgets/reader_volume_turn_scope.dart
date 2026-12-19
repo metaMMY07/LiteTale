@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -88,9 +89,9 @@ class _ReaderVolumeTurnScopeState extends State<ReaderVolumeTurnScope>
             _canListen &&
             error is PlatformException &&
             error.code == 'reader_volume_unavailable') {
-          ScaffoldMessenger.maybeOf(
-            context,
-          )?.showSnackBar(const SnackBar(content: Text('音量键翻页暂不可用，请关闭后重新开启')));
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(context.ui('音量键翻页暂不可用，请关闭后重新开启'))),
+          );
         }
         // A missing/closed platform stream must not break the reading route.
       },

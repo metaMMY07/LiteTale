@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/widgets/app_color_settings.dart';
@@ -91,9 +92,9 @@ class _LoginPageState extends State<LoginPage> {
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('无法打开文库8站点，请检查网络后重试。')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.ui('无法打开文库8站点，请检查网络后重试。'))),
+        );
       }
     }
   }
@@ -103,16 +104,16 @@ class _LoginPageState extends State<LoginPage> {
       context: context,
       builder:
           (context) => AlertDialog.adaptive(
-            title: const Text('注册提示'),
-            content: const Text('注册需要在网页端进行，是否跳转到注册页面？'),
+            title: Text(context.ui('注册提示')),
+            content: Text(context.ui('注册需要在网页端进行，是否跳转到注册页面？')),
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: Text(context.ui('取消')),
               ),
               AppButton.text(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('确定'),
+                child: Text(context.ui('确定')),
               ),
             ],
           ),
@@ -126,7 +127,7 @@ class _LoginPageState extends State<LoginPage> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('无法打开注册页面')));
+          ).showSnackBar(SnackBar(content: Text(context.ui('无法打开注册页面'))));
         }
       }
     }
@@ -140,7 +141,7 @@ class _LoginPageState extends State<LoginPage> {
         actions: [
           if (usesMaterialYou)
             AppIconButton(
-              tooltip: '主题配色',
+              tooltip: context.ui('主题配色'),
               icon: const Icon(Icons.palette_outlined),
               onPressed: () => showAppColors(context),
             ),
@@ -224,12 +225,12 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     if (usesMaterialYou) ...[
                       Text(
-                        '下一段故事，从这里开始',
+                        context.ui('下一段故事，从这里开始'),
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '使用文库8账号，同步你的书架',
+                        context.ui('使用文库8账号，同步你的书架'),
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 28),
@@ -238,8 +239,8 @@ class _LoginPageState extends State<LoginPage> {
                       controller: _usernameController,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.username],
-                      decoration: const InputDecoration(
-                        labelText: '用户名',
+                      decoration: InputDecoration(
+                        labelText: context.ui('用户名'),
                         prefixIcon: Icon(Icons.person_outline_rounded),
                       ),
                       validator: (value) {
@@ -254,8 +255,8 @@ class _LoginPageState extends State<LoginPage> {
                       controller: _passwordController,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.password],
-                      decoration: const InputDecoration(
-                        labelText: '密码',
+                      decoration: InputDecoration(
+                        labelText: context.ui('密码'),
                         prefixIcon: Icon(Icons.lock_outline_rounded),
                       ),
                       obscureText: true,
@@ -336,7 +337,7 @@ class _LoginPageState extends State<LoginPage> {
                               ? null
                               : _openSiteLogin,
                       icon: const Icon(Icons.open_in_browser_rounded),
-                      label: const Text('打开站点验证 / 登录'),
+                      label: Text(context.ui('打开站点验证 / 登录')),
                     ),
                     Container(height: 20),
                     AppTextFormField(
@@ -347,8 +348,8 @@ class _LoginPageState extends State<LoginPage> {
                           _onLoginPressed();
                         }
                       },
-                      decoration: const InputDecoration(
-                        labelText: '验证码',
+                      decoration: InputDecoration(
+                        labelText: context.ui('验证码'),
                         prefixIcon: Icon(Icons.verified_user_outlined),
                       ),
                       validator: (value) {
@@ -365,7 +366,7 @@ class _LoginPageState extends State<LoginPage> {
                           flex: 1,
                           child: AppButton.outlined(
                             onPressed: _onRegisterPressed,
-                            child: const Text('注册'),
+                            child: Text(context.ui('注册')),
                           ),
                         ),
                         const SizedBox(width: 16),
@@ -387,7 +388,7 @@ class _LoginPageState extends State<LoginPage> {
                                             color: IconTheme.of(context).color,
                                           ),
                                     )
-                                    : const Text('登录'),
+                                    : Text(context.ui('登录')),
                           ),
                         ),
                       ],
@@ -428,7 +429,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '验证码未加载 · 点此刷新',
+                  context.ui('验证码未加载 · 点此刷新'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                     fontWeight: FontWeight.w500,

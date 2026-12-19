@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:async';
 
@@ -134,10 +135,20 @@ class _IndexPageState extends State<IndexPage>
               : null,
       dividerColor: usesMaterialYou ? Colors.transparent : null,
       tabs: [
-        const Tab(text: '推荐'),
-        const Tab(text: '分类'),
-        Tab(text: activeSource.value == SourceId.huanmeng ? '完结' : '排行'),
-        Tab(text: activeSource.value == SourceId.wenku8 ? '完结' : '全部'),
+        Tab(text: context.ui('推荐')),
+        Tab(text: context.ui('分类')),
+        Tab(
+          text:
+              activeSource.value == SourceId.huanmeng
+                  ? context.ui('完结')
+                  : context.ui('排行'),
+        ),
+        Tab(
+          text:
+              activeSource.value == SourceId.wenku8
+                  ? context.ui('完结')
+                  : context.ui('全部'),
+        ),
       ],
     );
     if (!usesMaterialYou) return tabs;
@@ -160,7 +171,11 @@ class _IndexPageState extends State<IndexPage>
       (auth) => auth.state.status == AuthStatus.authenticated,
     );
     return ListenableBuilder(
-      listenable: Listenable.merge([_tabController, activeSource, sourceRevision]),
+      listenable: Listenable.merge([
+        _tabController,
+        activeSource,
+        sourceRevision,
+      ]),
       builder:
           (context, _) => IosTopBarScaffold(
             appBar:
@@ -237,7 +252,11 @@ class _IndexPageState extends State<IndexPage>
                           ),
                         ),
                       ),
-                      title: Text(usesMaterialYou ? '发现' : '轻小说文库'),
+                      title: Text(
+                        usesMaterialYou
+                            ? context.ui('发现')
+                            : context.ui('轻小说文库'),
+                      ),
                       actions: [
                         if (usesMaterialYou)
                           Padding(
@@ -262,15 +281,15 @@ class _IndexPageState extends State<IndexPage>
                               tooltip:
                                   Theme.of(context).brightness ==
                                           Brightness.dark
-                                      ? '切换浅色模式'
-                                      : '切换深色模式',
+                                      ? context.ui('切换浅色模式')
+                                      : context.ui('切换深色模式'),
                               onPressed: _switchTheme,
                             ),
                           )
                         else
                           AppIconButton(
                             icon: const Icon(Icons.search_rounded),
-                            tooltip: '搜索',
+                            tooltip: context.ui('搜索'),
                             onPressed: () {
                               Navigator.push(
                                 context,
@@ -306,11 +325,11 @@ class _IndexPageState extends State<IndexPage>
                                       button: true,
                                       label:
                                           activeSource.value == SourceId.bili
-                                              ? '搜索书名'
+                                              ? context.ui('搜索书名')
                                               : activeSource.value ==
                                                   SourceId.lnovel
-                                              ? '按目录查找繁体书名'
-                                              : '搜索书名、作者',
+                                              ? context.ui('按目录查找繁体书名')
+                                              : context.ui('搜索书名、作者'),
                                       child: InkWell(
                                         borderRadius: BorderRadius.circular(32),
                                         onTap:
@@ -323,12 +342,12 @@ class _IndexPageState extends State<IndexPage>
                                             hintText:
                                                 activeSource.value ==
                                                         SourceId.bili
-                                                    ? '搜索书名'
+                                                    ? context.ui('搜索书名')
                                                     : sourceUsesCatalogSearch(
                                                       activeSource.value,
                                                     )
-                                                    ? '按目录查找书名'
-                                                    : '搜索书名、作者',
+                                                    ? context.ui('按目录查找书名')
+                                                    : context.ui('搜索书名、作者'),
                                             leading: Icon(
                                               Icons.search_rounded,
                                               color: colors.primary,
@@ -408,13 +427,13 @@ class _IndexPageState extends State<IndexPage>
                                   ),
                                   const SizedBox(height: 16),
                                   Text(
-                                    '欢迎使用 LiteTale',
+                                    context.ui('欢迎使用 LiteTale'),
                                     style:
                                         Theme.of(context).textTheme.titleLarge,
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    '选择书源后即可开始；需要账号的书源可在同一页面登录。',
+                                    context.ui('选择书源后即可开始；需要账号的书源可在同一页面登录。'),
                                     textAlign: TextAlign.center,
                                     style: Theme.of(
                                       context,
@@ -436,7 +455,7 @@ class _IndexPageState extends State<IndexPage>
                                                     const SourceSettingsPage(),
                                           ),
                                         ),
-                                    child: const Text('选择书源'),
+                                    child: Text(context.ui('选择书源')),
                                   ),
                                 ],
                               ),
@@ -623,7 +642,8 @@ class _ToplistPageState extends State<ToplistPage> {
         // Sort selector
         if (usesAppleGlass)
           AppleGlassFilterBar(
-            labels: _sortOptions.map((option) => option.$1).toList(),
+            labels:
+                _sortOptions.map((option) => context.ui(option.$1)).toList(),
             index: _sortOptions.indexWhere(
               (option) => option.$2 == _selectedSort,
             ),
@@ -650,7 +670,7 @@ class _ToplistPageState extends State<ToplistPage> {
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: FilterChip(
-                          label: Text(label),
+                          label: Text(context.ui(label)),
                           selected: _selectedSort == value,
                           onSelected: (selected) {
                             if (selected) {
@@ -682,9 +702,9 @@ class _ToplistPageState extends State<ToplistPage> {
                     requestKey: _request,
                   )
                   : _currentPage!.records.isEmpty
-                  ? const AppEmptyState(
+                  ? AppEmptyState(
                     icon: Icons.leaderboard_outlined,
-                    message: '暂无排行书目',
+                    message: context.ui('暂无排行书目'),
                   )
                   : NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
@@ -826,7 +846,7 @@ class _ArticlelistPageState extends State<ArticlelistPage> {
         : _currentPage == null
         ? SourceLoadingIndicator(source: SourceId.wenku8, requestKey: _request)
         : _currentPage!.records.isEmpty
-        ? const Center(child: Text('暂无完结书目'))
+        ? Center(child: Text(context.ui('暂无完结书目')))
         : NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (notification is ScrollEndNotification &&

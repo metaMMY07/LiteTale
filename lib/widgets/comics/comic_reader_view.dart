@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:wild/comics/comics.dart';
@@ -318,7 +319,7 @@ class ComicReaderViewState extends State<ComicReaderView> {
     if (pages.isEmpty) {
       return Center(
         child: Text(
-          '本章暂无可显示图页',
+          context.ui('本章暂无可显示图页'),
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -858,7 +859,7 @@ class _ChapterBoundaryFooter extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: hasPrevious ? onPrevious : null,
               icon: const Icon(Icons.chevron_left),
-              label: const Text('上一话'),
+              label: Text(context.ui('上一话')),
             ),
           ),
           const SizedBox(width: 12),
@@ -866,7 +867,7 @@ class _ChapterBoundaryFooter extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: hasNext ? onNext : null,
               icon: const Icon(Icons.chevron_right),
-              label: const Text('下一话'),
+              label: Text(context.ui('下一话')),
             ),
           ),
         ],

@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:async';
 import 'dart:io';
@@ -166,7 +167,7 @@ class _LightNovelShelfBrowserPageState
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('无法打开浏览器，请稍后重试')));
+    ).showSnackBar(SnackBar(content: Text(context.ui('无法打开浏览器，请稍后重试'))));
   }
 
   Future<void> _reload() async {
@@ -212,18 +213,18 @@ class _LightNovelShelfBrowserPageState
         actions: [
           if (_canGoBack)
             AppIconButton(
-              tooltip: '返回 LiteTale',
+              tooltip: context.ui('返回 LiteTale'),
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const Icon(Icons.close),
             ),
           if (_initialized)
             AppIconButton(
-              tooltip: '刷新',
+              tooltip: context.ui('刷新'),
               onPressed: _reload,
               icon: const Icon(Icons.refresh),
             ),
           AppIconButton(
-            tooltip: '在浏览器中打开',
+            tooltip: context.ui('在浏览器中打开'),
             onPressed: _openExternal,
             icon: const Icon(Icons.open_in_browser),
           ),
@@ -241,11 +242,14 @@ class _LightNovelShelfBrowserPageState
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(_error!, textAlign: TextAlign.center),
+                            Text(
+                              context.ui(_error!),
+                              textAlign: TextAlign.center,
+                            ),
                             const SizedBox(height: 16),
                             AppButton.text(
                               onPressed: _openExternal,
-                              child: const Text('在浏览器中打开'),
+                              child: Text(context.ui('在浏览器中打开')),
                             ),
                           ],
                         ),

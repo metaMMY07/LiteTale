@@ -58,12 +58,16 @@ class PixivBookSource extends RuleBookSource {
     if (uri.origin != 'https://www.pixiv.net' || uri.userInfo.isNotEmpty) {
       throw const FormatException('Pixiv 作品地址无效');
     }
+    final path = uri.path.replaceFirst(
+      RegExp(r'^/(?:en|ja|zh(?:-tw|-cn)?|ko)(?=/novel/)', caseSensitive: false),
+      '',
+    );
     final match = RegExp(
       series ? r'^/(?:ajax/)?novel/series/(\d+)/?$' : r'^/ajax/novel/(\d+)/?$',
-    ).firstMatch(uri.path);
+    ).firstMatch(path);
     final value =
         match?[1] ??
-        (!series && uri.path == '/novel/show.php'
+        (!series && path == '/novel/show.php'
             ? uri.queryParameters['id']
             : null);
     if (value == null || !RegExp(r'^\d+$').hasMatch(value)) {
@@ -144,7 +148,7 @@ class PixivBookSource extends RuleBookSource {
     final seriesId =
         isSeries
             ? work
-            : nav is Map
+            : nav is Map && RegExp(r'^[1-9]\d*$').hasMatch("${nav['seriesId']}")
             ? '${nav['seriesId']}'
             : null;
     final Map series =
@@ -170,13 +174,22 @@ class PixivBookSource extends RuleBookSource {
       if (titles is! List || titles.isEmpty) {
         throw const FormatException('Pixiv 系列目录为空');
       }
-      chapters = titles.whereType<Map>().toList();
+      chapters =
+          titles
+              .whereType<Map>()
+              .where((c) => RegExp(r'^\d+$').hasMatch("${c['id']}"))
+              .toList();
+      if (chapters.isEmpty || chapters.length != titles.length) {
+        throw const FormatException('Pixiv 系列目录不完整，请重试');
+      }
       final expected = int.tryParse('${series['total']}') ?? chapters.length;
       if (chapters.length < expected) {
         throw const FormatException('Pixiv 系列目录不完整，请重试');
       }
     } else {
-      chapters = [info];
+      chapters = [
+        {...info, 'id': work},
+      ];
     }
     final tags = series['tags'];
     final names =
@@ -260,6 +273,9 @@ class PixivBookSource extends RuleBookSource {
 
   Future<String> _render(String text, Map info) async {
     var output = text
+        .replaceFirst(RegExp(r'^\uFEFF'), '')
+        .replaceAll(RegExp(r'\r\n?'), '\n')
+        .replaceAll('<!--image-->', '&lt;!--image--&gt;')
         .replaceAll('[newpage]', '\n\n')
         .replaceAllMapped(
           RegExp(r'\[chapter:([^\]]+)\]'),
@@ -270,44 +286,68 @@ class PixivBookSource extends RuleBookSource {
           (m) => '${m[1]}（${m[2]}）',
         )
         .replaceAllMapped(
-          RegExp(r'\[jumpuri:([^>]+)>\s*([^\]]+)\]'),
+          RegExp(r'\[\[?jumpuri:([^>]+)>\s*([^\]]+)\]\]?'),
           (m) => '${m[1]!.trim()}（${m[2]!.trim()}）',
         );
     final images = info['textEmbeddedImages'];
-    final tokens =
-        RegExp(
-          r'\[(uploadedimage|pixivimage):([\d-]+)\]',
-        ).allMatches(output).map((m) => (m[0]!, m[1]!, m[2]!)).toList();
-    if (tokens.length > 100) throw const FormatException('Pixiv 小说插图数量超限');
+    final pattern = RegExp(r'\[(uploadedimage|pixivimage):(\d+)(?:-(\d+))?\]');
+    final tokens = pattern.allMatches(output).toList();
+    if (tokens.isEmpty) return output;
+    final hasText = output.replaceAll(pattern, '').trim().isNotEmpty;
+    final illustrations = <String, dynamic>{};
+    final replacements = <String, String>{};
+    RuleSourceAccessException? accessError;
+    var resolved = 0;
     for (final token in tokens) {
-      String? image;
-      if (token.$2 == 'uploadedimage' && images is Map) {
-        final data = images[token.$3];
-        if (data is Map && data['urls'] is Map) {
-          image = data['urls']['original'] as String?;
+      final key = token[0]!;
+      if (replacements.containsKey(key)) continue;
+      final id = token[2]!;
+      dynamic data;
+      if (token[1] == 'uploadedimage') {
+        if (images is Map) data = images[id];
+      } else if (!illustrations.containsKey(id) &&
+          illustrations.length < 100 &&
+          accessError == null) {
+        try {
+          illustrations[id] = await _read(
+            'illust/$id/pages',
+            resource: SourceAccessResource.image,
+          );
+        } on RuleSourceAccessException catch (e) {
+          accessError = e;
         }
-      } else if (token.$2 == 'pixivimage') {
-        final parts = token.$3.split('-');
-        final pages = await _read(
-          'illust/${parts.first}/pages',
-          resource: SourceAccessResource.image,
-        );
-        final index =
-            (int.tryParse(parts.length > 1 ? parts[1] : '1') ?? 1) - 1;
+      }
+      if (token[1] == 'pixivimage') {
+        final pages = illustrations[id];
+        final index = (int.tryParse(token[3] ?? '1') ?? 0) - 1;
         if (pages is List && index >= 0 && index < pages.length) {
-          image = pages[index]['urls']['original'] as String?;
+          data = pages[index];
         }
       }
-      final uri = Uri.tryParse(image ?? '');
-      if (uri?.scheme != 'https' ||
-          !(uri!.host == 'pximg.net' || uri.host.endsWith('.pximg.net'))) {
-        throw const FormatException('Pixiv 小说插图信息不完整，请重试');
+      final urls = data is Map ? data['urls'] : null;
+      Uri? image;
+      if (urls is Map) {
+        for (final size in ['original', 'large', 'regular', 'medium']) {
+          final raw = urls[size];
+          if (raw is! String) continue;
+          final uri = Uri.tryParse(raw);
+          if (uri != null &&
+              uri.scheme == 'https' &&
+              uri.userInfo.isEmpty &&
+              (uri.host == 'pximg.net' || uri.host.endsWith('.pximg.net'))) {
+            image = uri;
+            break;
+          }
+        }
       }
-      output = output.replaceAll(
-        token.$1,
-        '\n<!--image-->$image<!--image-->\n',
-      );
+      if (image != null) resolved++;
+      replacements[key] =
+          image == null ? '\n[插图不可用]\n' : '\n<!--image-->$image<!--image-->\n';
     }
+    if (!hasText && resolved == 0) {
+      throw accessError ?? const FormatException('Pixiv 小说插图信息不完整，请重试');
+    }
+    output = output.replaceAllMapped(pattern, (m) => replacements[m[0]]!);
     return output;
   }
 }

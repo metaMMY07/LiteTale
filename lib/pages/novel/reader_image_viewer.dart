@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -417,7 +418,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer>
       child: PhotoView(
         imageProvider: frame.provider,
         controller: _photoController,
-        semanticLabel: '插图',
+        semanticLabel: context.ui('插图'),
         backgroundDecoration: const BoxDecoration(),
         basePosition: Alignment.center,
         minScale: PhotoViewComputedScale.contained,
@@ -538,7 +539,7 @@ class _ReaderImageViewerState extends State<ReaderImageViewer>
     },
     child: Semantics(
       namesRoute: true,
-      label: '图片预览',
+      label: context.ui('图片预览'),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Stack(
@@ -688,7 +689,7 @@ class _PreviewActions extends StatelessWidget {
             ? AppleGlassButton(
               symbol: 'xmark',
               glyph: CupertinoIcons.xmark,
-              label: '关闭预览',
+              label: context.ui('关闭预览'),
               brightness: Brightness.dark,
               foreground: Colors.white,
               onPressed: onClose,
@@ -704,14 +705,14 @@ class _PreviewActions extends StatelessWidget {
             actions: [
               AppleGlassAction(
                 id: 'save',
-                label: '保存到相册',
+                label: context.ui('保存到相册'),
                 symbol: 'arrow.down.to.line',
                 fallbackIcon: CupertinoIcons.arrow_down_to_line,
                 onPressed: onSave,
               ),
               AppleGlassAction(
                 id: 'export',
-                label: '导出原图',
+                label: context.ui('导出原图'),
                 symbol: 'square.and.arrow.up',
                 fallbackIcon: CupertinoIcons.share,
                 onPressed: onExport,

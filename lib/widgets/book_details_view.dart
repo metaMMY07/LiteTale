@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
@@ -665,10 +666,10 @@ class _BookDetailsViewState extends State<BookDetailsView>
           child: DetailCtaLabelTransition(
             label:
                 target == null
-                    ? '暂无可读章节'
+                    ? context.ui('暂无可读章节')
                     : resume == null
-                    ? '开始阅读'
-                    : '继续阅读',
+                    ? context.ui('开始阅读')
+                    : context.ui('继续阅读'),
             maxLines: apple ? 1 : 2,
             overflow: apple ? TextOverflow.ellipsis : null,
             textAlign: TextAlign.center,
@@ -708,7 +709,10 @@ class _BookDetailsViewState extends State<BookDetailsView>
                   ReaderRoundAction(
                     key: const ValueKey('detail-bookmark'),
                     size: actionHeight,
-                    label: widget.inShelf ? '移出书架' : '加入书架',
+                    label:
+                        widget.inShelf
+                            ? context.ui('移出书架')
+                            : context.ui('加入书架'),
                     selected: widget.inShelf,
                     symbol: widget.inShelf ? 'bookmark.fill' : 'bookmark',
                     tint: widget.inShelf ? colors.primary : null,
@@ -734,7 +738,10 @@ class _BookDetailsViewState extends State<BookDetailsView>
                               );
                       final child = Center(
                         child: Semantics(
-                          label: widget.inShelf ? '移出书架' : '加入书架',
+                          label:
+                              widget.inShelf
+                                  ? context.ui('移出书架')
+                                  : context.ui('加入书架'),
                           button: true,
                           child:
                               widget.inShelf
@@ -835,7 +842,7 @@ class _BookDetailsViewState extends State<BookDetailsView>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '简介',
+                      context.ui('简介'),
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: colors.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -870,13 +877,16 @@ class _BookDetailsViewState extends State<BookDetailsView>
               children: [
                 Expanded(
                   child: Text(
-                    '目录',
+                    context.ui('目录'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
                 if (widget.volumes.isNotEmpty)
                   Text(
-                    '${widget.volumes.length} 卷 · $_chapterCount 章',
+                    context.uiFormat(context.ui('{0} 卷 · {1} 章'), [
+                      widget.volumes.length,
+                      _chapterCount,
+                    ]),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -905,15 +915,20 @@ class _BookDetailsViewState extends State<BookDetailsView>
                           )
                           : null,
                   onPressed: () => _toggleAllVolumes(allOpen),
-                  child: Text(allOpen ? '收起全部' : '展开全部'),
+                  child: Text(
+                    allOpen ? context.ui('收起全部') : context.ui('展开全部'),
+                  ),
                 ),
               ),
             ),
           ),
         ),
       if (_rowCount == 0)
-        const SliverToBoxAdapter(
-          child: Padding(padding: EdgeInsets.all(24), child: Text('暂无目录')),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(context.ui('暂无目录')),
+          ),
         ),
       SliverList(
         delegate: SliverChildBuilderDelegate(
@@ -939,17 +954,20 @@ class _BookDetailsViewState extends State<BookDetailsView>
                       children: [
                         Expanded(
                           child: Text(
-                            volume.title.trim().isEmpty ? '正文' : volume.title,
+                            volume.title.trim().isEmpty
+                                ? context.ui('正文')
+                                : volume.title,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          '${volume.chapters.length} 章',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                          context.uiFormat(context.ui('{0} 章'), [
+                            volume.chapters.length,
+                          ]),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
                         ),
                         const SizedBox(width: 8),
                         RotationTransition(
@@ -957,7 +975,9 @@ class _BookDetailsViewState extends State<BookDetailsView>
                           child: Icon(
                             Icons.keyboard_arrow_down_rounded,
                             color:
-                                apple ? colors.onSurfaceVariant : colors.primary,
+                                apple
+                                    ? colors.onSurfaceVariant
+                                    : colors.primary,
                           ),
                         ),
                       ],
@@ -1000,7 +1020,8 @@ class _BookDetailsViewState extends State<BookDetailsView>
           },
           childCount: _rowCount,
           findChildIndexCallback: (key) {
-            if (key is ValueKey<String> && key.value.startsWith('volume-row-')) {
+            if (key is ValueKey<String> &&
+                key.value.startsWith('volume-row-')) {
               final v = int.tryParse(key.value.substring(11));
               if (v != null && v >= 0 && v < _volumeStarts.length) {
                 return _volumeStarts[v];
@@ -1107,8 +1128,8 @@ class BookDetailTagsButton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _BookInfoSheetHeading(
-                  title: '书籍标签',
+                _BookInfoSheetHeading(
+                  title: context.ui('书籍标签'),
                   icon: Icons.sell_outlined,
                 ),
                 Wrap(
@@ -1193,7 +1214,7 @@ class BookDetailTagsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_labels.isEmpty) return const SizedBox.shrink();
     return AppIconButton(
-      tooltip: '书籍标签',
+      tooltip: context.ui('书籍标签'),
       color: color,
       iconSize: iconSize,
       icon: Icon(usesAppleGlass ? CupertinoIcons.tag : Icons.sell_outlined),
@@ -1222,8 +1243,8 @@ Future<void> _showIntroduction(BuildContext context, String introduction) =>
               24 + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
-              const _BookInfoSheetHeading(
-                title: '简介',
+              _BookInfoSheetHeading(
+                title: context.ui('简介'),
                 icon: Icons.description_outlined,
               ),
               SelectionArea(
@@ -1531,7 +1552,7 @@ class _BookDetailsHeaderState extends State<BookDetailsHeader> {
     final apple = theme.platform == TargetPlatform.iOS;
     final mobile = apple || theme.platform == TargetPlatform.android;
     final info = widget.info;
-    final title = info?.title ?? widget.hint?.title ?? '作品详情';
+    final title = info?.title ?? widget.hint?.title ?? context.ui('作品详情');
     final cover = widget._coverUrl;
     final route = ModalRoute.of(context);
     final flight =
@@ -1682,7 +1703,10 @@ class _BookDetailsHeaderState extends State<BookDetailsHeader> {
                                       Padding(
                                         padding: const EdgeInsets.only(top: 8),
                                         child: Text(
-                                          '${widget.volumes} 卷 · ${widget.chapters} 章',
+                                          context.uiFormat(
+                                            context.ui('{0} 卷 · {1} 章'),
+                                            [widget.volumes, widget.chapters],
+                                          ),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 color: colors.onSurfaceVariant,
@@ -1705,7 +1729,7 @@ class _BookDetailsHeaderState extends State<BookDetailsHeader> {
                                       Padding(
                                         padding: const EdgeInsets.only(top: 8),
                                         child: Text(
-                                          '动画化',
+                                          context.ui('动画化'),
                                           style: TextStyle(
                                             color: colors.primary,
                                           ),

@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/widgets/ios_solid_surface.dart';
 import 'package:flutter/material.dart';
@@ -80,7 +81,7 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
     if (_selectedChapters.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('请选择要下载的章节')));
+      ).showSnackBar(SnackBar(content: Text(context.ui('请选择要下载的章节'))));
       return;
     }
 
@@ -92,7 +93,7 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('开始下载')));
+      ).showSnackBar(SnackBar(content: Text(context.ui('开始下载'))));
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
@@ -106,10 +107,10 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('选择下载章节'),
+        title: Text(context.ui('选择下载章节')),
         actions: [
           AppIconButton(
-            tooltip: _isSelectingAll ? '取消全选' : '全选未下载',
+            tooltip: _isSelectingAll ? context.ui('取消全选') : context.ui('全选未下载'),
             icon: Icon(
               _isSelectingAll
                   ? Icons.check_box_rounded
@@ -118,7 +119,7 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
             onPressed: _toggleSelectAll,
           ),
           AppIconButton(
-            tooltip: '开始下载',
+            tooltip: context.ui('开始下载'),
             icon: const Icon(Icons.download_rounded),
             onPressed: _startDownload,
           ),
@@ -153,7 +154,7 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
                           onPressed:
                               _selectedChapters.isEmpty ? null : _startDownload,
                           icon: const Icon(Icons.download_rounded),
-                          label: const Text('开始下载'),
+                          label: Text(context.ui('开始下载')),
                         ),
                       ],
                     ),

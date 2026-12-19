@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wild/sources/book_source.dart';
@@ -117,8 +118,8 @@ class _HomePageState extends State<HomePage> {
       final signed = await autoSign();
       if (signed && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('今日已自动签到'),
+          SnackBar(
+            content: Text(context.ui('今日已自动签到')),
             duration: Duration(seconds: 2),
           ),
         );
@@ -228,19 +229,19 @@ class _HomePageState extends State<HomePage> {
                       : Icons.home_outlined,
               selectedIcon:
                   usesMaterialYou ? Icons.explore_rounded : Icons.home,
-              label: usesMaterialYou ? '发现' : '首页',
+              label: usesMaterialYou ? context.ui('发现') : context.ui('首页'),
               symbol: FluidNavSymbol.compass,
             ),
-            const FluidNavigationDestination(
+            FluidNavigationDestination(
               icon: Icons.bookmarks_outlined,
               selectedIcon: Icons.bookmarks_rounded,
-              label: '书架',
+              label: context.ui('书架'),
               symbol: FluidNavSymbol.ribbonBook,
             ),
-            const FluidNavigationDestination(
+            FluidNavigationDestination(
               icon: Icons.history_outlined,
               selectedIcon: Icons.history_rounded,
-              label: '历史',
+              label: context.ui('历史'),
               symbol: FluidNavSymbol.history,
             ),
             FluidNavigationDestination(
@@ -250,7 +251,7 @@ class _HomePageState extends State<HomePage> {
                       : Icons.more_horiz_outlined,
               selectedIcon:
                   usesMaterialYou ? Icons.person_rounded : Icons.more_horiz,
-              label: usesMaterialYou ? '我的' : '更多',
+              label: usesMaterialYou ? context.ui('我的') : context.ui('更多'),
               symbol: FluidNavSymbol.person,
               showBadge: state.updateInfo != null,
             ),
@@ -299,12 +300,12 @@ class _HomePageState extends State<HomePage> {
                                     NavigationDestination(
                                       icon: Badge(
                                         isLabelVisible: destination.showBadge,
-                                        label: const Text('新'),
+                                        label: Text(context.ui('新')),
                                         child: Icon(destination.icon),
                                       ),
                                       selectedIcon: Badge(
                                         isLabelVisible: destination.showBadge,
-                                        label: const Text('新'),
+                                        label: Text(context.ui('新')),
                                         child: Icon(destination.selectedIcon),
                                       ),
                                       label: destination.label,

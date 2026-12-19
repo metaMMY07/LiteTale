@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -271,14 +272,14 @@ class _Wenku8VerificationPageState extends State<Wenku8VerificationPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('文库8站点验证'),
+          title: Text(context.ui('文库8站点验证')),
           actions: [
             AppIconButton(
               onPressed:
                   _initialized && !_extractingHome
                       ? () => _openPage('$_apiHost/login.php')
                       : null,
-              tooltip: '登录',
+              tooltip: context.ui('登录'),
               icon: const Icon(Icons.login_rounded),
             ),
             AppIconButton(
@@ -286,7 +287,7 @@ class _Wenku8VerificationPageState extends State<Wenku8VerificationPage> {
                   _initialized && !_extractingHome
                       ? () => _openPage(_entryUrl)
                       : null,
-              tooltip: '重新打开原站页面',
+              tooltip: context.ui('重新打开原站页面'),
               icon: const Icon(Icons.refresh_rounded),
             ),
           ],
@@ -308,7 +309,7 @@ class _Wenku8VerificationPageState extends State<Wenku8VerificationPage> {
                   actions: [
                     AppButton.text(
                       onPressed: () => setState(() => _error = null),
-                      child: const Text('知道了'),
+                      child: Text(context.ui('知道了')),
                     ),
                   ],
                 ),
@@ -359,9 +360,9 @@ class _Wenku8VerificationPageState extends State<Wenku8VerificationPage> {
                                 : const Icon(Icons.check_rounded),
                         label: Text(
                           _extractingHome
-                              ? '正在读取…'
+                              ? context.ui('正在读取…')
                               : widget.sessionOnly
-                              ? '验证完成并返回'
+                              ? context.ui('验证完成并返回')
                               : '采用网页首页并返回',
                         ),
                       ),

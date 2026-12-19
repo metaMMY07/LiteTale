@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:wild/pages/comics/comic_routes.dart';
@@ -25,7 +26,7 @@ class SourceSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (usesAppleGlass) {
       return IosTopBarScaffold(
-        appBar: settingsAppBar(context, '书源与账号'),
+        appBar: settingsAppBar(context, context.ui('书源与账号')),
         body: LeftAlignedScrollView(
           bottomInset: 28,
           child: Column(
@@ -36,18 +37,18 @@ class SourceSettingsPage extends StatelessWidget {
                   IosSettingsRow(
                     key: const ValueKey('source-card-manage'),
                     icon: CupertinoIcons.folder,
-                    title: '添加与管理书源',
+                    title: context.ui('添加与管理书源'),
                     onTap: () => _manageSources(context),
                   ),
                 ],
               ),
               IosSettingsSection(
                 key: const ValueKey('source-comics-account-section'),
-                title: '漫画',
+                title: context.ui('漫画'),
                 rows: [
                   IosSettingsRow(
                     icon: CupertinoIcons.add,
-                    title: '添加与管理漫画源',
+                    title: context.ui('添加与管理漫画源'),
                     onTap:
                         () => Navigator.of(context).push(
                           HorizontalCoverPageRoute(
@@ -58,7 +59,7 @@ class SourceSettingsPage extends StatelessWidget {
                   IosSettingsRow(
                     key: const ValueKey('source-card-comics-account'),
                     icon: CupertinoIcons.person_crop_square,
-                    title: '拷贝漫画账号与内存缓存',
+                    title: context.ui('拷贝漫画账号与内存缓存'),
                     onTap: () => openComicAccountPage(context),
                   ),
                 ],
@@ -69,7 +70,7 @@ class SourceSettingsPage extends StatelessWidget {
       );
     }
     return Scaffold(
-      appBar: settingsAppBar(context, '书源与账号'),
+      appBar: settingsAppBar(context, context.ui('书源与账号')),
       body: LeftAlignedScrollView(
         phoneInset: usesMaterialYou ? 20 : 16,
         tabletInset: 32,
@@ -82,18 +83,18 @@ class SourceSettingsPage extends StatelessWidget {
                 MaterialSettingsRow(
                   key: const ValueKey('source-card-manage'),
                   icon: Icons.library_add_outlined,
-                  title: '添加与管理书源',
+                  title: context.ui('添加与管理书源'),
                   onTap: () => _manageSources(context),
                 ),
               ],
             ),
             MaterialSettingsSection(
               key: const ValueKey('source-comics-account-section'),
-              title: '漫画',
+              title: context.ui('漫画'),
               rows: [
                 MaterialSettingsRow(
                   icon: Icons.library_add_outlined,
-                  title: '添加与管理漫画源',
+                  title: context.ui('添加与管理漫画源'),
                   onTap:
                       () => Navigator.of(context).push(
                         HorizontalCoverPageRoute(
@@ -104,7 +105,7 @@ class SourceSettingsPage extends StatelessWidget {
                 MaterialSettingsRow(
                   key: const ValueKey('source-card-comics-account'),
                   icon: Icons.manage_accounts_outlined,
-                  title: '拷贝漫画账号与内存缓存',
+                  title: context.ui('拷贝漫画账号与内存缓存'),
                   onTap: () => openComicAccountPage(context),
                 ),
               ],
@@ -121,7 +122,7 @@ class _ManageSourcesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IosTopBarScaffold(
-    appBar: settingsAppBar(context, '管理书源'),
+    appBar: settingsAppBar(context, context.ui('管理书源')),
     body: LeftAlignedCustomScrollView(
       bottomInset: 28,
       slivers: [
@@ -131,11 +132,11 @@ class _ManageSourcesPage extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: MaterialSettingsSection(
-                title: '缓存',
+                title: context.ui('缓存'),
                 rows: [
                   MaterialSettingsRow(
                     icon: Icons.cleaning_services_outlined,
-                    title: '清除接口缓存',
+                    title: context.ui('清除接口缓存'),
                     description: '保留账号、书架和阅读记录',
                     trailing: null,
                     onTap: () => _clearCache(context),
@@ -202,7 +203,7 @@ class CacheSettingsPage extends StatelessWidget {
           buildRow(
             materialIcon: Icons.menu_book_outlined,
             cupertinoIcon: CupertinoIcons.book,
-            title: '清除接口与详情缓存',
+            title: context.ui('清除接口与详情缓存'),
             value: detailSize,
             showChevron: true,
             onTap: () => _clearCache(context, detailCount: stats.detailCount),
@@ -210,13 +211,13 @@ class CacheSettingsPage extends StatelessWidget {
           buildRow(
             materialIcon: Icons.article_outlined,
             cupertinoIcon: CupertinoIcons.doc_text,
-            title: '清除章节正文缓存',
+            title: context.ui('清除章节正文缓存'),
             value: chapterSize,
             showChevron: true,
             onTap:
                 () => _confirmClear(
                   context,
-                  title: '清除章节正文缓存',
+                  title: context.ui('清除章节正文缓存'),
                   message:
                       '当前已缓存 ${stats.chapterCount} 章正文。保留离线下载、本地 EPUB、书架和阅读进度；下次阅读对应章节时将重新加载。',
                   action: clearChapterCache,
@@ -226,13 +227,13 @@ class CacheSettingsPage extends StatelessWidget {
           buildRow(
             materialIcon: Icons.image_outlined,
             cupertinoIcon: CupertinoIcons.photo,
-            title: '清除封面与插图缓存',
+            title: context.ui('清除封面与插图缓存'),
             value: imageSize,
             showChevron: true,
             onTap:
                 () => _confirmClear(
                   context,
-                  title: '清除封面与插图缓存',
+                  title: context.ui('清除封面与插图缓存'),
                   message:
                       '当前已缓存 ${stats.imageCount} 张封面与插图。保留离线下载与本地 EPUB；下次查看时将重新加载图片。',
                   action: clearImageCache,
@@ -242,13 +243,13 @@ class CacheSettingsPage extends StatelessWidget {
           buildRow(
             materialIcon: Icons.cleaning_services_outlined,
             cupertinoIcon: CupertinoIcons.trash,
-            title: '清除全部缓存',
+            title: context.ui('清除全部缓存'),
             value: totalSize,
             showChevron: true,
             onTap:
                 () => _confirmClear(
                   context,
-                  title: '清除全部缓存',
+                  title: context.ui('清除全部缓存'),
                   message:
                       '将清除 ${stats.detailCount} 本详情、${stats.chapterCount} 章正文及 ${stats.imageCount} 张图片缓存，但保留账号、书架、阅读记录、书签笔记、离线下载与本地 EPUB。',
                   action: clearAllAppCaches,
@@ -261,7 +262,7 @@ class CacheSettingsPage extends StatelessWidget {
           buildRow(
             materialIcon: Icons.storage_outlined,
             cupertinoIcon: CupertinoIcons.folder,
-            title: '图片缓存上限',
+            title: context.ui('图片缓存上限'),
             value: '$limitMb MB',
             showChevron: true,
             onTap: () => _pickImageQuota(context, limitMb),
@@ -269,7 +270,7 @@ class CacheSettingsPage extends StatelessWidget {
           buildRow(
             materialIcon: Icons.bookmark_outline_rounded,
             cupertinoIcon: CupertinoIcons.bookmark,
-            title: '常驻保护书籍',
+            title: context.ui('常驻保护书籍'),
             value: '${stats.pinnedBookCount} 本',
           ),
         ];
@@ -280,24 +281,27 @@ class CacheSettingsPage extends StatelessWidget {
             if (apple) ...[
               IosSettingsSection(
                 key: const ValueKey('cache-settings-section'),
-                title: '缓存清理',
+                title: context.ui('缓存清理'),
                 rows: clearRows,
               ),
-              IosSettingsSection(title: '缓存策略', rows: policyRows),
+              IosSettingsSection(title: context.ui('缓存策略'), rows: policyRows),
             ] else ...[
               MaterialSettingsSection(
                 key: const ValueKey('cache-settings-section'),
-                title: '缓存清理',
+                title: context.ui('缓存清理'),
                 rows: clearRows,
               ),
-              MaterialSettingsSection(title: '缓存策略', rows: policyRows),
+              MaterialSettingsSection(
+                title: context.ui('缓存策略'),
+                rows: policyRows,
+              ),
             ],
           ],
         );
 
         if (!apple) {
           return Scaffold(
-            appBar: settingsAppBar(context, '缓存'),
+            appBar: settingsAppBar(context, context.ui('缓存')),
             body: LeftAlignedScrollView(
               phoneInset: usesMaterialYou ? 20 : 16,
               tabletInset: 32,
@@ -308,7 +312,7 @@ class CacheSettingsPage extends StatelessWidget {
         }
 
         return IosTopBarScaffold(
-          appBar: settingsAppBar(context, '缓存'),
+          appBar: settingsAppBar(context, context.ui('缓存')),
           body: LeftAlignedScrollView(bottomInset: 24, child: content),
         );
       },
@@ -326,7 +330,7 @@ String _formatCacheBytes(int bytes) {
 Future<void> _clearCache(BuildContext context, {int? detailCount}) =>
     _confirmClear(
       context,
-      title: '清除接口与详情缓存',
+      title: context.ui('清除接口与详情缓存'),
       message:
           detailCount == null
               ? '下次打开页面时会重新获取目录和列表数据。'
@@ -351,11 +355,11 @@ Future<void> _confirmClear(
           actions: [
             AppButton.text(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(context.ui('取消')),
             ),
             AppButton.filled(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('清除'),
+              child: Text(context.ui('清除')),
             ),
           ],
         ),
@@ -369,7 +373,7 @@ Future<void> _pickImageQuota(BuildContext context, int currentMb) async {
   const options = <int, String>{100: '100 MB', 200: '200 MB', 500: '500 MB'};
   final selected = await chooseSetting<int>(
     context,
-    '图片缓存上限',
+    context.ui('图片缓存上限'),
     options,
     currentMb,
   );

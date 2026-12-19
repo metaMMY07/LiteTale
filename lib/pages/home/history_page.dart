@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/book_cover_image.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/platform_controls.dart';
@@ -152,14 +153,17 @@ class _HistoryPageState extends State<HistoryPage> {
                   (isAllSources || showingComics)
                       ? null
                       : _resolveHistoryNovelSource(allNovels, effectiveValue);
-              final sourceLabel = _historySourceLabel(
-                effectiveValue,
-                isAllSources: isAllSources,
-                showingComics: showingComics,
-                source: selectedNovelSource,
-                entries: entries,
-                comicEntries: _allComicHistories,
-              );
+              final sourceLabel =
+                  isAllSources
+                      ? context.ui("全部书源")
+                      : _historySourceLabel(
+                        effectiveValue,
+                        isAllSources: isAllSources,
+                        showingComics: showingComics,
+                        source: selectedNovelSource,
+                        entries: entries,
+                        comicEntries: _allComicHistories,
+                      );
 
               void onSelectSource(String value) {
                 if (cubit.localOnly && value != SourceId.localEpub.name) {
@@ -177,16 +181,21 @@ class _HistoryPageState extends State<HistoryPage> {
                   context: context,
                   builder:
                       (context) => AlertDialog.adaptive(
-                        title: const Text('清空历史'),
-                        content: Text('确定要清空$targetLabel的阅读历史吗？此操作不可恢复。'),
+                        title: Text(context.ui('清空历史')),
+                        content: Text(
+                          context.uiFormat(
+                            context.ui('确定要清空{0}的阅读历史吗？此操作不可恢复。'),
+                            [targetLabel],
+                          ),
+                        ),
                         actions: [
                           AppButton.text(
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('取消'),
+                            child: Text(context.ui('取消')),
                           ),
                           AppButton.text(
                             onPressed: () => Navigator.pop(context, true),
-                            child: const Text('确定'),
+                            child: Text(context.ui('确定')),
                           ),
                         ],
                       ),
@@ -225,13 +234,17 @@ class _HistoryPageState extends State<HistoryPage> {
                       ? null
                       : MediaQuery.sizeOf(context).width.clamp(0, 400) * .42;
               final menuItems = [
-                for (final e in entries) {'value': e.value, 'label': e.label},
+                for (final e in entries)
+                  {
+                    'value': e.value,
+                    'label': e.value == 'all' ? context.ui('全部书源') : e.label,
+                  },
               ];
 
               return IosTopBarScaffold(
                 appBar: AppBar(
                   title: Text(
-                    apple ? '历史' : '阅读历史',
+                    apple ? context.ui('历史') : context.ui('阅读历史'),
                     style: apple ? iosHomeTitleStyle : null,
                   ),
                   centerTitle: apple,
@@ -276,7 +289,10 @@ class _HistoryPageState extends State<HistoryPage> {
                                               i < entries.length;
                                               i++
                                             )
-                                              i: entries[i].label,
+                                              i:
+                                                  entries[i].value == 'all'
+                                                      ? context.ui('全部书源')
+                                                      : entries[i].label,
                                           };
                                           final currentIndex = entries
                                               .indexWhere(
@@ -285,7 +301,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                               );
                                           final index = await chooseSetting(
                                             context,
-                                            '阅读历史筛选',
+                                            context.ui('阅读历史筛选'),
                                             options,
                                             currentIndex < 0 ? 0 : currentIndex,
                                           );
@@ -330,7 +346,7 @@ class _HistoryPageState extends State<HistoryPage> {
                             actions: [
                               AppleGlassAction(
                                 id: 'clear-history',
-                                label: '清空历史',
+                                label: context.ui('清空历史'),
                                 symbol: 'trash',
                                 fallbackIcon: CupertinoIcons.trash,
                                 onPressed: clearHistory,
@@ -341,7 +357,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       )
                     else
                       AppIconButton(
-                        tooltip: '清空历史',
+                        tooltip: context.ui('清空历史'),
                         icon: const Icon(Icons.delete_outline_rounded),
                         onPressed: clearHistory,
                       ),
@@ -360,14 +376,14 @@ class _HistoryPageState extends State<HistoryPage> {
                                     value: _HistoryTabSegment.novel,
                                     label: Text(
                                       isAllSources
-                                          ? '全部书源'
+                                          ? context.ui('全部书源')
                                           : (selectedNovelSource?.label ??
                                               sourceLabel),
                                     ),
                                   ),
-                                  const ButtonSegment(
+                                  ButtonSegment(
                                     value: _HistoryTabSegment.localEpub,
-                                    label: Text('本地书籍'),
+                                    label: Text(context.ui('本地书籍')),
                                   ),
                                 ],
                                 selected: {selectedSegment},
@@ -433,9 +449,9 @@ class _HistoryPageState extends State<HistoryPage> {
         return const CenteredLoadingIndicator();
       }
       if (filteredComics.isEmpty) {
-        return const AppEmptyState(
+        return AppEmptyState(
           icon: Icons.history_rounded,
-          message: '暂无阅读历史',
+          message: context.ui('暂无阅读历史'),
         );
       }
       return RefreshIndicator.adaptive(
@@ -479,9 +495,9 @@ class _HistoryPageState extends State<HistoryPage> {
               .where((h) => w8.trySourceOf(h.novelId) == targetSource)
               .toList();
       if (filtered.isEmpty) {
-        return const AppEmptyState(
+        return AppEmptyState(
           icon: Icons.history_rounded,
-          message: '暂无阅读历史',
+          message: context.ui('暂无阅读历史'),
         );
       }
       final indexes = {
@@ -534,9 +550,9 @@ class _HistoryPageState extends State<HistoryPage> {
       if (loadingNovels || !_comicHistoryLoaded) {
         return const CenteredLoadingIndicator();
       }
-      return const AppEmptyState(
+      return AppEmptyState(
         icon: Icons.history_rounded,
-        message: '暂无阅读历史',
+        message: context.ui('暂无阅读历史'),
       );
     }
 
@@ -694,9 +710,9 @@ class _HistoryItem extends StatelessWidget {
     Future<void> open(Future<void> Function() navigate) async {
       if (ModalRoute.of(context)?.isCurrent == false) return;
       if (source == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('此书源已移除或记录无效，请重新导入后查看')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.ui('此书源已移除或记录无效，请重新导入后查看'))),
+        );
         return;
       }
       final scope = bookNavigationScope(history.novelId);
@@ -750,12 +766,16 @@ class _HistoryItem extends StatelessWidget {
             context: context,
             builder:
                 (dialogContext) => AlertDialog.adaptive(
-                  title: const Text('删除历史记录'),
-                  content: Text('确定要删除《${history.novelName}》的阅读历史吗？'),
+                  title: Text(context.ui('删除历史记录')),
+                  content: Text(
+                    context.uiFormat(context.ui('确定要删除《{0}》的阅读历史吗？'), [
+                      history.novelName,
+                    ]),
+                  ),
                   actions: [
                     AppButton.text(
                       onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('取消'),
+                      child: Text(context.ui('取消')),
                     ),
                     AppButton.text(
                       onPressed: () async {
@@ -764,8 +784,8 @@ class _HistoryItem extends StatelessWidget {
                           await historyCubit.deleteHistory(history.novelId);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('已删除阅读历史'),
+                              SnackBar(
+                                content: Text(context.ui('已删除阅读历史')),
                                 duration: Duration(seconds: 2),
                               ),
                             );
@@ -781,7 +801,7 @@ class _HistoryItem extends StatelessWidget {
                           }
                         }
                       },
-                      child: const Text('确定'),
+                      child: Text(context.ui('确定')),
                     ),
                   ],
                 ),
@@ -832,13 +852,16 @@ class _HistoryItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '作者：${history.author}',
+                      context.uiField(context.ui('作者'), history.author),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     if (showSource) ...[
                       const SizedBox(height: 2),
                       Text(
-                        '来源：${source?.label ?? '已移除书源'}',
+                        context.uiField(
+                          context.ui('来源'),
+                          source?.label ?? context.ui('已移除书源'),
+                        ),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -846,7 +869,10 @@ class _HistoryItem extends StatelessWidget {
                     ],
                     const SizedBox(height: 4),
                     Text(
-                      '最后阅读：${dateFormat.format(lastReadAt)}',
+                      context.uiField(
+                        context.ui('最后阅读'),
+                        dateFormat.format(lastReadAt),
+                      ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -944,7 +970,7 @@ class _HistoryItem extends StatelessWidget {
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
-                                        '继续阅读 - ${history.chapterTitle}',
+                                        '${context.ui('继续阅读')} - ${history.chapterTitle}',
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: Theme.of(
@@ -992,7 +1018,8 @@ class _HistoryItem extends StatelessWidget {
                                   ),
                                   const TextSpan(text: ' '),
                                   TextSpan(
-                                    text: '继续阅读 - ${history.chapterTitle}',
+                                    text:
+                                        '${context.ui('继续阅读')} - ${history.chapterTitle}',
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium

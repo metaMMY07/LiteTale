@@ -1255,8 +1255,9 @@ class _TextWriter {
       );
       return;
     }
-    final normal = value.replaceAll(RegExp(r'[\t\n\f\r \u00a0]+'), ' ');
-    final body = normal.trim();
+    // HTML collapses ASCII spacing, not NBSP or an ideographic indent.
+    final normal = value.replaceAll(RegExp(r'[\t\n\f\r ]+'), ' ');
+    final body = normal.replaceAll(RegExp(r'^ | $'), '');
     if (body.isEmpty) {
       if (!_lineStart && normal.isNotEmpty) _pendingSpace = true;
       return;

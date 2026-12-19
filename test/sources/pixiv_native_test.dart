@@ -116,6 +116,34 @@ void main() {
     expect(novels.entries, isEmpty);
   });
   test(
+    'localized Pixiv links and missing artwork keep multilingual prose readable',
+    () async {
+      final definition = RuleSourceDefinition.fromLegadoJson(rule('/novel'));
+      final source = PixivBookSource(
+        definition,
+        transport: transport((uri) {
+          expect(uri.path, '/ajax/novel/42');
+          return {
+            'title': '日本語',
+            'seriesNavData': {},
+            'content':
+                '\uFEFF夜明け\r\n[[rb:朝 > あさ]][uploadedimage:9]English 繁體 𠮷',
+          };
+        }),
+      );
+      final aid = ruleBookId(
+        definition.id,
+        'https://www.pixiv.net/ja/novel/show.php?id=42',
+      );
+      final detail = await source.detail(aid);
+      final chapter = await source.chapter(
+        aid,
+        detail.volumes.single.chapters.single.cid,
+      );
+      expect(chapter.content, '夜明け\n朝（あさ）\n[插图不可用]\nEnglish 繁體 𠮷');
+    },
+  );
+  test(
     'official novel search, complete series and text with embedded image',
     () async {
       final paths = <String>[];
@@ -163,6 +191,7 @@ void main() {
         }),
       );
       final hits = await source.search('小説', '', 1);
+      expect(paths.first, '/ajax/search/novels/%E5%B0%8F%E8%AA%AC');
       final book = hits.records.single.aid;
       final detail = await source.detail(book);
       expect(detail.info.title, 'series');
@@ -221,7 +250,7 @@ void main() {
         ),
         transport: transport((u) {
           paths.add(u);
-          if (u.path.startsWith('/ajax/search/artworks/'))
+          if (u.path.startsWith('/ajax/search/artworks/')) {
             return {
               'illustManga': {
                 'total': 1,
@@ -230,13 +259,15 @@ void main() {
                 ],
               },
             };
-          if (u.path.endsWith('/pages'))
+          }
+          if (u.path.endsWith('/pages')) {
             return List.generate(
               9,
               (i) => {
                 'urls': {'original': 'https://i.pximg.net/$i.jpg'},
               },
             );
+          }
           return {'id': '88', 'title': 'manga', 'pageCount': 9};
         }),
       );
@@ -293,13 +324,14 @@ void main() {
               },
             };
           }
-          if (u.path.endsWith('/pages'))
+          if (u.path.endsWith('/pages')) {
             return [
               for (var i = 0; i < 2; i++)
                 {
                   'urls': {'original': 'https://i.pximg.net/$i.jpg'},
                 },
             ];
+          }
           final id = u.path.split('/').last;
           return {
             'id': id,

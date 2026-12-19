@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/cubits/reader_curl_cubit.dart';
@@ -19,9 +20,15 @@ class ReaderCurlSetting extends StatelessWidget {
       onPressed:
           enabled
               ? () async {
-                final effect = await chooseSetting(context, '翻页效果', {
-                  for (final effect in choices) effect: effect.label,
-                }, selected);
+                final effect = await chooseSetting(
+                  context,
+                  context.ui('翻页效果'),
+                  {
+                    for (final effect in choices)
+                      effect: context.ui(effect.label),
+                  },
+                  selected,
+                );
                 if (effect != null && context.mounted) {
                   await settingsAction(
                     context,
@@ -30,7 +37,7 @@ class ReaderCurlSetting extends StatelessWidget {
                 }
               }
               : null,
-      child: Text(selected.label),
+      child: Text(context.ui(selected.label)),
     );
   }
 }

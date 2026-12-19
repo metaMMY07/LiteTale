@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/platform_controls.dart';
 import 'package:wild/services/read_request.dart';
 import 'package:wild/sources/book_source.dart';
@@ -224,7 +225,7 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: AppleGlassMenu(
-                label: '分类',
+                label: context.ui('分类'),
                 selected: _category?.toString() ?? 'all',
                 items: [
                   const {'label': '全部', 'value': 'all'},
@@ -248,7 +249,7 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
             child: Row(
               children: [
                 ChoiceChip(
-                  label: const Text('全部'),
+                  label: Text(context.ui('全部')),
                   selected: _category == null,
                   onSelected: (_) {
                     _category = null;
@@ -285,10 +286,10 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: AppSegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 1, label: Text('日榜')),
-                ButtonSegment(value: 7, label: Text('周榜')),
-                ButtonSegment(value: 31, label: Text('月榜')),
+              segments: [
+                ButtonSegment(value: 1, label: Text(context.ui('日榜'))),
+                ButtonSegment(value: 7, label: Text(context.ui('周榜'))),
+                ButtonSegment(value: 31, label: Text(context.ui('月榜'))),
               ],
               selected: {_days},
               onSelectionChanged: (s) {
@@ -298,7 +299,10 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
             ),
           ),
       if (widget.mode == 'rank' && _source == SourceId.lnovel)
-        const Padding(padding: EdgeInsets.all(12), child: Text('按原站阅读人气排序')),
+        Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(context.ui('按原站阅读人气排序')),
+        ),
       if (_source == SourceId.bili && widget.mode == 'rank')
         if (usesAppleGlass)
           AppleGlassFilterBar(
@@ -313,9 +317,9 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: AppSegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 7, label: Text('周点击榜')),
-                ButtonSegment(value: 31, label: Text('月点击榜')),
+              segments: [
+                ButtonSegment(value: 7, label: Text(context.ui('周点击榜'))),
+                ButtonSegment(value: 31, label: Text(context.ui('月点击榜'))),
               ],
               selected: {_days},
               onSelectionChanged: (selection) {
@@ -325,9 +329,9 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
             ),
           ),
       if (widget.mode == 'all' && _source == SourceId.lightNovelShelf)
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(12),
-          child: Text('轻书架按分卷收录，此处展示全部书籍'),
+          child: Text(context.ui('轻书架按分卷收录，此处展示全部书籍')),
         ),
       if (_error != null && _page != null)
         ConstrainedBox(
@@ -345,7 +349,7 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
                 : _page == null
                 ? const SizedBox.shrink()
                 : _page!.records.isEmpty
-                ? const Center(child: Text('暂无书籍'))
+                ? Center(child: Text(context.ui('暂无书籍')))
                 : RefreshIndicator.adaptive(
                   onRefresh: _load,
                   child: GridView.builder(
@@ -375,7 +379,7 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
       if (!_loading && _page != null && _page!.currentPage < _page!.maxPage)
         AppButton.text(
           onPressed: _loading ? null : () => _load(more: true),
-          child: const Text('加载更多'),
+          child: Text(context.ui('加载更多')),
         ),
     ],
   );
@@ -394,7 +398,7 @@ class _ShelfCatalogPageState extends State<ShelfCatalogPage> {
         ),
         AppButton.text(
           onPressed: () => _load(more: _page != null),
-          child: const Text('重试'),
+          child: Text(context.ui('重试')),
         ),
       ],
     ),

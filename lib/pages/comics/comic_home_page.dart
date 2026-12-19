@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:wild/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/comics/comics.dart';
@@ -190,7 +191,7 @@ class _ComicHomePageState extends State<ComicHomePage>
               ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)
               : null,
       dividerColor: usesMaterialYou ? Colors.transparent : null,
-      tabs: [for (final tab in _tabs) Tab(text: tab.label)],
+      tabs: [for (final tab in _tabs) Tab(text: context.ui(tab.label))],
     );
     if (!usesMaterialYou) return tabs;
     return Padding(
@@ -284,7 +285,9 @@ class _ComicHomePageState extends State<ComicHomePage>
                       ),
                     ),
                   ),
-                  title: Text(usesMaterialYou ? '发现' : '漫画'),
+                  title: Text(
+                    usesMaterialYou ? context.ui('发现') : context.ui('漫画'),
+                  ),
                   actions: [
                     if (usesMaterialYou)
                       Padding(
@@ -300,14 +303,17 @@ class _ComicHomePageState extends State<ComicHomePage>
                                 ? Icons.light_mode_rounded
                                 : Icons.dark_mode_rounded,
                           ),
-                          tooltip: dark ? '切换浅色模式' : '切换深色模式',
+                          tooltip:
+                              dark
+                                  ? context.ui('切换浅色模式')
+                                  : context.ui('切换深色模式'),
                           onPressed: () => unawaited(_switchTheme()),
                         ),
                       )
                     else
                       AppIconButton(
                         icon: const Icon(Icons.search_rounded),
-                        tooltip: '搜索漫画',
+                        tooltip: context.ui('搜索漫画'),
                         onPressed:
                             () => openComicSearch(
                               context,
@@ -516,11 +522,11 @@ class _ComicRecommendTab extends StatelessWidget {
                             : null,
                   )
               else if (feed.sections.isNotEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 32),
                   child: AppEmptyState(
                     icon: Icons.explore_outlined,
-                    message: '暂无推荐内容',
+                    message: context.ui('暂无推荐内容'),
                   ),
                 )
               else ...[
@@ -528,8 +534,8 @@ class _ComicRecommendTab extends StatelessWidget {
                   _ComicHorizontalSection(
                     title:
                         repository.api.supportsRanking || supportsTopics
-                            ? '编辑推荐'
-                            : '推荐作品',
+                            ? context.ui('编辑推荐')
+                            : context.ui('推荐作品'),
                     items: feed.recommendations,
                     repository: repository,
                     onMore:
@@ -540,7 +546,7 @@ class _ComicRecommendTab extends StatelessWidget {
                   ),
                 if (feed.hot.isNotEmpty)
                   _ComicHorizontalSection(
-                    title: '热门连载',
+                    title: context.ui('热门连载'),
                     items: feed.hot,
                     repository: repository,
                     onMore:
@@ -548,7 +554,7 @@ class _ComicRecommendTab extends StatelessWidget {
                   ),
                 if (feed.newest.isNotEmpty)
                   _ComicHorizontalSection(
-                    title: '最近更新',
+                    title: context.ui('最近更新'),
                     items: feed.newest,
                     repository: repository,
                     onMore:
@@ -556,7 +562,7 @@ class _ComicRecommendTab extends StatelessWidget {
                   ),
                 if (feed.finished.isNotEmpty)
                   _ComicHorizontalSection(
-                    title: '已完结作品',
+                    title: context.ui('已完结作品'),
                     items: feed.finished,
                     repository: repository,
                     onMore:
@@ -569,14 +575,14 @@ class _ComicRecommendTab extends StatelessWidget {
                     child: Row(
                       children: [
                         Text(
-                          '专题推荐',
+                          context.ui('专题推荐'),
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                         const Spacer(),
                         TextButton(
                           onPressed: onOpenTopics,
-                          child: const Text('全部专题'),
+                          child: Text(context.ui('全部专题')),
                         ),
                       ],
                     ),
@@ -614,11 +620,11 @@ class _ComicRecommendTab extends StatelessWidget {
                     ),
                 ],
                 if (!hasLegacy)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 32),
                     child: AppEmptyState(
                       icon: Icons.explore_outlined,
-                      message: '暂无推荐内容',
+                      message: context.ui('暂无推荐内容'),
                     ),
                   ),
               ],
@@ -660,7 +666,7 @@ class _ComicHorizontalSection extends StatelessWidget {
               ),
               const Spacer(),
               if (onMore != null)
-                TextButton(onPressed: onMore, child: const Text('更多')),
+                TextButton(onPressed: onMore, child: Text(context.ui('更多'))),
             ],
           ),
         ),
@@ -898,13 +904,13 @@ class _ComicCategoryTabState extends State<_ComicCategoryTab> {
             ];
             filterBar = ComicFilterMenuButton(
               buttonKey: const ValueKey('comic-category-filter-menu'),
-              tooltip: '筛选分类与排序',
+              tooltip: context.ui('筛选分类与排序'),
               label: labelParts.join(' · '),
               icon: Icons.filter_list_rounded,
               groups: [
                 if (options.orders.isNotEmpty)
                   ComicFilterGroup(
-                    title: '排序',
+                    title: context.ui('排序'),
                     items: [
                       for (final sort in options.orders)
                         ComicFilterOption(
@@ -915,10 +921,10 @@ class _ComicCategoryTabState extends State<_ComicCategoryTab> {
                     ],
                   ),
                 ComicFilterGroup(
-                  title: '题材',
+                  title: context.ui('题材'),
                   items: [
                     ComicFilterOption(
-                      label: '全部题材',
+                      label: context.ui('全部题材'),
                       value: 'theme:$_allThemeValue',
                       selected: state.selectedTheme == null,
                     ),
@@ -1039,9 +1045,9 @@ class _ComicCategoryTabState extends State<_ComicCategoryTab> {
                                               () => unawaited(
                                                 cubit.load(reset: false),
                                               ),
-                                          child: const Text('加载更多'),
+                                          child: Text(context.ui('加载更多')),
                                         )
-                                        : const Text('没有更多内容'),
+                                        : Text(context.ui('没有更多内容')),
                               ),
                             ),
                           ),
@@ -1145,12 +1151,12 @@ class _ComicRankTab extends StatelessWidget {
         } else {
           filterBar = ComicFilterMenuButton(
             buttonKey: const ValueKey('comic-rank-filter-menu'),
-            tooltip: '筛选榜单周期与频道',
+            tooltip: context.ui('筛选榜单周期与频道'),
             label: '$dateLabel · $audienceLabel',
             icon: Icons.filter_list_rounded,
             groups: [
               ComicFilterGroup(
-                title: '榜单周期',
+                title: context.ui('榜单周期'),
                 items: [
                   for (final entry in _dateEntries)
                     ComicFilterOption(
@@ -1161,7 +1167,7 @@ class _ComicRankTab extends StatelessWidget {
                 ],
               ),
               ComicFilterGroup(
-                title: '受众频道',
+                title: context.ui('受众频道'),
                 items: [
                   for (final entry in _audienceEntries)
                     ComicFilterOption(
@@ -1253,9 +1259,9 @@ class _ComicRankTab extends StatelessWidget {
                                               () => unawaited(
                                                 cubit.load(reset: false),
                                               ),
-                                          child: const Text('加载更多'),
+                                          child: Text(context.ui('加载更多')),
                                         )
-                                        : const Text('到底了'),
+                                        : Text(context.ui('到底了')),
                               ),
                             ),
                           ),
@@ -1346,7 +1352,9 @@ class _ComicTopicsTabState extends State<_ComicTopicsTab> {
           return Center(
             child: OutlinedButton(
               onPressed: _loading ? null : () => unawaited(_load()),
-              child: Text(_loading ? '加载中...' : '加载更多专题'),
+              child: Text(
+                _loading ? context.ui('加载中...') : context.ui('加载更多专题'),
+              ),
             ),
           );
         }
@@ -1541,7 +1549,7 @@ class _ComicPagedGridPageState extends State<_ComicPagedGridPage> {
                 ),
               )
               : _items.isEmpty
-              ? const Center(child: Text('暂无漫画'))
+              ? Center(child: Text(context.ui('暂无漫画')))
               : CustomScrollView(
                 slivers: [
                   SliverPadding(
@@ -1593,7 +1601,11 @@ class _ComicPagedGridPageState extends State<_ComicPagedGridPage> {
                           child: OutlinedButton(
                             onPressed:
                                 _loading ? null : () => unawaited(_load()),
-                            child: Text(_loading ? '加载中...' : '加载更多'),
+                            child: Text(
+                              _loading
+                                  ? context.ui('加载中...')
+                                  : context.ui('加载更多'),
+                            ),
                           ),
                         ),
                       ),

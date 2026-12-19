@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/reader_chapter_sheet.dart';
 import 'package:wild/widgets/reader_controls.dart';
 import 'package:wild/widgets/reader_content_reveal.dart';
@@ -171,13 +172,13 @@ class ReaderPage extends StatelessWidget {
                   return Scaffold(
                     body:
                         state.preparingLocalPage
-                            ? const Center(
+                            ? Center(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   AppLoadingIndicator(),
                                   SizedBox(height: 16),
-                                  Text('正在准备当前页'),
+                                  Text(context.ui('正在准备当前页')),
                                 ],
                               ),
                             )
@@ -508,8 +509,8 @@ class _ReaderViewState extends State<_ReaderView> {
         if (now - preTime > 2000) {
           preTime = now;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('再次点击加载上一章'),
+            SnackBar(
+              content: Text(context.ui('再次点击加载上一章')),
               duration: Duration(seconds: 2),
               behavior: SnackBarBehavior.floating,
               margin: EdgeInsets.only(bottom: 16),
@@ -975,8 +976,10 @@ class _ReaderViewState extends State<_ReaderView> {
                                 } catch (_) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('未能跳转到该页，请重试'),
+                                      SnackBar(
+                                        content: Text(
+                                          context.ui('未能跳转到该页，请重试'),
+                                        ),
                                       ),
                                     );
                                   }

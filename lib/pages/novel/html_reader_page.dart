@@ -1,3 +1,4 @@
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/reader_chapter_sheet.dart';
 import 'package:wild/widgets/reader_controls.dart';
 import 'package:wild/widgets/reader_content_reveal.dart';
@@ -13,6 +14,7 @@ import 'package:wild/models/reader_page.dart' show ReaderFragment;
 import 'package:wild/models/reader_document.dart' show ReaderLength;
 import 'package:wild/widgets/reader_styled_paragraph.dart';
 import 'package:wild/services/reader_typography.dart';
+import 'package:wild/settings/settings_preferences.dart';
 import 'package:wild/widgets/reading_progress_scope.dart';
 import 'package:wild/services/frame_auto_scroller.dart';
 import 'package:wild/sources/book_source.dart';
@@ -38,10 +40,9 @@ import 'package:wild/utils/controller_event.dart';
 import 'package:wild/widgets/reader_volume_turn_scope.dart';
 import 'package:wild/widgets/reader_speech_scope.dart';
 import 'package:wild/services/reader_listening_chapter.dart';
-import 'package:wild/theme/app_fonts.dart';
+import 'package:wild/services/epub/local_epub_library.dart';
 import 'package:wild/cubits/font_settings_cubit.dart';
 import 'dart:io';
-import 'package:wild/settings/settings_preferences.dart';
 import 'package:wild/settings/reading_session_scope.dart';
 import 'dart:async';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
@@ -869,16 +870,12 @@ class _ReaderContent extends StatelessWidget {
           content.text,
           Text(
             content.text,
-            style: TextStyle(
+            style: readerBodyStyle(
               fontFamily: fontFamily,
-              locale: readerHanLocale,
-              fontFamilyFallback: const [appFontFamily],
               fontSize: fontSize,
-              height: lineHeight,
-              fontWeight: readerFontWeight(
-                fontWeight,
-                systemBold: MediaQuery.boldTextOf(context),
-              ),
+              lineHeight: lineHeight,
+              fontWeight: fontWeight,
+              boldText: MediaQuery.boldTextOf(context),
               color: textColor,
             ),
           ),
@@ -917,7 +914,8 @@ class _ReaderContent extends StatelessWidget {
                                   ? child
                                   : const CenteredLoadingIndicator(),
                       errorBuilder:
-                          (_, _, _) => const Center(child: Text('图片加载失败')),
+                          (_, _, _) =>
+                              Center(child: Text(context.ui('图片加载失败'))),
                     ),
                   ),
                 ),
@@ -939,7 +937,11 @@ class _ReaderContent extends StatelessWidget {
     final reader = context.read<HtmlReaderCubit>().state;
     final fontFamily =
         reader is HtmlReaderLoaded
-            ? reader.sourceFont ?? readerFamily
+            ? readerFamilyForText(
+              reader.sourceFont ?? readerFamily,
+              reader.rawContent,
+              language: LocalEpubLibrary.instance.book(reader.aid)?.language,
+            )
             : readerFamily;
     return BlocBuilder<ThemeCubit, ReaderTheme>(
       builder: (context, theme) {
@@ -989,7 +991,7 @@ class _ReaderContent extends StatelessWidget {
                                             AppButton.text(
                                               onPressed: onPreviousChapter,
                                               child: Text(
-                                                '上一章',
+                                                context.ui('上一章'),
                                                 style: TextStyle(
                                                   color: textColor,
                                                 ),
@@ -998,7 +1000,7 @@ class _ReaderContent extends StatelessWidget {
                                             AppButton.text(
                                               onPressed: onNextChapter,
                                               child: Text(
-                                                '下一章',
+                                                context.ui('下一章'),
                                                 style: TextStyle(
                                                   color: textColor,
                                                 ),
