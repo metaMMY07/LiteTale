@@ -61,7 +61,10 @@ class ReadResultCache<K, V> {
 
   /// Inserts or refreshes [value] in the cache, respecting capacity, weight,
   /// TTL, and admission predicates.
-  void put(K key, V value) => _retain(key, value, _generation);
+  void put(K key, V value) {
+    _inFlight.remove(key);
+    _retain(key, value, _generation);
+  }
 
   Future<V> getOrLoad(K key, Future<V> Function() load) {
     final entry = _find(key);

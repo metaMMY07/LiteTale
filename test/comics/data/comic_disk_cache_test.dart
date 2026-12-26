@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -977,6 +978,159 @@ void main() {
       expect(repo.peekDetail('1'), isNull);
 
       await tester.runAsync(() => repo.close());
+    },
+  );
+
+  test(
+    'ComicRepository keeps 70-page and multiple 30-page chapters cached in memory',
+    () async {
+      final store = SourceCacheStore();
+      var calls = 0;
+      http.Response chapterPayload(String id, int pageCount) => _json({
+        'code': 200,
+        'results': {
+          'chapter': {
+            'uuid': id,
+            'name': id,
+            'comic_path_word': 'long-book',
+            'size': pageCount,
+            'contents': [
+              for (var i = 0; i < pageCount; i++)
+                {'url': 'https://cdn/$id-$i.png'},
+            ],
+            'words': [for (var i = 0; i < pageCount; i++) i],
+          },
+        },
+      });
+      final repo = _makeRepo(
+        store: store,
+        handler: (req) async {
+          calls++;
+          if (req.url.path.endsWith('/ch-70')) {
+            return chapterPayload('ch-70', 70);
+          }
+          final id = req.url.pathSegments.last;
+          return chapterPayload(id, 30);
+        },
+      );
+      await repo.ensureReady();
+
+      await repo.chapter('long-book', 'ch-70');
+      await repo.chapter('long-book', 'ch-a');
+      await repo.chapter('long-book', 'ch-b');
+      await repo.chapter('long-book', 'ch-c');
+      expect(calls, 4);
+
+      await repo.chapter('long-book', 'ch-70');
+      await repo.chapter('long-book', 'ch-a');
+      await repo.chapter('long-book', 'ch-b');
+      await repo.chapter('long-book', 'ch-c');
+      expect(calls, 4);
+
+      await repo.close();
+      store.dispose();
+    },
+  );
+
+  test(
+    'forceRefresh on pageA does not block concurrent pageB from caching, and invalidateChapter blocks stale writes',
+    () async {
+      final store = SourceCacheStore();
+      await store.initialize(tempDir.path);
+      final pageBGate = Completer<void>();
+      final pageBStarted = Completer<void>();
+      final staleGate = Completer<void>();
+      final staleStarted = Completer<void>();
+      var pageBLoads = 0;
+      var staleLoads = 0;
+
+      final repo = _makeRepo(
+        store: store,
+        customImageLoader: (page) async {
+          if (page.index == 1 && page.chapterId == 'ch-1') {
+            pageBLoads++;
+            if (!pageBStarted.isCompleted) pageBStarted.complete();
+            await pageBGate.future;
+          }
+          if (page.chapterId == 'ch-stale') {
+            staleLoads++;
+            if (!staleStarted.isCompleted) staleStarted.complete();
+            await staleGate.future;
+          }
+          return ComicImageBytes(
+            page: page,
+            bytes: _pngBytes,
+            mimeType: 'image/png',
+            fromCache: false,
+          );
+        },
+        handler: (_) async => http.Response('unused', 404),
+      );
+      await repo.ensureReady();
+
+      const pageA = ComicImage(
+        site: ComicSite.copy,
+        comicId: 'c1',
+        chapterId: 'ch-1',
+        index: 0,
+        url: 'https://cdn/a.png',
+      );
+      const pageB = ComicImage(
+        site: ComicSite.copy,
+        comicId: 'c1',
+        chapterId: 'ch-1',
+        index: 1,
+        url: 'https://cdn/b.png',
+      );
+      const stalePage = ComicImage(
+        site: ComicSite.copy,
+        comicId: 'c1',
+        chapterId: 'ch-stale',
+        index: 0,
+        url: 'https://cdn/stale.png',
+      );
+
+      // Start pageB load, then forceRefresh pageA while pageB is still in flight.
+      final futureB = repo.images.load(pageB);
+      await pageBStarted.future;
+      await repo.images.load(pageA, forceRefresh: true);
+      pageBGate.complete();
+      await futureB;
+      await store.flush();
+
+      expect(repo.images.peek(pageB), isNotNull);
+      expect(repo.images.hasCached(pageB), isTrue);
+      expect(
+        store.hasComicImageSync(
+          siteId: ComicSite.copy.id,
+          scope: repo.diskCacheScope,
+          imageKey: SourceCacheStore.comicPageImageKey('c1', 'ch-1', 1),
+        ),
+        isTrue,
+      );
+      expect(pageBLoads, 1);
+
+      // Start a load in ch-stale, invalidate ch-stale mid-flight, then finish it.
+      final futureStale = repo.images.load(stalePage);
+      await staleStarted.future;
+      await repo.images.invalidateChapter('c1', 'ch-stale');
+      staleGate.complete();
+      await futureStale;
+      await store.flush();
+
+      expect(staleLoads, 1);
+      expect(repo.images.peek(stalePage), isNull);
+      expect(
+        store.hasComicImageSync(
+          siteId: ComicSite.copy.id,
+          scope: repo.diskCacheScope,
+          imageKey: SourceCacheStore.comicPageImageKey('c1', 'ch-stale', 0),
+        ),
+        isFalse,
+      );
+
+      await repo.close();
+      store.dispose();
     },
   );
 }

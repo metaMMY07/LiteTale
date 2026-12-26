@@ -192,7 +192,7 @@ class ComicRepository with ComicReaderSource {
   );
   final _chapters = ReadResultCache<String, ComicChapterContent>(
     maxEntries: 32,
-    maxWeight: 64,
+    maxWeight: 4096,
     ttl: const Duration(hours: 1),
     weightOf: (content) => 1 + content.pages.length,
   );

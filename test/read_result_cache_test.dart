@@ -229,4 +229,14 @@ void main() {
     expect(calls, 1);
     expect(reads.length, 1);
   });
+
+  test('explicit put detaches an older in-flight getOrLoad', () async {
+    final reads = cache();
+    final stale = Completer<String>();
+    final pending = reads.getOrLoad('k', () => stale.future);
+    reads.put('k', 'fresh');
+    stale.complete('stale');
+    expect(await pending, 'stale');
+    expect(reads.peek('k'), 'fresh');
+  });
 }

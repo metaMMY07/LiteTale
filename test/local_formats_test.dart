@@ -103,6 +103,22 @@ void main() {
       ],
     );
     expect(await library.chapter(fb2.id, fb2.chapterId(0)), contains('内容'));
+
+    var pdfChannelCalled = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('methods'), (call) async {
+          if (call.method == 'localPdf') pdfChannelCalled = true;
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('methods'), null),
+    );
+    await expectLater(
+      add('pdf', utf8.encode('not a pdf')),
+      throwsA(isA<EpubImportException>()),
+    );
+    expect(pdfChannelCalled, isFalse);
   });
   test(
     'standalone structured documents keep readable text and discard active elements',

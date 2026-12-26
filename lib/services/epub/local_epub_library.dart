@@ -218,7 +218,11 @@ class LocalEpubLibrary extends ChangeNotifier {
         existing?.book.importedAtMs ?? _now().millisecondsSinceEpoch;
     final stage = _join(base, '.import_${digest}_${_nextUnique()}');
     final parser = _parser;
-    final extension = fileName.split('.').last.toLowerCase();
+    final dot = fileName.lastIndexOf('.');
+    final extension =
+        dot > 0 && dot < fileName.length - 1
+            ? fileName.substring(dot + 1).toLowerCase()
+            : '';
     final parsed =
         extension == 'pdf'
             ? await _importPdf(base, fileName, bytes, digest)

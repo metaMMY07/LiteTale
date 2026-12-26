@@ -51,6 +51,8 @@ class ComicImageRepository {
   final String Function()? diskScope;
   final ReadResultCache<String, ComicImageBytes> _cache;
   final _loads = SharedReadPool<(String, int), ComicImageBytes>();
+  final _keyEpochs = <String, int>{};
+  final _chapterEpochs = <String, int>{};
   int _cacheEpoch = 0;
   int _refreshSequence = 0;
   int _lastAccountGeneration;
@@ -59,6 +61,7 @@ class ComicImageRepository {
   int get _accountGeneration => accountGeneration?.call() ?? 0;
   String _cacheKey(ComicImage page) =>
       '${config.revision}|$_accountGeneration|${page.cacheKey}';
+  String _chapterKey(String comicId, String chapterId) => '$comicId|$chapterId';
   String get _resolvedDiskScope =>
       diskScope?.call() ?? '${config.sourceRevision}|${config.apiBase}|anon';
   String _diskImageKey(ComicImage page) => SourceCacheStore.comicPageImageKey(
@@ -114,7 +117,7 @@ class ComicImageRepository {
     final diskKey = _diskImageKey(page);
     final store = diskCache;
     if (forceRefresh) {
-      _cacheEpoch++;
+      _keyEpochs[key] = (_keyEpochs[key] ?? 0) + 1;
       _cache.invalidate(key);
       if (store != null && store.isInitialized) {
         unawaited(
@@ -140,6 +143,13 @@ class ComicImageRepository {
       }
     }
     final epoch = _cacheEpoch;
+    final keyEpoch = _keyEpochs[key] ?? 0;
+    final chapterKey = _chapterKey(page.comicId, page.chapterId);
+    final chapterEpoch = _chapterEpochs[chapterKey] ?? 0;
+    bool isCacheStillValid() =>
+        epoch == _cacheEpoch &&
+        keyEpoch == (_keyEpochs[key] ?? 0) &&
+        chapterEpoch == (_chapterEpochs[chapterKey] ?? 0);
     // Each physical load owns its cancellation scope. A departing reader must
     // not cancel another reader or a user-requested cache operation.
     return _loads.run((key, forceRefresh ? ++_refreshSequence : 0), () async {
@@ -160,7 +170,7 @@ class ComicImageRepository {
               mimeType: mime,
               fromCache: true,
             );
-            if (epoch == _cacheEpoch) _cache.put(key, value);
+            if (isCacheStillValid()) _cache.put(key, value);
             return value;
           }
           await store.removeComicImage(
@@ -185,7 +195,7 @@ class ComicImageRepository {
       if (store != null &&
           store.isInitialized &&
           _accountGeneration == gen &&
-          epoch == _cacheEpoch) {
+          isCacheStillValid()) {
         await store.writeComicImage(
           siteId: config.site.id,
           scope: scope,
@@ -193,7 +203,7 @@ class ComicImageRepository {
           bytes: result.bytes,
         );
       }
-      if (epoch == _cacheEpoch) _cache.put(key, result);
+      if (isCacheStillValid()) _cache.put(key, result);
       return result;
     });
   }
@@ -377,7 +387,9 @@ class ComicImageRepository {
   }
 
   void invalidate(ComicImage page) {
-    _cache.invalidate(_cacheKey(page));
+    final key = _cacheKey(page);
+    _keyEpochs[key] = (_keyEpochs[key] ?? 0) + 1;
+    _cache.invalidate(key);
     final store = diskCache;
     if (store != null && store.isInitialized) {
       unawaited(
@@ -391,6 +403,8 @@ class ComicImageRepository {
   }
 
   Future<void> invalidateChapter(String comicId, String chapterId) async {
+    final chapterKey = _chapterKey(comicId, chapterId);
+    _chapterEpochs[chapterKey] = (_chapterEpochs[chapterKey] ?? 0) + 1;
     _cache.invalidateWhere(
       (k) => k.contains('|${config.site.name}|$comicId|$chapterId|'),
     );
@@ -407,6 +421,8 @@ class ComicImageRepository {
 
   void clear() {
     _cacheEpoch++;
+    _keyEpochs.clear();
+    _chapterEpochs.clear();
     _cache.clear();
     _loads.clear();
   }
