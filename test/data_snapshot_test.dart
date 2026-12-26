@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/settings/data_snapshot.dart';
+import 'package:wild/settings/settings_preferences.dart';
 
 late Uint8List _fontBytes;
 late Uint8List _paperBytes;
@@ -327,6 +328,53 @@ void main() {
       );
     },
   );
+
+  test(
+    'parse accepts full v1.3.2 SettingsPreferences, iOS accents, and multi-source statistics',
+    () async {
+      final service = DataSnapshotService(
+        root: Directory.systemTemp.path,
+        inspect: (_) async => '{}',
+      );
+      final snapshot = _baseSnapshot();
+      final props = snapshot['settings']['properties'] as Map;
+      props['litetale.settings_v1'] = jsonEncode(
+        const SettingsPreferences(
+          appLanguage: 'en',
+          showReaderFooter: false,
+        ).toJson(),
+      );
+      props['app_accent_v1'] = 'ios-indigo';
+      snapshot['reading']['statistics']['events'] = [
+        for (final entry in <(String, String)>[
+          ('bili:2934', 'bili'),
+          ('hm:123', 'huanmeng'),
+          ('esj:456', 'esj'),
+          ('epub:${'a' * 64}', 'localEpub'),
+          ('src:demo:book1', 'rule:demo'),
+        ])
+          {
+            'id': 's-${entry.$2}:session',
+            'sessionId': 's-${entry.$2}',
+            'bookId': entry.$1,
+            'source': entry.$2,
+            'title': '测试书',
+            'kind': 'session',
+            'occurredAt': '2026-10-02T12:00:00.000',
+            'seconds': 0,
+          },
+      ];
+
+      final parsed = await service.parse(jsonEncode(snapshot));
+      final parsedProps = parsed.data['settings']['properties'] as Map;
+      final settings =
+          jsonDecode(parsedProps['litetale.settings_v1'] as String) as Map;
+      expect(settings['appLanguage'], 'en');
+      expect(settings['showReaderFooter'], isFalse);
+      expect(parsedProps['app_accent_v1'], 'ios-indigo');
+      expect(parsed.eventCount, 5);
+    },
+  );
 }
 
 Map<String, dynamic> _baseSnapshot({bool includeSettings = true}) {
@@ -392,12 +440,14 @@ Map<String, dynamic> _baseSnapshot({bool includeSettings = true}) {
           'version': 1,
           'autoUpdate': true,
           'updateChannel': 'stable',
+          'appLanguage': 'system',
           'hanVariant': 'system',
           'logLevel': 'error',
           'blackTheme': false,
           'tapToTurn': true,
           'boundaryChapters': true,
           'preventBack': false,
+          'showReaderFooter': true,
         }),
         'reader_background_v1': jsonEncode({
           'version': 1,

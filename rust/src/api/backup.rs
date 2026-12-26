@@ -195,11 +195,54 @@ fn allowed_fields(value: &Value, allowed: &[&str]) -> Result<()> {
     );
     Ok(())
 }
-fn source(id: &str) -> Result<&'static str> {
+fn is_valid_rule_id(id: &str) -> bool {
+    let bytes = id.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 64
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+fn source(id: &str) -> Result<String> {
+    if let Some(digest) = id.strip_prefix("epub:") {
+        ensure!(
+            digest.len() == 64
+                && digest
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
+            "书籍编号无效"
+        );
+        return Ok("localEpub".to_string());
+    }
+    if let Some(rest) = id.strip_prefix("src:") {
+        let mut parts = rest.split(':');
+        let Some(rule_id) = parts.next() else {
+            bail!("书籍编号无效");
+        };
+        let Some(book_part) = parts.next() else {
+            bail!("书籍编号无效");
+        };
+        ensure!(
+            parts.next().is_none()
+                && is_valid_rule_id(rule_id)
+                && !book_part.is_empty()
+                && id.len() <= 2048,
+            "书籍编号无效"
+        );
+        return Ok(format!("rule:{rule_id}"));
+    }
     let (number, name) = if let Some(n) = id.strip_prefix("lns:") {
         (n, "lightNovelShelf")
     } else if let Some(n) = id.strip_prefix("lnv:") {
         (n, "lnovel")
+    } else if let Some(n) = id.strip_prefix("bili:") {
+        (n, "bili")
+    } else if let Some(n) = id.strip_prefix("hm:") {
+        (n, "huanmeng")
+    } else if let Some(n) = id.strip_prefix("esj:") {
+        (n, "esj")
     } else {
         (id, "wenku8")
     };
@@ -207,7 +250,7 @@ fn source(id: &str) -> Result<&'static str> {
         !number.is_empty() && number.len() < 80 && number.bytes().all(|b| b.is_ascii_digit()),
         "书籍编号无效"
     );
-    Ok(name)
+    Ok(name.to_string())
 }
 
 fn validate(snapshot: &Value) -> Result<()> {
@@ -482,7 +525,25 @@ fn validate_setting(key: &str, raw: &str) -> Result<()> {
         ensure!(["true", "false"].contains(&raw), "开关值无效");
     } else if key == "app_accent_v1" {
         ensure!(
-            ["system", "iris", "blue", "rose", "orange", "teal", "green"].contains(&raw)
+            [
+                "system",
+                "iris",
+                "blue",
+                "rose",
+                "orange",
+                "teal",
+                "green",
+                "ios-blue",
+                "ios-indigo",
+                "ios-purple",
+                "ios-pink",
+                "ios-red",
+                "ios-orange",
+                "ios-yellow",
+                "ios-green",
+                "ios-teal",
+            ]
+            .contains(&raw)
                 || (raw.starts_with("custom:#")
                     && raw.len() == 14
                     && raw[8..].bytes().all(|b| b.is_ascii_hexdigit())),
@@ -534,12 +595,14 @@ fn validate_setting(key: &str, raw: &str) -> Result<()> {
                     "version",
                     "autoUpdate",
                     "updateChannel",
+                    "appLanguage",
                     "hanVariant",
                     "logLevel",
                     "blackTheme",
                     "tapToTurn",
                     "boundaryChapters",
                     "preventBack",
+                    "showReaderFooter",
                 ],
             )?;
             for field in [
@@ -548,6 +611,7 @@ fn validate_setting(key: &str, raw: &str) -> Result<()> {
                 "tapToTurn",
                 "boundaryChapters",
                 "preventBack",
+                "showReaderFooter",
             ] {
                 if let Some(v) = value.get(field) {
                     ensure!(v.is_boolean(), "设置开关无效");
@@ -555,6 +619,7 @@ fn validate_setting(key: &str, raw: &str) -> Result<()> {
             }
             for (field, allowed) in [
                 ("updateChannel", vec!["stable", "preview"]),
+                ("appLanguage", vec!["system", "zh-Hans", "zh-Hant", "en"]),
                 (
                     "hanVariant",
                     vec!["system", "zh-CN", "zh-TW", "zh-HK", "ja-JP", "ko-KR"],
@@ -615,7 +680,7 @@ fn validate_statistics(value: &Value) -> Result<()> {
             "统计编号无效"
         );
         ensure!(
-            source(text(&e["bookId"], 2048)?)? == text(&e["source"], 64)?,
+            source(text(&e["bookId"], 2048)?)? == text(&e["source"], 69)?,
             "统计来源无效"
         );
         ensure!(
@@ -1189,5 +1254,138 @@ mod tests {
         db.close().await.unwrap();
         std::fs::remove_file(active_path).unwrap();
         std::fs::remove_file(properties_path).unwrap();
+    }
+
+    #[test]
+    fn settings_v1_accepts_full_v1_3_2_preferences_and_ios_accents() {
+        for language in ["system", "zh-Hans", "zh-Hant", "en"] {
+            let mut data = sample();
+            data["settings"]["properties"]["litetale.settings_v1"] = json!(json!({
+                "version": 1,
+                "autoUpdate": true,
+                "updateChannel": "stable",
+                "appLanguage": language,
+                "hanVariant": "system",
+                "logLevel": "error",
+                "blackTheme": false,
+                "tapToTurn": true,
+                "boundaryChapters": true,
+                "preventBack": false,
+                "showReaderFooter": false
+            })
+            .to_string());
+            validate(&data).unwrap();
+        }
+
+        let mut bad_lang = sample();
+        bad_lang["settings"]["properties"]["litetale.settings_v1"] =
+            json!(r#"{"version":1,"appLanguage":"fr"}"#);
+        assert!(validate(&bad_lang).is_err());
+
+        let mut bad_footer = sample();
+        bad_footer["settings"]["properties"]["litetale.settings_v1"] =
+            json!(r#"{"version":1,"showReaderFooter":"true"}"#);
+        assert!(validate(&bad_footer).is_err());
+
+        for accent in [
+            "ios-blue",
+            "ios-indigo",
+            "ios-purple",
+            "ios-pink",
+            "ios-red",
+            "ios-orange",
+            "ios-yellow",
+            "ios-green",
+            "ios-teal",
+        ] {
+            let mut data = sample();
+            data["settings"]["properties"]["app_accent_v1"] = json!(accent);
+            validate(&data).unwrap();
+        }
+
+        let mut bad_accent = sample();
+        bad_accent["settings"]["properties"]["app_accent_v1"] = json!("ios-unknown");
+        assert!(validate(&bad_accent).is_err());
+    }
+
+    #[test]
+    fn reading_snapshot_accepts_all_v1_3_2_sources_and_rejects_malformed_ids() {
+        let epub_id = format!("epub:{}", "a".repeat(64));
+        let cases = [
+            ("42".to_string(), "wenku8".to_string()),
+            ("lns:8".to_string(), "lightNovelShelf".to_string()),
+            ("lnv:9".to_string(), "lnovel".to_string()),
+            ("bili:2934".to_string(), "bili".to_string()),
+            ("hm:123".to_string(), "huanmeng".to_string()),
+            ("esj:456".to_string(), "esj".to_string()),
+            (epub_id.clone(), "localEpub".to_string()),
+            (
+                "src:demo_source-1.0:abc123".to_string(),
+                "rule:demo_source-1.0".to_string(),
+            ),
+        ];
+
+        let history: Vec<Value> = cases
+            .iter()
+            .map(|(id, _)| {
+                json!({
+                    "novel_id": id,
+                    "novel_name": "Book",
+                    "volume_id": "1",
+                    "volume_name": "Vol 1",
+                    "chapter_id": "1",
+                    "chapter_title": "Ch 1",
+                    "last_read_at": 100,
+                    "progress": 10,
+                    "progress_page": 1,
+                    "cover": "",
+                    "author": "Author"
+                })
+            })
+            .collect();
+        let events: Vec<Value> = cases
+            .iter()
+            .enumerate()
+            .map(|(i, (id, src))| {
+                let session = format!("s{i}");
+                json!({
+                    "id": format!("{session}:session"),
+                    "sessionId": session,
+                    "bookId": id,
+                    "source": src,
+                    "title": "Book",
+                    "kind": "session",
+                    "occurredAt": "2026-10-02T12:00:00.000",
+                    "seconds": 0
+                })
+            })
+            .collect();
+
+        let data = json!({
+            "format": "litetale",
+            "version": 1,
+            "createdAt": "2026-10-02T12:00:00+08:00",
+            "reading": {
+                "history": history,
+                "statistics": {"version": 1, "events": events}
+            }
+        });
+        validate(&data).unwrap();
+
+        let bad_epub_upper = format!("epub:{}", "A".repeat(64));
+        let bad_epub_short = format!("epub:{}", "a".repeat(63));
+        for bad_id in [
+            bad_epub_upper.as_str(),
+            bad_epub_short.as_str(),
+            "src:-bad:1",
+            "src:ok:a:b",
+            "foo:123",
+        ] {
+            assert!(source(bad_id).is_err(), "accepted invalid id {bad_id}");
+        }
+
+        let mut mismatch = data;
+        mismatch["reading"]["statistics"]["events"][0]["source"] = json!("lnovel");
+        assert!(validate(&mismatch).is_err());
     }
 }

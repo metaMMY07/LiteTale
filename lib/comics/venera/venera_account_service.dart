@@ -53,7 +53,9 @@ class VeneraAccountService extends ComicAccountService {
 
   @override
   Future<void> logout() async {
-    await runtime.call('account.logout');
+    try {
+      await runtime.call('account.logout');
+    } catch (_) {}
     await runtime.setLoggedIn(false);
     _generation++;
     api.clearSourceState();
@@ -78,14 +80,21 @@ class VeneraAccountService extends ComicAccountService {
     int pageSize = 20,
   }) async {
     if (!isLoggedIn) throw const ComicException('请先登录此漫画源账号');
-    final raw = await runtime.call('favorites.loadComics', [page + 1, null]);
+    final safePage = page < 0 ? 0 : page;
+    final safePageSize = pageSize > 0 ? pageSize : 20;
+    final raw = await runtime.call('favorites.loadComics', [safePage + 1, null]);
+    final map = raw is Map ? raw : const <Object?, Object?>{};
     final comics =
-        ((raw as Map)['comics'] as List? ?? [])
+        (map['comics'] as List? ?? const [])
             .whereType<Map>()
             .map(api.summary)
             .toList();
-    final max = (raw['maxPage'] as num?)?.toInt() ?? page + 1;
-    return ComicRemoteShelfPage(items: comics, total: max * pageSize);
+    final max = (map['maxPage'] as num?)?.toInt() ?? safePage + 1;
+    final total =
+        max <= safePage + 1
+            ? safePage * safePageSize + comics.length
+            : max * safePageSize;
+    return ComicRemoteShelfPage(items: comics, total: total);
   }
 
   @override

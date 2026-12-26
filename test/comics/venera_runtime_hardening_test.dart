@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/comics/domain/comic_models.dart';
 import 'package:wild/comics/network/comic_http.dart';
+import 'package:wild/comics/venera/venera_account_service.dart';
 import 'package:wild/comics/venera/venera_comic_api.dart';
 import 'package:wild/comics/venera/venera_runtime.dart';
 
@@ -91,6 +92,95 @@ void main() {
     images = ['https://example.com/p1.jpg'];
     final content = await api.loadChapter('c1', 'ch1');
     expect(content.pages.single.url, 'https://example.com/p1.jpg');
+  });
+
+  test('VeneraAccountService.logout completes local cleanup when script logout throws', () async {
+    final runtime = _FakeVeneraRuntime((method, args) async {
+      if (method == 'account.logout') {
+        throw StateError('offline');
+      }
+      return null;
+    });
+    runtime.data['__logged'] = true;
+    runtime.data['__username'] = 'alice';
+    const config = ComicSourceConfig(
+      site: ComicSite('venera_test'),
+      apiBase: 'https://example.com',
+      webBase: 'https://example.com',
+    );
+    final api = VeneraComicApi(
+      runtime: runtime,
+      metadata: const {},
+      config: config,
+      transport: runtime.transport,
+    );
+    final account = VeneraAccountService(
+      runtime: runtime,
+      api: api,
+      config: config,
+      transport: runtime.transport,
+    );
+    final beforeGen = account.generation;
+    expect(account.isLoggedIn, isTrue);
+
+    await account.logout();
+
+    expect(account.isLoggedIn, isFalse);
+    expect(account.account, isNull);
+    expect(account.generation, greaterThan(beforeGen));
+  });
+
+  test('VeneraAccountService.remoteShelf handles non-Map payloads and final-page totals', () async {
+    Object? response = 'not a map';
+    final runtime = _FakeVeneraRuntime((method, args) async {
+      if (method == 'favorites.loadComics') return response;
+      return null;
+    });
+    runtime.data['__logged'] = true;
+    const config = ComicSourceConfig(
+      site: ComicSite('venera_test'),
+      apiBase: 'https://example.com',
+      webBase: 'https://example.com',
+    );
+    final api = VeneraComicApi(
+      runtime: runtime,
+      metadata: const {},
+      config: config,
+      transport: runtime.transport,
+    );
+    final account = VeneraAccountService(
+      runtime: runtime,
+      api: api,
+      config: config,
+      transport: runtime.transport,
+    );
+
+    final empty = await account.remoteShelf(page: 0, pageSize: 20);
+    expect(empty.items, isEmpty);
+    expect(empty.total, 0);
+
+    response = {
+      'comics': [
+        {
+          'id': 'c1',
+          'title': '书1',
+          'cover': 'https://example.com/1.jpg',
+        },
+        {
+          'id': 'c2',
+          'title': '书2',
+          'cover': 'https://example.com/2.jpg',
+        },
+      ],
+      'maxPage': 2,
+    };
+    final lastPage = await account.remoteShelf(page: 1, pageSize: 20);
+    expect(lastPage.items, hasLength(2));
+    expect(lastPage.total, 22);
+
+    final firstPage = await account.remoteShelf(page: 0, pageSize: 20);
+    expect(firstPage.items, hasLength(2));
+    expect(firstPage.total, 40);
   });
 }
 
