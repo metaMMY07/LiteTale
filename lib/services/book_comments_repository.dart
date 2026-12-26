@@ -32,7 +32,7 @@ class BookCommentsRepository {
   final Duration timeout;
   final ReadResultCache<_Key, SourceCommentPage> _cache;
   final _loads = SharedReadPool<_Key, SourceCommentPage>();
-  int _epoch = 0;
+  final _bookEpochs = <String, int>{};
 
   Future<SourceCommentPage> load(
     String bookId, {
@@ -44,10 +44,14 @@ class BookCommentsRepository {
     validateCommentPage(page);
     ReadRequest.current?.check();
     if (refresh) {
-      _epoch++;
-      _cache.clear();
+      final next = (_bookEpochs.remove(bookId) ?? 0) + 1;
+      _bookEpochs[bookId] = next;
+      if (_bookEpochs.length > 64) {
+        _bookEpochs.remove(_bookEpochs.keys.first);
+      }
+      _cache.invalidateWhere((k) => k.$1 == bookId);
     }
-    final epoch = _epoch;
+    final epoch = _bookEpochs[bookId] ?? 0;
     final session = generation(bookId);
     final key = (bookId, session, epoch, page, feed, threadId);
     final cached = _cache.peek(key);
@@ -71,7 +75,7 @@ class BookCommentsRepository {
             result.weight > 2 * 1024 * 1024) {
           throw const SourceCommentException('原站评论页码或内容大小异常');
         }
-        if (epoch != _epoch) return result;
+        if (epoch != (_bookEpochs[bookId] ?? 0)) return result;
         // Only completed results enter the cache; an abandoned physical load
         // can never remain as an in-flight cache entry for the next caller.
         return _cache.getOrLoad(key, () {

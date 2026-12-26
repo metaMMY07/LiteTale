@@ -105,7 +105,9 @@ class ReadingProgressQueue {
     _pending.remove(bookId);
     _retry.remove(bookId);
     _failed.remove(bookId);
-    await _draining;
+    while (_draining != null) {
+      await _draining;
+    }
     _pending.remove(bookId);
     _retry.remove(bookId);
     _failed.remove(bookId);

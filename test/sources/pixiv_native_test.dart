@@ -449,4 +449,47 @@ void main() {
       );
     },
   );
+
+  test(
+    'novel degrades missing pixivimage in prose, fails image-only chapter, and guards search payload',
+    () async {
+      var contentText = '正文开始[pixivimage:555]正文结束';
+      var searchResponse = <String, dynamic>{
+        'novel': {'total': 5, 'data': []},
+      };
+      var nonMapSearch = false;
+      final source = PixivBookSource(
+        RuleSourceDefinition.fromLegadoJson(rule('/novel')),
+        transport: transport((u) {
+          if (u.path.endsWith('/pages')) {
+            throw StateError('deleted illustration');
+          }
+          if (u.path.contains('/search/novels/')) {
+            return nonMapSearch ? ['bad'] : searchResponse;
+          }
+          return {'id': '11', 'title': 't', 'content': contentText};
+        }),
+      );
+      final id = ruleBookId(
+        source.definition.id,
+        'https://www.pixiv.net/novel/show.php?id=11',
+      );
+
+      final proseChapter = await source.chapter(id, id);
+      expect(proseChapter.content, contains('[插图不可用]'));
+
+      contentText = '[pixivimage:555]';
+      await expectLater(
+        source.chapter(id, id),
+        throwsA(isA<RuleSourceAccessException>()),
+      );
+
+      final page2 = await source.search('小説', '', 2);
+      expect(page2.currentPage, 2);
+      expect(page2.maxPage, 2);
+
+      nonMapSearch = true;
+      await expectLater(source.search('小説', '', 1), throwsFormatException);
+    },
+  );
 }

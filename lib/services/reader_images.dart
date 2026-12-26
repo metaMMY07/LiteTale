@@ -115,11 +115,12 @@ class ReaderImageRepository {
         return ReaderImageData(await file.readAsBytes());
       }
       final disk = _diskCache;
-      if (disk != null && disk.isInitialized) {
-        final scope = disk.scopeFor(ref.source);
+      final diskScope =
+          disk != null && disk.isInitialized ? disk.scopeFor(ref.source) : null;
+      if (disk != null && disk.isInitialized && diskScope != null) {
         final cached = await disk.readImage(
           source: ref.source,
-          scope: scope,
+          scope: diskScope,
           url: ref.url,
         );
         if (cached != null) {
@@ -128,7 +129,7 @@ class ReaderImageRepository {
           } on FormatException {
             await disk.removeImage(
               source: ref.source,
-              scope: scope,
+              scope: diskScope,
               url: ref.url,
             );
           }
@@ -160,10 +161,14 @@ class ReaderImageRepository {
             bytes.add(chunk);
           }
           final data = ReaderImageData(bytes.takeBytes().asUnmodifiableView());
-          if (disk != null && disk.isInitialized) {
+          scope?.check();
+          if (disk != null &&
+              disk.isInitialized &&
+              diskScope != null &&
+              disk.scopeFor(ref.source) == diskScope) {
             await disk.writeImage(
               source: ref.source,
-              scope: disk.scopeFor(ref.source),
+              scope: diskScope,
               url: ref.url,
               bytes: data.bytes,
             );
@@ -211,7 +216,11 @@ class ReaderImageExporter {
     required bool export,
     String name = 'LiteTale',
   }) async {
-    final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_');
+    final cleaned = name
+        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_')
+        .trim()
+        .replaceAll(RegExp(r'^\.+|\.+$'), '');
+    final safe = cleaned.isEmpty ? 'LiteTale' : cleaned;
     final result = await channel.invokeMethod<
       String
     >(export ? 'export' : 'save', {

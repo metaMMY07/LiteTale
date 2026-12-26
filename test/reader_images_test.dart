@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wild/services/reader_images.dart';
+import 'package:wild/services/source_cache_store.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/pages/novel/reader_image_viewer.dart';
 import 'package:wild/widgets/platform_controls.dart';
@@ -32,6 +34,51 @@ void main() {
       repo.invalidate(ref);
       expect(await repo.read(ref), isNot(same(first)));
       expect(requests, 2);
+    },
+  );
+  test(
+    'scope change during image download prevents writing bytes to the new disk scope',
+    () async {
+      final temp = Directory.systemTemp.createTempSync('litetale_img_scope_');
+      addTearDown(() {
+        if (temp.existsSync()) temp.deleteSync(recursive: true);
+      });
+      var currentScope = 'scope-a';
+      final disk = SourceCacheStore();
+      disk.scopeFor = (_) => currentScope;
+      await disk.initialize(temp.path);
+
+      final gate = Completer<http.Response>();
+      final repo = ReaderImageRepository(
+        diskCache: disk,
+        client: MockClient((_) => gate.future),
+      );
+      const ref = ReaderImageRef(
+        source: SourceId.bili,
+        url: 'https://example.org/scope-race.png',
+      );
+      final pending = repo.read(ref);
+      await Future<void>.delayed(Duration.zero);
+      currentScope = 'scope-b';
+      gate.complete(http.Response.bytes(epubFixturePng(), 200));
+      await pending;
+
+      expect(
+        await disk.readImage(
+          source: SourceId.bili,
+          scope: 'scope-b',
+          url: ref.url,
+        ),
+        isNull,
+      );
+      expect(
+        await disk.readImage(
+          source: SourceId.bili,
+          scope: 'scope-a',
+          url: ref.url,
+        ),
+        isNull,
+      );
     },
   );
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -162,6 +209,9 @@ void main() {
       expect(observed!.arguments['bytes'], data.bytes);
       expect(observed!.arguments['mime'], 'image/png');
       expect(observed!.arguments['name'], isNot(contains('/')));
+
+      await ReaderImageExporter.save(data, export: true, name: '  ...  ');
+      expect(observed!.arguments['name'], startsWith('LiteTale_'));
     },
   );
   testWidgets(

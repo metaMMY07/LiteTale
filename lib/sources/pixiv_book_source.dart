@@ -52,6 +52,11 @@ class PixivBookSource extends RuleBookSource {
     }
   }
 
+  Map _asMap(Object? value) {
+    if (value is! Map) throw const FormatException('Pixiv 响应格式无效');
+    return value;
+  }
+
   String _url(String id) => 'https://www.pixiv.net/novel/show.php?id=$id';
   String _id(String url, {bool series = false}) {
     final uri = Uri.parse(url);
@@ -90,17 +95,19 @@ class PixivBookSource extends RuleBookSource {
     int page,
   ) async {
     if (page < 1) throw const FormatException('页码无效');
-    final body = await _read(
-      'search/novels/${Uri.encodeComponent(keyword)}',
-      query: {
-        'word': keyword,
-        'order': 'date_d',
-        'mode': 'all',
-        'p': '$page',
-        's_mode': 's_tag',
-        'gs': '0',
-      },
-      resource: SourceAccessResource.search,
+    final body = _asMap(
+      await _read(
+        'search/novels/${Uri.encodeComponent(keyword)}',
+        query: {
+          'word': keyword,
+          'order': 'date_d',
+          'mode': 'all',
+          'p': '$page',
+          's_mode': 's_tag',
+          'gs': '0',
+        },
+        resource: SourceAccessResource.search,
+      ),
     );
     final group = body['novel'] as Map? ?? const {};
     final records =
@@ -114,9 +121,10 @@ class PixivBookSource extends RuleBookSource {
             .map(_cover)
             .toList();
     final total = int.tryParse('${group['total']}') ?? records.length;
+    final computedMax = total <= 0 ? page : (total + 29) ~/ 30;
     return PageStatsNovelCover(
       currentPage: page,
-      maxPage: total == 0 ? page : (total / 30).ceil(),
+      maxPage: computedMax < page ? page : computedMax,
       records: records,
     );
   }
@@ -137,13 +145,13 @@ class PixivBookSource extends RuleBookSource {
     final uri = Uri.parse(url);
     final isSeries = uri.path.contains('/series/');
     final work = _id(url, series: isSeries);
-    final Map info =
-        await _read(
-              isSeries ? 'novel/series/$work' : 'novel/$work',
-              resource: SourceAccessResource.detail,
-              page: uri,
-            )
-            as Map;
+    final info = _asMap(
+      await _read(
+        isSeries ? 'novel/series/$work' : 'novel/$work',
+        resource: SourceAccessResource.detail,
+        page: uri,
+      ),
+    );
     final nav = info['seriesNavData'];
     final seriesId =
         isSeries
@@ -151,19 +159,20 @@ class PixivBookSource extends RuleBookSource {
             : nav is Map && RegExp(r'^[1-9]\d*$').hasMatch("${nav['seriesId']}")
             ? '${nav['seriesId']}'
             : null;
-    final Map series =
+    final series =
         seriesId == null
             ? info
             : isSeries
             ? info
-            : await _read(
-                  'novel/series/$seriesId',
-                  resource: SourceAccessResource.detail,
-                  page: Uri.parse(
-                    'https://www.pixiv.net/novel/series/$seriesId',
-                  ),
-                )
-                as Map;
+            : _asMap(
+              await _read(
+                'novel/series/$seriesId',
+                resource: SourceAccessResource.detail,
+                page: Uri.parse(
+                  'https://www.pixiv.net/novel/series/$seriesId',
+                ),
+              ),
+            );
     final List<Map> chapters;
     if (seriesId != null) {
       final titles = await _read(
@@ -244,13 +253,13 @@ class PixivBookSource extends RuleBookSource {
     ruleBookUrl(bookId, definition.id); // enforce source identity on both IDs
     final url = ruleBookUrl(chapterId, definition.id);
     final work = _id(url);
-    final Map info =
-        await _read(
-              'novel/$work',
-              resource: SourceAccessResource.chapter,
-              page: Uri.parse(url),
-            )
-            as Map;
+    final info = _asMap(
+      await _read(
+        'novel/$work',
+        resource: SourceAccessResource.chapter,
+        page: Uri.parse(url),
+      ),
+    );
     final text = info['content'];
     if (text is! String || text.trim().isEmpty) {
       throw RuleSourceAccessException(
@@ -314,7 +323,10 @@ class PixivBookSource extends RuleBookSource {
             resource: SourceAccessResource.image,
           );
         } on RuleSourceAccessException catch (e) {
+          illustrations[id] = null;
           accessError = e;
+        } on Object {
+          illustrations[id] = null;
         }
       }
       if (token[1] == 'pixivimage') {

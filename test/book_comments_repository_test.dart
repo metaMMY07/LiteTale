@@ -214,4 +214,34 @@ void main() {
       throwsA(isA<SourceCommentException>()),
     );
   });
+
+  test('refresh on one book preserves cached comments for other books', () async {
+    final calls = <String, int>{};
+    final repository = BookCommentsRepository(
+      generation: (_) => 0,
+      loader: (
+        bookId, {
+        int page = 1,
+        CommentFeed feed = CommentFeed.comments,
+        String? threadId,
+      }) async {
+        calls[bookId] = (calls[bookId] ?? 0) + 1;
+        return result(page, content: '$bookId-${calls[bookId]}');
+      },
+    );
+
+    await repository.load('lns:1');
+    await repository.load('bili:1');
+    expect(calls, {'lns:1': 1, 'bili:1': 1});
+
+    expect(
+      (await repository.load('lns:1', refresh: true)).items.single.content,
+      'lns:1-2',
+    );
+    expect(
+      (await repository.load('bili:1')).items.single.content,
+      'bili:1-1',
+    );
+    expect(calls, {'lns:1': 2, 'bili:1': 1});
+  });
 }
