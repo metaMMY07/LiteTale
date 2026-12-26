@@ -6,6 +6,9 @@ on:
     paths: ['.github/workflows/ios-glass-reference.yml']
 permissions:
   contents: read
+concurrency:
+  group: ios-glass-reference-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   inspect:
     runs-on: macos-15

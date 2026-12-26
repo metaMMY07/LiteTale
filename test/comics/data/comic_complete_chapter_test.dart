@@ -176,8 +176,9 @@ void main() {
         transport: ComicHttpTransport(
           clientFactory:
               () => MockClient((r) async {
-                if (r.url.host == 'api.copy202601.com')
+                if (r.url.host == 'api.copy202601.com') {
                   throw http.ClientException('offline');
+                }
                 return http.Response(
                   '<html>Just a moment...</html>',
                   403,

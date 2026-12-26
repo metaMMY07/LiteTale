@@ -3,8 +3,12 @@ on:
   workflow_dispatch:
   push:
     branches: ['build/ios-preview-*reader-menu*']
+    paths: ['ios/**', 'lib/**', 'integration_test/ios_reader_panel_test.dart', 'test_driver/ios_reader_panel.dart', '.github/workflows/ios-reader-panel-smoke.yml']
 permissions:
   contents: read
+concurrency:
+  group: ios-reader-panel-smoke-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native-form:
     runs-on: macos-15
@@ -25,6 +29,13 @@ jobs:
           channel: stable
           architecture: arm64
           cache: true
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/Library/Caches/CocoaPods
+          key: ios-reader-smoke-deps-1.90-${{ hashFiles('rust/Cargo.lock','pubspec.lock') }}
       - name: Prepare native dependencies
         run: |
           rustup toolchain install 1.90.0 --profile minimal

@@ -75,7 +75,7 @@ void main() {
           'decodedPages': decoded,
         });
         _save('copy-live', {'status': 'passed', 'books': reports});
-        print(
+        stdout.writeln(
           'LIVE COPY $id: ${content.pages.length} complete pages, decoded $decoded',
         );
       }
@@ -118,8 +118,9 @@ void main() {
         try {
           final found = await engine.search('魔法');
           row['searchItems'] = found.items.length;
-          if (found.items.isEmpty)
+          if (found.items.isEmpty) {
             throw StateError('Search returned no parsed books');
+          }
           final book = found.items.first;
           final detail = await engine.detail(book.detailUrl);
           row['detailTitle'] = detail.title;
@@ -128,15 +129,17 @@ void main() {
             detailUrl: detail.detailUrl,
           );
           row['chapters'] = catalog.chapters.length;
-          if (catalog.chapters.isEmpty)
+          if (catalog.chapters.isEmpty) {
             throw StateError('Catalog returned no parsed chapters');
+          }
           final content = await engine.chapter(
             catalog.chapters.first.url,
             detailUrl: detail.detailUrl,
           );
           row['contentLength'] = content.contentHtml.length;
-          if (content.contentHtml.trim().isEmpty)
+          if (content.contentHtml.trim().isEmpty) {
             throw StateError('Empty chapter');
+          }
           row['status'] = 'read-through';
         } on RuleSourceAccessException catch (error) {
           row.addAll({
@@ -154,7 +157,7 @@ void main() {
           'total': validations.length,
           'complete': reports.length == validations.length,
         });
-        print(
+        stdout.writeln(
           'LIVE RULE ${row['name']}: ${row['status']} ${row['error'] ?? row['message'] ?? ''}',
         );
       }

@@ -53,7 +53,7 @@ void main() {
           ).convert({'status': 'passed', 'chapters': results}),
         );
       }
-      print(jsonEncode(results));
+      stdout.writeln(jsonEncode(results));
     },
     skip: !const bool.fromEnvironment('LITETALE_LIVE_COMMENTS'),
     timeout: const Timeout(Duration(minutes: 2)),
