@@ -300,4 +300,27 @@ void main() {
       }
     },
   );
+
+  test(
+    'leading whitespace before HTML error fragment still reports HTML cause',
+    () async {
+      final api = _api(
+        MockClient(
+          (_) async => http.Response(
+            '\n  <div>error</div>',
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          ),
+        ),
+      );
+      await expectLater(
+        api.loadHome(),
+        throwsA(
+          isA<ComicException>()
+              .having((error) => error.kind, 'kind', ComicFailureKind.parse)
+              .having((error) => error.cause, 'cause', 'HTML'),
+        ),
+      );
+    },
+  );
 }

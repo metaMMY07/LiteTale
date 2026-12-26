@@ -112,4 +112,30 @@ void main() {
     expect(content.pages.length, 2);
     expect(content.pages.map((page) => page.url), ['a', 'b']);
   });
+
+  test('non-finite numeric fields safely default to zero', () {
+    final summary = ComicSummary.fromJson({
+      'path_word': 'book',
+      'name': '测试',
+      'popular': double.nan,
+    }, site: ComicSite.copy);
+    final chapter = ComicChapter.fromJson(
+      {
+        'uuid': 'c1',
+        'name': '第1话',
+        'index': double.infinity,
+        'size': double.negativeInfinity,
+        'count': double.nan,
+        'ordered': double.infinity,
+      },
+      site: ComicSite.copy,
+      comicId: 'book',
+    );
+
+    expect(summary.popular, 0);
+    expect(chapter.index, 0);
+    expect(chapter.size, 0);
+    expect(chapter.count, 0);
+    expect(chapter.ordered, 0);
+  });
 }

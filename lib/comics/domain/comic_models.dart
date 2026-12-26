@@ -1127,7 +1127,7 @@ String? _label(Object? value) {
 
 int _int(Object? value) {
   if (value is int) return value;
-  if (value is num) return value.toInt();
+  if (value is num && value.isFinite) return value.toInt();
   return int.tryParse(value?.toString() ?? '') ?? 0;
 }
 

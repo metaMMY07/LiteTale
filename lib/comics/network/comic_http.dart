@@ -282,9 +282,12 @@ class ComicHttpTransport {
       if (bytes is! Uint8List || statusCode is! int || bytes.length > limit) {
         throw ComicHttpException('$label响应无效');
       }
-      final responseHeaders = Map<String, String>.from(
-        result?['headers'] as Map? ?? const {},
-      );
+      final rawHeaders = result?['headers'];
+      final responseHeaders = <String, String>{
+        if (rawHeaders is Map)
+          for (final entry in rawHeaders.entries)
+            entry.key.toString().toLowerCase(): entry.value.toString(),
+      };
       final finalUri = Uri.tryParse(result?['url'] as String? ?? '');
       return ComicHttpResponse(
         statusCode: statusCode,

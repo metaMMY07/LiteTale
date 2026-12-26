@@ -552,7 +552,7 @@ class ComicApi {
       throw ComicException(
         '拷贝漫画返回了无效数据。',
         kind: ComicFailureKind.parse,
-        cause: response.text.startsWith('<') ? 'HTML' : null,
+        cause: response.text.trimLeft().startsWith('<') ? 'HTML' : null,
       );
     }
     final code = decoded['code'];
@@ -702,6 +702,6 @@ class ComicApi {
 
 int? _int(Object? value) {
   if (value is int) return value;
-  if (value is num) return value.toInt();
+  if (value is num && value.isFinite) return value.toInt();
   return int.tryParse(value?.toString() ?? '');
 }

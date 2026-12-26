@@ -47,6 +47,8 @@ static ANCHOR_OPEN_TAG_REGEX: Lazy<Regex> = Lazy::new(|| Regex::new("<a[^>]+>").
 static REVIEW_REPLY_COUNT_REGEX: Lazy<Regex> = Lazy::new(|| Regex::new(r#"(\d+)/"#).unwrap());
 static BOOKCASE_TIP_REGEX: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"您的书架可收藏 (\d+) 本，已收藏 (\d+) 本").unwrap());
+static SEARCH_INDEX_AUTHOR_REGEX: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"作者[:：]\s*([^/\r\n]+)").unwrap());
 static AUTH_REQUEST_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
 fn validate_captcha_response(status: u16, content_type: &str, body: &[u8]) -> Result<Vec<u8>> {
@@ -452,12 +454,16 @@ impl Wenku8Client {
         let ua = self.load_user_agent().await;
         let headers = Self::default_headers_sync(&ua, &self.load_api_host().await);
         let response = send_idempotent_get(self.client.get(&url).headers(headers)).await?;
-        if !response.status().is_success() {
-            return Err(anyhow!("Failed to get novel info: {}", response.status()));
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow!("Failed to get novel info: {}", status));
         }
 
-        let text = response.bytes().await?;
-        let text = decode_gbk(text)?;
+        let bytes = response.bytes().await?;
+        if is_cloudflare_challenge(&bytes) {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
+        }
+        let text = decode_gbk(bytes)?;
         Self::parse_novel_info(text.as_str())
     }
 
@@ -500,38 +506,36 @@ impl Wenku8Client {
             .collect::<String>();
         novel_info.title = title;
 
-        let author = table
-            .select(&tr_selector)
-            .nth(2)
-            .ok_or_else(|| anyhow!("Failed to find author"))?
-            .select(&td_selector)
-            .nth(1)
-            .ok_or_else(|| anyhow!("Failed to find author"))?
-            .text()
-            .collect::<String>()
-            .chars()
-            .skip(5)
-            .collect();
+        let author = strip_field_label(
+            &table
+                .select(&tr_selector)
+                .nth(2)
+                .ok_or_else(|| anyhow!("Failed to find author"))?
+                .select(&td_selector)
+                .nth(1)
+                .ok_or_else(|| anyhow!("Failed to find author"))?
+                .text()
+                .collect::<String>(),
+        );
         novel_info.author = author;
 
-        let status = table
-            .select(&tr_selector)
-            .nth(2)
-            .ok_or_else(|| anyhow!("Failed to find status"))?
-            .select(&td_selector)
-            .nth(2)
-            .ok_or_else(|| anyhow!("Failed to find status"))?
-            .text()
-            .collect::<String>()
-            .chars()
-            .skip(5)
-            .collect();
+        let status = strip_field_label(
+            &table
+                .select(&tr_selector)
+                .nth(2)
+                .ok_or_else(|| anyhow!("Failed to find status"))?
+                .select(&td_selector)
+                .nth(2)
+                .ok_or_else(|| anyhow!("Failed to find status"))?
+                .text()
+                .collect::<String>(),
+        );
         novel_info.status = status;
 
         let fin_update = if let Some(tr) = table.select(&tr_selector).nth(2) {
             if let Some(td) = tr.select(&td_selector).nth(3) {
                 let text = td.text().collect::<String>();
-                text.chars().skip(5).collect::<String>()
+                strip_field_label(&text)
             } else {
                 "".to_string()
             }
@@ -540,12 +544,19 @@ impl Wenku8Client {
         };
         novel_info.fin_update = fin_update;
 
-        let img_url = content
+        let img_el = content
             .select(&img_selector)
             .next()
-            .ok_or_else(|| anyhow!("Failed to find img_url"))?
-            .value()
-            .attr("src")
+            .ok_or_else(|| anyhow!("Failed to find img_url"))?;
+        let img_url = ["src", "data-src"]
+            .into_iter()
+            .find_map(|attr| {
+                img_el
+                    .value()
+                    .attr(attr)
+                    .map(str::trim)
+                    .filter(|v| !v.is_empty())
+            })
             .ok_or_else(|| anyhow!("Failed to find img_url"))?
             .to_string();
         novel_info.img_url = img_url;
@@ -563,7 +574,7 @@ impl Wenku8Client {
                 if let Some(td) = table.select(&td_selector).nth(1) {
                     if let Some(span) = td.select(&span_selector).nth(3) {
                         let text = span.text().collect::<String>();
-                        novel_info.introduce = text.chars().skip(5).collect::<String>();
+                        novel_info.introduce = strip_field_label(&text);
                     }
                 }
             }
@@ -581,11 +592,8 @@ impl Wenku8Client {
             .ok_or_else(|| anyhow!("Failed to find tag"))?
             .text()
             .collect::<String>();
-        let tag = tag
-            .chars()
-            .skip(7)
-            .collect::<String>()
-            .split(" ")
+        let tag = strip_field_label(&tag)
+            .split_whitespace()
             .map(|e| e.to_string())
             .collect();
         novel_info.tags = tag;
@@ -1013,9 +1021,7 @@ impl Wenku8Client {
             }
             return Err(anyhow!("Failed to get bookshelf: HTTP {}", status));
         }
-        if index_error_response_category(403, "text/html", &body)
-            == "Cloudflare challenge/block HTML"
-        {
+        if is_cloudflare_challenge(&body) {
             return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
         }
 
@@ -1029,8 +1035,8 @@ impl Wenku8Client {
         for row in document.select(&row_selector).skip(1) {
             if let Some(first_link) = row.select(&link_selector).next() {
                 let href = first_link.value().attr("href").unwrap_or("");
-                if href.contains("/book/") {
-                    let id = href.split('/').next_back().unwrap_or("").replace(".htm", "");
+                if let Some(id) = catalog_book_id(href) {
+                    let id = id.to_string();
                     let title = first_link.text().collect::<String>();
 
                     items.push(BookshelfItem {
@@ -1173,12 +1179,16 @@ impl Wenku8Client {
         let ua = self.load_user_agent().await;
         let headers = Self::default_headers_sync(&ua, &self.load_api_host().await);
         let response = send_idempotent_get(self.client.get(url).headers(headers)).await?;
-        if !response.status().is_success() {
-            return Err(anyhow!("Failed to get novel reader: {}", response.status()));
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow!("Failed to get novel reader: {}", status));
         }
 
-        let text = response.bytes().await?;
-        let text = decode_gbk(text)?;
+        let bytes = response.bytes().await?;
+        if is_cloudflare_challenge(&bytes) {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
+        }
+        let text = decode_gbk(bytes)?;
         Self::parse_reader(text.as_str())
     }
 
@@ -1213,10 +1223,14 @@ impl Wenku8Client {
             policy,
         )
         .await?;
-        if !response.status().is_success() {
-            return Err(anyhow!("Failed to get novel reader: {}", response.status()));
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow!("Failed to get novel reader: {}", status));
         }
         let bytes = response.bytes().await?;
+        if is_cloudflare_challenge(&bytes) {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
+        }
         let html = decode_gbk(bytes)?;
 
         Self::parse_chapter_content(&html, &url)
@@ -1389,7 +1403,6 @@ impl Wenku8Client {
         let html = Html::parse_document(text);
         let block_selector = Selector::parse("table.grid tr td>div").unwrap();
         let image_selector = Selector::parse("div>a>img").unwrap();
-        let author_regex = Regex::new(r"作者[:：]\s*([^/\r\n]+)").unwrap();
         let mut records = Vec::new();
 
         for block in html.select(&block_selector) {
@@ -1406,22 +1419,24 @@ impl Wenku8Client {
             let Some(title) = parent.value().attr("title") else {
                 continue;
             };
-            let Some(image_url) = image.value().attr("src") else {
+            let Some(image_url) = ["src", "data-src"].into_iter().find_map(|attr| {
+                image
+                    .value()
+                    .attr(attr)
+                    .map(str::trim)
+                    .filter(|v| !v.is_empty())
+            }) else {
                 continue;
             };
             let Some(detail_url) = parent.value().attr("href") else {
                 continue;
             };
-            let Some(aid) = detail_url
-                .split('/')
-                .next_back()
-                .map(|value| value.trim_end_matches(".htm"))
-            else {
+            let Some(aid) = catalog_book_id(detail_url) else {
                 continue;
             };
 
             let block_text = block.text().collect::<String>();
-            let author = author_regex
+            let author = SEARCH_INDEX_AUTHOR_REGEX
                 .captures(&block_text)
                 .and_then(|captures| captures.get(1))
                 .map(|value| value.as_str().trim().to_string())
@@ -1480,14 +1495,14 @@ impl Wenku8Client {
     async fn load_search_index(&self) -> Result<SearchIndexCache> {
         let now = chrono::Utc::now().timestamp();
         if let Some(cache) = SEARCH_INDEX_CACHE.read().await.as_ref() {
-            if now - cache.updated_at < SEARCH_INDEX_TTL_SECONDS {
+            if is_search_index_fresh(now, cache.updated_at) {
                 return Ok(cache.clone());
             }
         }
 
         let _refresh_guard = SEARCH_INDEX_REFRESH_LOCK.lock().await;
         if let Some(cache) = SEARCH_INDEX_CACHE.read().await.as_ref() {
-            if now - cache.updated_at < SEARCH_INDEX_TTL_SECONDS {
+            if is_search_index_fresh(now, cache.updated_at) {
                 return Ok(cache.clone());
             }
         }
@@ -1502,7 +1517,7 @@ impl Wenku8Client {
         };
         if let Some(cache) = persisted_cache.as_ref() {
             *SEARCH_INDEX_CACHE.write().await = Some(cache.clone());
-            if now - cache.updated_at < SEARCH_INDEX_TTL_SECONDS {
+            if is_search_index_fresh(now, cache.updated_at) {
                 return Ok(cache.clone());
             }
         }
@@ -1646,9 +1661,7 @@ impl Wenku8Client {
             return Err(anyhow!("書架請求失敗 [HTTP {}] ({})", status, category));
         }
         // 200 但可能是 CF challenge 頁面
-        if index_error_response_category(403, "text/html", &body)
-            == "Cloudflare challenge/block HTML"
-        {
+        if is_cloudflare_challenge(&body) {
             return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
         }
 
@@ -1695,9 +1708,7 @@ impl Wenku8Client {
             }
             return Err(anyhow!("書架請求失敗 [HTTP {}] ({})", status, category));
         }
-        if index_error_response_category(403, "text/html", &body)
-            == "Cloudflare challenge/block HTML"
-        {
+        if is_cloudflare_challenge(&body) {
             return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
         }
 
@@ -2435,6 +2446,25 @@ fn decode_gbk(bytes: bytes::Bytes) -> Result<String> {
     }
 }
 
+fn is_cloudflare_challenge(body: &[u8]) -> bool {
+    index_error_response_category(403, "text/html", body) == "Cloudflare challenge/block HTML"
+}
+
+fn is_search_index_fresh(now: i64, updated_at: i64) -> bool {
+    now >= updated_at && now - updated_at < SEARCH_INDEX_TTL_SECONDS
+}
+
+fn strip_field_label(text: &str) -> String {
+    let trimmed = text.trim();
+    if let Some((_, value)) = trimmed.split_once('：') {
+        value.trim().to_string()
+    } else if let Some((_, value)) = trimmed.split_once(':') {
+        value.trim().to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 fn parse_wenku8_href(href: &str) -> Result<url::Url> {
     let trimmed = href.trim();
     if trimmed.is_empty() {
@@ -2668,5 +2698,90 @@ mod parser_unit_tests {
         assert!(parsed.contains("<!--image-->https://img.wenku8.com/2.jpg<!--image-->"));
         assert!(!parsed.contains("javascript:"));
         assert!(!parsed.contains("data:image/png"));
+    }
+
+    #[test]
+    fn parse_novel_info_strips_labels_cleanly_and_filters_empty_tags() {
+        let html = r#"
+        <div id="content">
+          <table>
+            <tr><td><span><b>测试小说</b></span></td></tr>
+            <tr><td></td></tr>
+            <tr>
+              <td>文库</td>
+              <td>作者：  测试作者  </td>
+              <td>状态:已完结</td>
+              <td>更新：2026-12-01</td>
+            </tr>
+          </table>
+          <table><tr><td><img src="   " data-src="https://img.wenku8.com/123.jpg"></td></tr></table>
+          <table>
+            <tr>
+              <td></td>
+              <td>
+                <span>作品TAG：  奇幻   校园   恋爱  </span>
+                <span>动画化</span>
+                <span></span>
+                <span>简介：  这是一个测试简介</span>
+              </td>
+            </tr>
+          </table>
+        </div>
+        "#;
+        let info = Wenku8Client::parse_novel_info(html).unwrap();
+        assert_eq!(info.title, "测试小说");
+        assert_eq!(info.author, "测试作者");
+        assert_eq!(info.status, "已完结");
+        assert_eq!(info.fin_update, "2026-12-01");
+        assert_eq!(info.img_url, "https://img.wenku8.com/123.jpg");
+        assert_eq!(info.tags, vec!["奇幻", "校园", "恋爱"]);
+        assert!(info.is_animated);
+        assert_eq!(info.introduce, "这是一个测试简介");
+    }
+
+    #[test]
+    fn parse_search_index_page_validates_book_ids_and_extracts_author() {
+        let html = r#"
+        <table class="grid">
+          <tr>
+            <td>
+              <div>
+                <a href="/book/123.htm" title="有效作品"><img src="" data-src="https://img.wenku8.com/123.jpg"></a>
+                <span>作者：甲乙/分类</span>
+              </div>
+            </td>
+            <td>
+              <div>
+                <a href="https://evil.test/book/456.htm" title="外站链接"><img src="https://evil.test/456.jpg"></a>
+                <span>作者：忽略</span>
+              </div>
+            </td>
+            <td>
+              <div>
+                <a href="/book/abc.htm" title="非法ID"><img src="https://img.wenku8.com/abc.jpg"></a>
+                <span>作者：忽略</span>
+              </div>
+            </td>
+          </tr>
+        </table>
+        <em id="pagestats">1/2</em>
+        "#;
+        let page = Wenku8Client::parse_search_index_page(html).unwrap();
+        assert_eq!(page.current_page, 1);
+        assert_eq!(page.max_page, 2);
+        assert_eq!(page.records.len(), 1);
+        assert_eq!(page.records[0].cover.aid, "123");
+        assert_eq!(page.records[0].cover.title, "有效作品");
+        assert_eq!(page.records[0].cover.img, "https://img.wenku8.com/123.jpg");
+        assert_eq!(page.records[0].author, "甲乙");
+    }
+
+    #[test]
+    fn search_index_freshness_rejects_expired_and_future_timestamps() {
+        let now = 1_000_000;
+        assert!(is_search_index_fresh(now, now));
+        assert!(is_search_index_fresh(now, now - SEARCH_INDEX_TTL_SECONDS + 1));
+        assert!(!is_search_index_fresh(now, now - SEARCH_INDEX_TTL_SECONDS));
+        assert!(!is_search_index_fresh(now, now + 60));
     }
 }
