@@ -1,6 +1,7 @@
 // Read-only inspection of the user-supplied CSS test EPUB. No file is bundled.
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/services/epub/epub_parser.dart';
 import 'package:wild/models/reader_document.dart';
@@ -50,6 +51,6 @@ void main() {
       'title':book.title, 'warnings':book.warnings,
       'chapters':[for (final c in book.chapters) {'title':c.title,'document':c.document!.toJson()}],
     }));
-    print(jsonEncode({'chapters':book.chapters.length, 'rows':rows.length, 'warnings':book.warnings}));
+    debugPrint(jsonEncode({'chapters':book.chapters.length, 'rows':rows.length, 'warnings':book.warnings}));
   });
 }

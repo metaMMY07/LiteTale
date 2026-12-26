@@ -55,9 +55,11 @@ comic={loadInfo:async(id)=>{
           '900150983cd24fb0d6963f7d28e17f72',
         );
         final input = img.Image(width: 2, height: 4, numChannels: 4);
-        for (var y = 0; y < 4; y++)
-          for (var x = 0; x < 2; x++)
+        for (var y = 0; y < 4; y++) {
+          for (var x = 0; x < 2; x++) {
             input.setPixelRgba(x, y, y * 60, 0, 0, 255);
+          }
+        }
         final result = await runtime.transformImage(
           Uint8List.fromList(img.encodePng(input)),
           {
@@ -83,24 +85,25 @@ comic={loadInfo:async(id)=>{
           '<div class="comics-card"><a href="/comic/book"><amp-img src="$base/cover.png"></amp-img></a><h3>测试作品</h3><div class="tabs"><span>日常</span></div><small>说明</small></div>';
       server.listen((r) async {
         r.response.headers.contentType = ContentType.html;
-        if (r.uri.path == '/')
+        if (r.uri.path == '/') {
           r.response.write(
             '<div class="index-recommend-items"><h2 class="catalog-title">首页</h2>$card</div>',
           );
-        else if (r.uri.path == '/search')
+        } else if (r.uri.path == '/search') {
           r.response.write(card);
-        else if (r.uri.path == '/comic/book')
+        } else if (r.uri.path == '/comic/book') {
           r.response.write(
             '<div class="l-content"><div><div><amp-img src="$base/cover.png"></amp-img></div></div></div><h1 class="comics-detail__title">测试作品</h1><h2 class="comics-detail__author">作者</h2><p class="comics-detail__desc">简介</p><div class="tag-list"><span>日常</span></div><div id="chapter-items"><div class="comics-chapters"><a href="/comic/chapter/book/0_0.html"><div><span>第1话</span></div></a></div></div>',
           );
-        else if (r.uri.path.endsWith('_1.html'))
+        } else if (r.uri.path.endsWith('_1.html')) {
           r.response.write(
             '<div class="comic-contain">${List.generate(6, (i) => '<amp-img src="$base/img${i + 5}.png"></amp-img>').join()}</div>',
           );
-        else
+        } else {
           r.response.write(
             '<div class="comic-contain">${List.generate(6, (i) => '<amp-img src="$base/img$i.png"></amp-img>').join()}</div><a id="next-chapter" href="/comic/chapter/book/0_0_1.html">下一页</a>',
           );
+        }
         await r.response.close();
       });
       final runtime = VeneraRuntime(transport: ComicHttpTransport());
@@ -197,9 +200,11 @@ comic={loadInfo:async(id)=>{
           '500000',
         );
         final input = img.Image(width: 2, height: 32, numChannels: 4);
-        for (var y = 0; y < 32; y++)
-          for (var x = 0; x < 2; x++)
+        for (var y = 0; y < 32; y++) {
+          for (var x = 0; x < 2; x++) {
             input.setPixelRgba(x, y, y * 5, 0, 0, 255);
+          }
+        }
         final result = await runtime.transformImage(
           Uint8List.fromList(img.encodePng(input)),
           config,
@@ -488,7 +493,9 @@ comic={loadInfo:async(id)=>new ComicDetails({title:JSON.parse((await Network.get
           await inspector.close();
         }
       } finally {
-        for (final source in opened) await source.close();
+        for (final source in opened) {
+          await source.close();
+        }
         registry.dispose();
         await server.close(force: true);
         await folder.delete(recursive: true);

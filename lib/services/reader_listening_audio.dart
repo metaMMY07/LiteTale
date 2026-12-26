@@ -162,6 +162,7 @@ class OnlineReaderSpeech
   File? _file;
   String? _id;
   int _playRevision = 0;
+  int _fileSequence = 0;
   double _rate = 1;
   bool _paused = false, _loaded = false, _closed = false;
   Future<void> _commands = Future.value();
@@ -289,7 +290,7 @@ class OnlineReaderSpeech
     if (id != _id) return;
     final directory = await _temporaryDirectory();
     final file = File(
-      '${directory.path}/litetale-tts-${DateTime.now().microsecondsSinceEpoch}.${clip.extension}',
+      '${directory.path}/litetale-tts-${DateTime.now().microsecondsSinceEpoch}-${++_fileSequence}.${clip.extension}',
     );
     try {
       await file.writeAsBytes(clip.bytes);
@@ -340,7 +341,7 @@ class OnlineReaderSpeech
       } else {
         final total = player.duration?.inMicroseconds ?? 0;
         start =
-            total > 0
+            total > 0 && textLength > 0
                 ? (position.inMicroseconds * textLength ~/ total).clamp(
                   0,
                   textLength - 1,

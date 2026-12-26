@@ -42,4 +42,37 @@ void main() {
     expect(wenku8ReadErrorMessage(native), isNot(contains('Stack')));
     expect(wenku8HomeErrorMessage(native), contains('429'));
   });
+
+  test('prunes expired hosts and evicts the earliest-expiring cooldown', () {
+    var now = DateTime.utc(2026, 10, 21);
+    final gate = Wenku8RateLimits(now: () => now);
+    gate.record('https://long.wenku8.net', retryAfterSeconds: 600);
+    gate.record('https://short.wenku8.net', retryAfterSeconds: 10);
+    gate.record('https://mid1.wenku8.net', retryAfterSeconds: 120);
+    gate.record('https://mid2.wenku8.net', retryAfterSeconds: 180);
+
+    // Fifth active host should evict short (10s), preserving long (600s).
+    gate.record('https://fifth.wenku8.net', retryAfterSeconds: 240);
+    expect(() => gate.check('https://short.wenku8.net'), returnsNormally);
+    expect(
+      () => gate.check('https://long.wenku8.net'),
+      throwsA(isA<Wenku8RateLimited>()),
+    );
+    expect(
+      () => gate.check('https://fifth.wenku8.net'),
+      throwsA(isA<Wenku8RateLimited>()),
+    );
+
+    // After mid1/mid2 expire, recording a new host prunes them and keeps long.
+    now = now.add(const Duration(seconds: 200));
+    gate.record('https://new.wenku8.net', retryAfterSeconds: 60);
+    expect(
+      () => gate.check('https://long.wenku8.net'),
+      throwsA(isA<Wenku8RateLimited>()),
+    );
+    expect(
+      () => gate.check('https://new.wenku8.net'),
+      throwsA(isA<Wenku8RateLimited>()),
+    );
+  });
 }

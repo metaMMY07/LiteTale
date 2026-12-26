@@ -10,13 +10,23 @@ import 'package:wild/src/rust/api/database.dart';
 
 class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
   String? _rootPath;
+  final Future<String> Function({required String key}) _loadProperty;
+  final Future<void> Function({required String key, required String value})
+  _saveProperty;
 
-  ReaderBackgroundCubit() : super(const ReaderBackgroundState());
+  ReaderBackgroundCubit({
+    Future<String> Function({required String key})? loadProp,
+    Future<void> Function({required String key, required String value})?
+    saveProp,
+  }) : _loadProperty = loadProp ?? loadProperty,
+       _saveProperty = saveProp ?? saveProperty,
+       super(const ReaderBackgroundState());
 
   Future<void> init(String root) async {
     _rootPath = root;
     try {
-      final raw = await loadProperty(key: 'reader_background_v1');
+      final raw = await _loadProperty(key: 'reader_background_v1');
+      if (isClosed) return;
       if (raw.isNotEmpty) {
         final saved = jsonDecode(raw) as Map;
         if (saved['version'] == 1) {
@@ -43,7 +53,9 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
     } catch (_) {
       /* Optional paper preferences use defaults on corruption. */
     }
+    if (isClosed) return;
     await _ensurePaperTexture();
+    if (isClosed) return;
     await _checkBackgroundImages();
   }
 
@@ -85,7 +97,7 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
     picture.dispose();
   }
 
-  Future<void> _save() => saveProperty(
+  Future<void> _save() => _saveProperty(
     key: 'reader_background_v1',
     value: jsonEncode({
       'version': 1,
@@ -108,13 +120,15 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
   }
 
   Future<void> _checkBackgroundImages() async {
-    if (_rootPath == null) return;
+    if (_rootPath == null || isClosed) return;
 
-    final lightPath = '$_rootPath/${state.lightFile}';
-    final darkPath = '$_rootPath/${state.darkFile}';
-
-    final lightExists = await File(lightPath).exists();
-    final darkExists = await File(darkPath).exists();
+    final lightExists =
+        state.lightFile.isNotEmpty &&
+        await File('$_rootPath/${state.lightFile}').exists();
+    final darkExists =
+        state.darkFile.isNotEmpty &&
+        await File('$_rootPath/${state.darkFile}').exists();
+    if (isClosed) return;
 
     emit(
       state.copyWith(
@@ -139,6 +153,7 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
         final file = File('$_rootPath/light_reader_background.png');
         await file.writeAsBytes(bytes);
         await FileImage(file).evict();
+        if (isClosed) return;
 
         emit(
           state.copyWith(
@@ -171,6 +186,7 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
         final file = File('$_rootPath/dark_reader_background.png');
         await file.writeAsBytes(bytes);
         await FileImage(file).evict();
+        if (isClosed) return;
 
         emit(
           state.copyWith(
@@ -203,6 +219,7 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
     final file = File('$_rootPath/$name');
     await file.writeAsBytes(bytes, flush: true);
     await FileImage(file).evict();
+    if (isClosed) return;
     emit(
       dark
           ? state.copyWith(
@@ -225,8 +242,11 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
     if (_rootPath == null) return;
 
     try {
-      final file = File('$_rootPath/${state.lightFile}');
-      await FileImage(file).evict();
+      if (state.lightFile.isNotEmpty) {
+        final file = File('$_rootPath/${state.lightFile}');
+        await FileImage(file).evict();
+      }
+      if (isClosed) return;
 
       emit(state.copyWith(lightBackgroundExists: false, lightFile: ''));
       await _save();
@@ -240,8 +260,11 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
     if (_rootPath == null) return;
 
     try {
-      final file = File('$_rootPath/${state.darkFile}');
-      await FileImage(file).evict();
+      if (state.darkFile.isNotEmpty) {
+        final file = File('$_rootPath/${state.darkFile}');
+        await FileImage(file).evict();
+      }
+      if (isClosed) return;
 
       emit(state.copyWith(darkBackgroundExists: false, darkFile: ''));
       await _save();
@@ -256,7 +279,11 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
     if (_rootPath != null && state.builtin) {
       return '$_rootPath/reader_paper_texture.png';
     }
-    if (_rootPath == null || !state.lightBackgroundExists) return null;
+    if (_rootPath == null ||
+        !state.lightBackgroundExists ||
+        state.lightFile.isEmpty) {
+      return null;
+    }
     return '$_rootPath/${state.lightFile}';
   }
 
@@ -265,7 +292,11 @@ class ReaderBackgroundCubit extends Cubit<ReaderBackgroundState> {
     if (_rootPath != null && state.builtin) {
       return '$_rootPath/reader_paper_texture.png';
     }
-    if (_rootPath == null || !state.darkBackgroundExists) return null;
+    if (_rootPath == null ||
+        !state.darkBackgroundExists ||
+        state.darkFile.isEmpty) {
+      return null;
+    }
     return '$_rootPath/${state.darkFile}';
   }
 

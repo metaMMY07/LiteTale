@@ -39,15 +39,20 @@ class Wenku8RateLimits {
 
   Wenku8RateLimited record(String host, {int? retryAfterSeconds}) {
     // A missing/malformed header gets a short cooldown, never an instant retry.
+    final now = _now();
+    _until.removeWhere((_, expiry) => !expiry.isAfter(now));
     final seconds = (retryAfterSeconds ?? 30).clamp(1, 604800);
-    final until = _now().add(Duration(seconds: seconds));
+    final until = now.add(Duration(seconds: seconds));
     final previous = _until[host];
-    _until[host] =
-        previous != null && previous.isAfter(until) ? previous : until;
+    final target = previous != null && previous.isAfter(until) ? previous : until;
+    _until[host] = target;
     while (_until.length > 4) {
-      _until.remove(_until.keys.first);
+      final earliest = _until.entries.reduce(
+        (a, b) => a.value.isBefore(b.value) ? a : b,
+      );
+      _until.remove(earliest.key);
     }
-    return Wenku8RateLimited(_until[host]!);
+    return Wenku8RateLimited(target);
   }
 
   Wenku8RateLimited recordError(String host, Object error) {

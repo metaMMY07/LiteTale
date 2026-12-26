@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/services/epub/local_epub_library.dart';
 import 'package:wild/sources/local_epub_source.dart';
@@ -55,7 +56,7 @@ void main() {
           ).chapter(result.book.id, result.book.chapterId(0))).content,
           isNotEmpty,
         );
-        print(
+        debugPrint(
           jsonEncode({
             'sample': input.uri.pathSegments.last,
             'sha256': sha256.convert(await input.readAsBytes()).toString(),

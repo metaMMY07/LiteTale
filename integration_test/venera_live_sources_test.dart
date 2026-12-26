@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:wild/comics/network/comic_http.dart';
@@ -9,13 +10,13 @@ import 'fixtures/venera_scripts.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  print('LIVE_VENERA_REGISTERED');
+  debugPrint('LIVE_VENERA_REGISTERED');
   const enabled = bool.fromEnvironment('LITETALE_LIVE_VENERA');
   for (final entry in {'baozi': baoziScript, 'jm': jmScript}.entries) {
     testWidgets(
       'live ${entry.key} source reads home, detail and a complete chapter',
       (tester) async {
-        print('LIVE_VENERA_START ${entry.key}');
+        debugPrint('LIVE_VENERA_START ${entry.key}');
         final runtime = VeneraRuntime(
           transport: ComicHttpTransport(),
           data:
@@ -56,7 +57,7 @@ void main() {
           expect(chapter.pages, isNotEmpty);
           // Report counts only; never print cookies, account data, image URLs,
           // script body, or source catalogue titles into device/test logs.
-          print(
+          debugPrint(
             'LIVE_VENERA_RESULT ${jsonEncode({'source': entry.key, 'homeItems': items.length, 'chapters': chapters.total, 'pages': chapter.pages.length, 'ok': true})}',
           );
         } finally {
