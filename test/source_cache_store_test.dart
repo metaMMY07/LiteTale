@@ -815,6 +815,68 @@ void main() {
       },
     );
 
+    test(
+      'reading expired entries notifies listeners and persists removal to index.json',
+      () async {
+        var now = DateTime(2026, 12, 1);
+        final dir = await Directory.systemTemp.createTemp('litetale_purge_');
+        addTearDown(() => dir.delete(recursive: true));
+        final store = SourceCacheStore(
+          now: () => now,
+          unpinnedDetailTtl: const Duration(hours: 1),
+          unpinnedChapterTtl: const Duration(hours: 1),
+        );
+        addTearDown(store.dispose);
+        await store.initialize(dir.path);
+        await store.writeDetail(
+          source: SourceId.bili,
+          scope: 'public',
+          bookId: 'bili:99',
+          detail: _sampleDetail('bili:99'),
+        );
+        await store.writeChapter(
+          source: SourceId.bili,
+          scope: 'public',
+          bookId: 'bili:99',
+          chapterId: 'bili:99:1',
+          chapter: const SourceChapter('正文'),
+        );
+        expect(store.stats().detailCount, 1);
+        expect(store.stats().chapterCount, 1);
+
+        var notifications = 0;
+        store.addListener(() => notifications++);
+        now = now.add(const Duration(hours: 2));
+
+        expect(
+          await store.readDetail(
+            source: SourceId.bili,
+            scope: 'public',
+            bookId: 'bili:99',
+          ),
+          isNull,
+        );
+        expect(
+          await store.readChapter(
+            source: SourceId.bili,
+            scope: 'public',
+            bookId: 'bili:99',
+            chapterId: 'bili:99:1',
+          ),
+          isNull,
+        );
+        expect(notifications, 2);
+        expect(store.stats().detailCount, 0);
+        expect(store.stats().chapterCount, 0);
+
+        final indexFile = File('${dir.path}/source_cache/index.json');
+        final rawIndex =
+            jsonDecode(await indexFile.readAsString()) as Map<String, dynamic>;
+        expect(rawIndex['details'] as Map, isEmpty);
+        expect(rawIndex['chapters'] as Map, isEmpty);
+      },
+    );
+
     testWidgets(
       'CacheSettingsPage renders minimalist single-line rows and puts details in dialog',
       timeout: const Timeout(Duration(seconds: 30)),

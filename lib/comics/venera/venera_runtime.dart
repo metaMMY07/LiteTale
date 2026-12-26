@@ -62,6 +62,7 @@ class VeneraRuntime {
   int settingsRevision = 0;
   void Function()? onSettingsChanged;
   final _host = VeneraHostPrimitives();
+  final _random = Random();
   final _cookies = <String, List<Cookie>>{};
   final _transformer = VeneraImageTransformer();
   VeneraImagePlan? _activeImagePlan;
@@ -244,8 +245,7 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
         );
       case 'random':
         final min = (m['min'] as num?) ?? 0, max = (m['max'] as num?) ?? 1;
-        final n = min + Random().nextDouble() * (max - min);
-        return m['type'] == 'double' ? n : n.toInt();
+        return randomInRange(min, max, isDouble: m['type'] == 'double', rng: _random);
       case 'image':
         final plan = _activeImagePlan;
         if (plan == null) throw StateError('图片操作仅在处理图片时可用');
@@ -454,15 +454,33 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
     }
   }
 
+  static bool isCookieDomainAllowed(String? rawDomain, String host) {
+    final domain = rawDomain?.replaceFirst(RegExp(r'^\.'), '').toLowerCase();
+    if (domain == null || domain.isEmpty) return true;
+    final lowerHost = host.toLowerCase();
+    return lowerHost == domain || lowerHost.endsWith('.$domain');
+  }
+
+  static num randomInRange(
+    num min,
+    num max, {
+    required bool isDouble,
+    Random? rng,
+  }) {
+    if (max <= min) return isDouble ? min.toDouble() : min.toInt();
+    final n = min + (rng ?? Random()).nextDouble() * (max - min);
+    return isDouble ? n : n.toInt();
+  }
+
   void _remember(Uri uri, Iterable<Cookie> cookies) {
     if (cookies.isEmpty) return;
     final jar = _cookies.putIfAbsent(uri.origin, () => []);
     for (final c in cookies) {
-      final domain = c.domain?.replaceFirst(RegExp(r'^\.'), '');
-      if (domain != null &&
-          domain != uri.host &&
-          !uri.host.endsWith('.$domain')) {
+      if (!isCookieDomainAllowed(c.domain, uri.host)) {
         continue;
+      }
+      if (c.domain != null) {
+        c.domain = c.domain!.toLowerCase();
       }
       if (c.path == null || !c.path!.startsWith('/')) {
         final slash = uri.path.lastIndexOf('/');
@@ -617,7 +635,12 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
             response.statusCode >= 500 &&
             response.statusCode <= 504) {
           retriedServerError = true;
-          await Future<void>.delayed(const Duration(milliseconds: 200));
+          final delay = Future<void>.delayed(const Duration(milliseconds: 200));
+          if (readScope == null) {
+            await delay;
+          } else {
+            await readScope.wait(delay);
+          }
           continue;
         }
         final headers = <String, String>{};
@@ -763,13 +786,16 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
             return await transformImage(response['body'] as Uint8List, config);
           }
           throw HttpException('漫画图片加载失败（HTTP ${response['status']}）');
-        } catch (_) {
+        } catch (error) {
           ReadRequest.current?.check();
           final fallback = config['onLoadFailed'];
-          if (attempt == 0 && fallback is JSInvokable) {
+          if (error is! SourceAccessException &&
+              attempt == 0 &&
+              fallback is JSInvokable) {
             final replacement = await Future<dynamic>.value(fallback([]));
+            if (replacement is! Map) rethrow;
             releaseConfig(config);
-            config = Map<String, dynamic>.from(replacement as Map);
+            config = Map<String, dynamic>.from(replacement);
             continue;
           }
           rethrow;
