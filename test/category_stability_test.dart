@@ -124,7 +124,7 @@ void main() {
     tags.complete(groups);
     await tester.pump();
     expect(find.text('打开文库8验证 / 登录'), findsNothing);
-    expect(find.text('打开原网站'), findsOneWidget);
+    expect(find.text('原站验证'), findsOneWidget);
     expect(find.byTooltip('重新加载'), findsOneWidget);
   });
 

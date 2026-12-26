@@ -330,8 +330,9 @@ class VeneraComicApi extends ComicApi {
       for (final e in raw.entries) {
         if (e.value is Map) append(e.value as Map, '${e.key}');
       }
-    } else if (raw is Map)
+    } else if (raw is Map) {
       append(raw, 'default');
+    }
     if (chapters.isEmpty) {
       chapters.add(
         ComicChapter(

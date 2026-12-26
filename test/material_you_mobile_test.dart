@@ -145,7 +145,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('关于 LiteTale'), 200);
+    await tester.scrollUntilVisible(find.text('应用相关'), 200);
     expect(tester.takeException(), isNull);
   });
 }

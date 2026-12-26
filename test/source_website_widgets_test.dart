@@ -534,11 +534,11 @@ void main() {
       await tester.tap(find.text('添加与管理书源'));
       await tester.pumpAndSettle();
       expect(find.byType(RuleSourceManager), findsOneWidget);
+      await tester.tap(find.text('导入书源'));
+      await tester.pumpAndSettle();
       expect(find.text('本地文件'), findsOneWidget);
       expect(find.text('链接导入'), findsOneWidget);
       expect(find.text('粘贴规则'), findsNothing);
-      expect(find.text('本地文件'), findsOneWidget);
-      expect(find.text('链接导入'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),

@@ -81,11 +81,7 @@ class _BookDetailsViewState extends State<BookDetailsView>
   _AccordionChannel? _bulkAccordionChannel;
   bool _bulkTargetOpen = false;
   final _retiredChannels = <_AccordionChannel>[];
-  late final AnimationController _revealController = AnimationController(
-    vsync: this,
-    duration: DetailTextMotion.revealDuration,
-    value: widget.info == null ? 0.0 : 1.0,
-  );
+  late final AnimationController _revealController;
   Animation<double>? _routeAnimation;
   bool _pendingReveal = false;
   bool _animateTitleOnReveal = false;
@@ -102,6 +98,11 @@ class _BookDetailsViewState extends State<BookDetailsView>
   @override
   void initState() {
     super.initState();
+    _revealController = AnimationController(
+      vsync: this,
+      duration: DetailTextMotion.revealDuration,
+      value: widget.info == null ? 0.0 : 1.0,
+    );
     _backdropIdentity = _backdropIdentityFor();
     _description = _readDescription();
     _indexCatalog();

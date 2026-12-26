@@ -40,19 +40,19 @@ class ThemeCubit extends Cubit<ReaderTheme> {
     var darkTextColor = await loadProperty(key: _keyDarkTextColor);
 
     if (lightBackgroundColor.isEmpty) {
-      lightBackgroundColor = Colors.white.value.toString();
+      lightBackgroundColor = Colors.white.toARGB32().toString();
     }
 
     if (lightTextColor.isEmpty) {
-      lightTextColor = Colors.black87.value.toString();
+      lightTextColor = Colors.black87.toARGB32().toString();
     }
 
     if (darkBackgroundColor.isEmpty) {
-      darkBackgroundColor = const Color(0xFF1A1A1A).value.toString();
+      darkBackgroundColor = const Color(0xFF1A1A1A).toARGB32().toString();
     }
 
     if (darkTextColor.isEmpty) {
-      darkTextColor = const Color(0xFFE0E0E0).value.toString();
+      darkTextColor = const Color(0xFFE0E0E0).toARGB32().toString();
     }
 
     emit(
@@ -68,7 +68,7 @@ class ThemeCubit extends Cubit<ReaderTheme> {
 
   Future<void> updateLightBackgroundColor(Color color) async {
     try {
-      await saveProperty(key: _keyLightBackgroundColor, value: color.value.toString());
+      await saveProperty(key: _keyLightBackgroundColor, value: color.toARGB32().toString());
       emit(ReaderTheme(
         themeMode: state.themeMode,
         lightBackgroundColor: color,
@@ -90,7 +90,7 @@ class ThemeCubit extends Cubit<ReaderTheme> {
 
   Future<void> updateLightTextColor(Color color) async {
     try {
-      await saveProperty(key: _keyLightTextColor, value: color.value.toString());
+      await saveProperty(key: _keyLightTextColor, value: color.toARGB32().toString());
       emit(ReaderTheme(
         themeMode: state.themeMode,
         lightBackgroundColor: state.lightBackgroundColor,
@@ -112,7 +112,7 @@ class ThemeCubit extends Cubit<ReaderTheme> {
 
   Future<void> updateDarkBackgroundColor(Color color) async {
     try {
-      await saveProperty(key: _keyDarkBackgroundColor, value: color.value.toString());
+      await saveProperty(key: _keyDarkBackgroundColor, value: color.toARGB32().toString());
       emit(ReaderTheme(
         themeMode: state.themeMode,
         lightBackgroundColor: state.lightBackgroundColor,
@@ -134,7 +134,7 @@ class ThemeCubit extends Cubit<ReaderTheme> {
 
   Future<void> updateDarkTextColor(Color color) async {
     try {
-      await saveProperty(key: _keyDarkTextColor, value: color.value.toString());
+      await saveProperty(key: _keyDarkTextColor, value: color.toARGB32().toString());
       emit(ReaderTheme(
         themeMode: state.themeMode,
         lightBackgroundColor: state.lightBackgroundColor,
@@ -173,10 +173,10 @@ class ThemeCubit extends Cubit<ReaderTheme> {
   Future<void> resetToDefault() async {
     try {
       await saveProperty(key: _keyThemeMode, value: ReaderThemeMode.auto.toString());
-      await saveProperty(key: _keyLightBackgroundColor, value: Colors.white.value.toString());
-      await saveProperty(key: _keyLightTextColor, value: Colors.black87.value.toString());
-      await saveProperty(key: _keyDarkBackgroundColor, value: const Color(0xFF1A1A1A).value.toString());
-      await saveProperty(key: _keyDarkTextColor, value: const Color(0xFFE0E0E0).value.toString());
+      await saveProperty(key: _keyLightBackgroundColor, value: Colors.white.toARGB32().toString());
+      await saveProperty(key: _keyLightTextColor, value: Colors.black87.toARGB32().toString());
+      await saveProperty(key: _keyDarkBackgroundColor, value: const Color(0xFF1A1A1A).toARGB32().toString());
+      await saveProperty(key: _keyDarkTextColor, value: const Color(0xFFE0E0E0).toARGB32().toString());
     } catch (e) {
       // 如果保存失败，仍然重置状态
     }

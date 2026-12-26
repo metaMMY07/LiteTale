@@ -2,7 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../src/rust/api/wenku8.dart';
 import '../src/rust/wenku8/models.dart';
-import '../methods.dart';
 
 // State
 abstract class CategoryState extends Equatable {

@@ -40,7 +40,7 @@ void main() {
       final finder = find.byKey(cover);
       final center = tester.getCenter(finder);
       final gesture = await tester.startGesture(center);
-      await tester.pump(const Duration(milliseconds: 240));
+      await tester.pump(const Duration(milliseconds: 550));
       expect(tester.getRect(finder).width, 130);
       final feedback = tester.widget<PressFeedbackLayer>(
         find.descendant(
@@ -50,7 +50,6 @@ void main() {
       );
       expect(feedback.active, isTrue);
       expect(feedback.origin, isNotNull);
-      await tester.pump(const Duration(milliseconds: 330));
       expect(held, 1);
       await gesture.up();
       await tester.pumpAndSettle();
@@ -304,6 +303,8 @@ void main() {
       bool pressed() => tester.widget<PressFeedbackLayer>(overlay).active;
       final gesture = await tester.startGesture(rect.center);
       await tester.pump(const Duration(milliseconds: 110));
+      expect(pressed(), isFalse);
+      await tester.pump(const Duration(milliseconds: 450));
       expect(pressed(), isTrue);
       expect(tester.getRect(card), rect);
       await gesture.cancel();

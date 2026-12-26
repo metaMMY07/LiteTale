@@ -2147,9 +2147,15 @@ mod index_request_tests {
 
         let requests = requests.lock().unwrap();
         assert_eq!(requests.len(), 4);
-        assert!(requests[0].contains(&format!("Referer: {host}/")));
-        assert!(requests[1].contains(&format!("Referer: {host}/")));
-        assert!(requests[2].contains(&format!("Referer: {host}/login.php")));
+        assert!(requests[0]
+            .to_ascii_lowercase()
+            .contains(&format!("referer: {host}/").to_ascii_lowercase()));
+        assert!(requests[1]
+            .to_ascii_lowercase()
+            .contains(&format!("referer: {host}/").to_ascii_lowercase()));
+        assert!(requests[2]
+            .to_ascii_lowercase()
+            .contains(&format!("referer: {host}/login.php").to_ascii_lowercase()));
         assert!(requests[1].contains("jieqiUserInfo=saved-account-session"));
         assert!(requests[2].contains("jieqiUserInfo=saved-account-session"));
         assert!(requests[3].contains("jieqiUserInfo=saved-account-session"));

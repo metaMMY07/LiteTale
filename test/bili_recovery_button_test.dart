@@ -152,7 +152,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('搜索验证'), findsNothing);
       expect(find.text('新约'), findsOneWidget);
-      expect(find.text('打开哔哩原站验证'), findsOneWidget);
+      expect(find.text('原站验证'), findsOneWidget);
       expect(searches, 1);
       await tester.enterText(find.byType(TextField), '海床');
       await tester.tap(find.byTooltip('执行搜索'));

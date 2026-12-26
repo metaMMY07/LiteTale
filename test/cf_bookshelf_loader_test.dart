@@ -15,8 +15,10 @@ class _Browser extends WenkuWebView {
     required VoidCallback onLoaded,
     required void Function(String) onError,
     bool Function(String)? allowMainFrameNavigation,
+    VoidCallback? onNavigationBlocked,
     bool normalBrowserUserAgent = false,
     bool enableVerificationCookies = false,
+    bool iosBiliCompatibility = false,
   }) async {
     starts++;
     if (initialization != null) await initialization!.future;

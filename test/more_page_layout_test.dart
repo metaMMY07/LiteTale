@@ -60,15 +60,15 @@ void main() {
       expect(navigationRect.left, expectedHorizontalPadding);
       expect(navigationRect.right, size.width - expectedHorizontalPadding);
 
-      final sourceRow = find.byKey(const ValueKey('more-entry-source'));
+      final readerRow = find.byKey(const ValueKey('more-entry-reader'));
       final settingsRow = find.byKey(const ValueKey('more-entry-display'));
-      final sourceRect = tester.getRect(sourceRow);
+      final readerRect = tester.getRect(readerRow);
       final settingsRect = tester.getRect(settingsRow);
-      expect(find.text('显示'), findsOneWidget);
+      expect(find.text('外观'), findsOneWidget);
       expect(find.text('设置'), findsNothing);
-      expect(settingsRect.top - sourceRect.bottom, closeTo(2, 0.5));
+      expect(settingsRect.top - readerRect.bottom, closeTo(1, 0.5));
       if (textScale == 1.0) {
-        expect(sourceRect.height, settingsRect.height);
+        expect(readerRect.height, settingsRect.height);
       }
 
       if (size.width >= 600) {
@@ -83,7 +83,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(scrollable.position.pixels, greaterThan(before));
       }
-      await tester.ensureVisible(find.text('关于 LiteTale'));
+      await tester.ensureVisible(find.text('应用相关'));
       await tester.pumpAndSettle();
       final scrollable = tester.state<ScrollableState>(
         find.byType(Scrollable).first,
