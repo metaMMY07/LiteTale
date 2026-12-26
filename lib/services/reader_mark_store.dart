@@ -118,18 +118,26 @@ class ReaderMarkStore extends ChangeNotifier {
     String quote = '',
     int? pageNumber,
   }) => _edit(book, (next) {
+    if (location.offset < 0 ||
+        (location.imageIndex != null && location.imageIndex! < 0)) {
+      throw ArgumentError('书签位置无效');
+    }
     if (next.any(
       (mark) => mark.isBookmark && mark.location.samePosition(location),
     )) {
       return false;
     }
+    final safeQuote =
+        quote.length > ReaderMark.maxQuoteLength
+            ? quote.substring(0, ReaderMark.maxQuoteLength)
+            : quote;
     next.insert(
       0,
       ReaderMark(
         id: _id(),
         location: location,
         createdAt: DateTime.now(),
-        quote: quote,
+        quote: safeQuote,
         pageNumber: pageNumber,
       ),
     );
@@ -146,6 +154,10 @@ class ReaderMarkStore extends ChangeNotifier {
     String? matchId,
     int? pageNumber,
   }) => _edit(book, (next) {
+    if (location.offset < 0 ||
+        (location.imageIndex != null && location.imageIndex! < 0)) {
+      throw ArgumentError('选区位置无效');
+    }
     if (quote.trim().isEmpty ||
         quote.length > ReaderMark.maxQuoteLength ||
         (note?.length ?? 0) > ReaderMark.maxNoteLength) {

@@ -19,13 +19,19 @@ class BookshelfFolder {
   final List<String> books;
 
   bool accepts(String bookId) {
+    if (bookId.startsWith('folder:')) return false;
     final name = sourceName;
     if (name == null) return true;
     if (bookId.startsWith('comic:')) {
       return name.startsWith('comics:') &&
           bookId.startsWith('comic:${name.substring(7)}:');
     }
-    return !name.startsWith('comics:') && sourceOf(bookId).name == name;
+    if (name.startsWith('comics:')) return false;
+    try {
+      return sourceOf(bookId).name == name;
+    } on FormatException {
+      return false;
+    }
   }
 
   bool visibleFor(SourceId? source, {String? comicSource}) =>

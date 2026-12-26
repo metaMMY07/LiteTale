@@ -74,7 +74,7 @@ class HuanmengHttpTransport implements HuanmengTransport {
   }
 
   Future<Map<String, dynamic>> _enqueue(Uri uri) {
-    final scope = ReadRequest.current!;
+    final scope = ReadRequest.current ?? ReadRequest();
     scope.check();
     final work = _HuanmengRead(uri, scope);
     work.timer = Timer(requestBudget, () {

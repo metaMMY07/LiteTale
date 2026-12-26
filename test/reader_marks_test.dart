@@ -576,4 +576,47 @@ void main() {
     expect(selection.value?.quote, '当前页');
     expect(geometryReads, 1);
   });
+
+  test('bookmark truncates oversized quotes, rejects negative offsets, and offsetIn guards negatives', () async {
+    final memory = <String, String>{};
+    final store = ReaderMarkStore(
+      read: (key) async => memory[key] ?? '',
+      write: (key, value) async => memory[key] = value,
+    );
+
+    await expectLater(
+      store.addBookmark(
+        '42',
+        const ReaderMarkLocation(_chapter, '甲', ReaderMarkAxis.text, -1),
+      ),
+      throwsArgumentError,
+    );
+
+    await store.addBookmark(
+      '42',
+      const ReaderMarkLocation(_chapter, '甲', ReaderMarkAxis.text, 5),
+      quote: '字' * (ReaderMark.maxQuoteLength + 200),
+    );
+
+    final reloaded = ReaderMarkStore(
+      read: (key) async => memory[key] ?? '',
+      write: (key, value) async => memory[key] = value,
+    );
+    await reloaded.load('42');
+    expect(reloaded.marks('42').single.quote.length, ReaderMark.maxQuoteLength);
+
+    final negative = ReaderMark(
+      id: 'neg',
+      location: const ReaderMarkLocation(
+        _chapter,
+        '甲',
+        ReaderMarkAxis.text,
+        -5,
+      ),
+      createdAt: DateTime(2026),
+      quote: '唯一片段',
+      color: ReaderMarkColor.yellow,
+    );
+    expect(negative.offsetIn('前文 唯一片段 后文'), 3);
+  });
 }

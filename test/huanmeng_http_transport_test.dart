@@ -338,4 +338,12 @@ void main() {
       }
     },
   );
+
+  test('direct read without enclosing ReadRequest succeeds', () async {
+    final raw = Transport((_) async => response(200));
+    final http = HuanmengHttpTransport(transport: raw, spacing: Duration.zero);
+    final result = await http.read(target('99'));
+    expect(result['code'], 1);
+    expect(raw.calls, 1);
+  });
 }

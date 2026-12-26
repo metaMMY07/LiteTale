@@ -949,6 +949,29 @@ void main() {
         );
       },
     );
+
+    test(
+      'chapter images trim src and fall back past blank src to data-src and data-original',
+      () async {
+        final transport = _Transport((uri) async {
+          return _data({
+            'bid': 794,
+            'cid': 763,
+            'content': '''
+              <img src="   " data-src="https://cdn.example/lazy1.jpg">
+              <img src="" data-src="  " data-original="https://cdn.example/lazy2.jpg">
+              <img src="  https://cdn.example/direct.jpg  ">
+            ''',
+          });
+        });
+        final chapter = await HuanmengSource(
+          transport: transport,
+        ).chapter('hm:794', 'hm:794:763');
+        expect(chapter.content, contains('https://cdn.example/lazy1.jpg'));
+        expect(chapter.content, contains('https://cdn.example/lazy2.jpg'));
+        expect(chapter.content, contains('https://cdn.example/direct.jpg'));
+      },
+    );
   });
 }
 

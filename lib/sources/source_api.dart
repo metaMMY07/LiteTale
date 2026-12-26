@@ -1278,7 +1278,7 @@ Future<List<w8.ReadingHistory>> listReadingHistory({
     selected.addAll(
       chunk.where(
         (h) =>
-            sourceOf(h.novelId) == selectedSource &&
+            trySourceOf(h.novelId) == selectedSource &&
             (selectedSource != SourceId.localEpub ||
                 (supportsLocalEpub &&
                     LocalEpubLibrary.instance.contains(h.novelId))),
@@ -1354,7 +1354,7 @@ Future<void> deleteAllReadingHistoryAllSources() async {
 
 Future<List<w8.NovelDownload>> allDownloads() async =>
     (await w8.allDownloads())
-        .where((b) => sourceOf(b.novelId) == activeSource.value)
+        .where((b) => trySourceOf(b.novelId) == activeSource.value)
         .toList();
 
 Future<List<Map<String, dynamic>>> _jsonList(String key) async {
@@ -1475,8 +1475,10 @@ Future<BookcaseDto> bookInCase({required String caseId}) async {
 Future<Map<String, int>> loadShelfUnreadCounts(Iterable<String> bookIds) async {
   final catalogs = <String, (int, SourceBookDetail)>{};
   for (final id in bookIds.toSet()) {
-    final source = sourceOf(id);
-    if (source.isRule || source == SourceId.localEpub) continue;
+    final source = trySourceOf(id);
+    if (source == null || source.isRule || source == SourceId.localEpub) {
+      continue;
+    }
     final generation = readerSessionGeneration(id);
     final detail = _detailCache.peek((id, generation));
     if (detail != null) catalogs[id] = (generation, detail);

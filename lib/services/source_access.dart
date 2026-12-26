@@ -236,8 +236,9 @@ class SourceBrowserCookie {
     if (normalized.isEmpty) return false;
     if (host != normalized && !host.endsWith('.$normalized')) return false;
     final cookiePath = path.isEmpty ? '/' : path;
-    if (!(target.path == cookiePath ||
-        target.path.startsWith(
+    final targetPath = target.path.isEmpty ? '/' : target.path;
+    if (!(targetPath == cookiePath ||
+        targetPath.startsWith(
           cookiePath.endsWith('/') ? cookiePath : '$cookiePath/',
         ))) {
       return false;

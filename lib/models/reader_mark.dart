@@ -96,7 +96,7 @@ class ReaderMark {
     if (isBookmark) return location.offset;
     if (quote.isEmpty) return null;
     final start = location.offset;
-    if (start <= text.length && text.startsWith(quote, start)) return start;
+    if (start >= 0 && start <= text.length && text.startsWith(quote, start)) return start;
     final first = text.indexOf(quote);
     if (first < 0 || text.indexOf(quote, first + 1) >= 0) return null;
     return first;

@@ -493,4 +493,27 @@ void main() {
       expect(authority.activeGrantCount, 0);
     },
   );
+
+  test('cookie path matching normalizes empty URI path to root', () {
+    const rootCookie = SourceBrowserCookie(
+      name: 'cf',
+      value: '1',
+      domain: 'example.com',
+      path: '/',
+    );
+    expect(rootCookie.matches(Uri.parse('https://example.com')), isTrue);
+    expect(rootCookie.matches(Uri.parse('https://example.com/')), isTrue);
+    expect(rootCookie.matches(Uri.parse('https://example.com/book')), isTrue);
+
+    const bookCookie = SourceBrowserCookie(
+      name: 's',
+      value: '1',
+      domain: 'example.com',
+      path: '/book',
+    );
+    expect(bookCookie.matches(Uri.parse('https://example.com/book')), isTrue);
+    expect(bookCookie.matches(Uri.parse('https://example.com/book/1')), isTrue);
+    expect(bookCookie.matches(Uri.parse('https://example.com/books')), isFalse);
+    expect(bookCookie.matches(Uri.parse('https://example.com')), isFalse);
+  });
 }

@@ -529,10 +529,11 @@ class HuanmengSource implements BookSource {
           final url =
               images
                   ? _imageUrl(
-                    node.attributes['src'] ??
-                        node.attributes['data-src'] ??
-                        node.attributes['data-original'] ??
-                        '',
+                    _firstNonEmpty(
+                      node.attributes['src'],
+                      node.attributes['data-src'],
+                      node.attributes['data-original'],
+                    ),
                   )
                   : null;
           if (url == null) {
@@ -683,6 +684,14 @@ void _rejectAccessNotice(String text) {
           normalized.contains('新的接口密碼'))) {
     throw const HuanmengSourceException('幻梦原站已更换接口密码，当前接口暂不可用，请切换其他书源。');
   }
+}
+
+String _firstNonEmpty(String? a, String? b, [String? c]) {
+  for (final value in [a, b, c]) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isNotEmpty) return trimmed;
+  }
+  return '';
 }
 
 String? _imageUrl(String raw) {
