@@ -192,7 +192,9 @@ class EsjSource implements BookSource {
     for (final card in doc.querySelectorAll('.card.mb-30')) {
       final a = card.querySelector('.card-title a[href]');
       final raw = a?.attributes['href'] ?? '';
-      final link = origin.resolve(raw);
+      final parsed = Uri.tryParse(raw.trim());
+      if (parsed == null) continue;
+      final link = origin.resolveUri(parsed);
       final m = RegExp(
         r'^/detail/([1-9][0-9]{0,17})\.html$',
       ).firstMatch(link.path);
@@ -209,7 +211,10 @@ class EsjSource implements BookSource {
           aid: 'esj:${m[1]}',
           title: title,
           img: _image(
-            image?.attributes['data-src'] ?? image?.attributes['src'] ?? '',
+            _firstNonEmpty(
+              image?.attributes['data-src'],
+              image?.attributes['src'],
+            ),
           ),
           detailUrl: link.toString(),
         ),
@@ -316,7 +321,10 @@ class EsjSource implements BookSource {
         }
         return;
       }
-      final uri = origin.resolve(element.attributes['href'] ?? '');
+      final rawHref = (element.attributes['href'] ?? '').trim();
+      final parsedHref = Uri.tryParse(rawHref);
+      if (parsedHref == null) return;
+      final uri = origin.resolveUri(parsedHref);
       final match = RegExp(
         '^/forum/$bid/([1-9][0-9]{0,17})\\.html\$',
       ).firstMatch(uri.path);
@@ -360,7 +368,10 @@ class EsjSource implements BookSource {
         status: meta['類型'] ?? '',
         finUpdate: meta['更新日期'] ?? '',
         imgUrl: _image(
-          image?.attributes['src'] ?? image?.attributes['data-src'] ?? '',
+          _firstNonEmpty(
+            image?.attributes['src'],
+            image?.attributes['data-src'],
+          ),
         ),
         introduce: doc.querySelector('.description')?.text.trim() ?? '',
         tags:
@@ -408,7 +419,7 @@ class EsjSource implements BookSource {
     sanitize(copy);
     for (final img in copy.querySelectorAll('img')) {
       final value = _image(
-        img.attributes['data-src'] ?? img.attributes['src'] ?? '',
+        _firstNonEmpty(img.attributes['data-src'], img.attributes['src']),
       );
       if (value.isEmpty) {
         img.remove();
@@ -419,6 +430,12 @@ class EsjSource implements BookSource {
     final content = readerTextFromHtml(copy.outerHtml).trim();
     if (content.isEmpty) throw const FormatException('ESJ 正文为空，请稍后重试');
     return SourceChapter(content);
+  }
+
+  static String _firstNonEmpty(String? first, String? second) {
+    final primary = first?.trim() ?? '';
+    if (primary.isNotEmpty) return primary;
+    return second?.trim() ?? '';
   }
 
   static String _image(String raw) {

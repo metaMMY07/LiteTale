@@ -269,6 +269,7 @@ class ComicRepository with ComicReaderSource {
   }
 
   Future<ComicHomeFeed> home({bool refresh = false}) {
+    _syncCacheState();
     if (refresh) _home.clear();
     return _home.getOrLoad(
       '${config.site.name}|${config.revision}|${account.generation}|home',
@@ -277,6 +278,7 @@ class ComicRepository with ComicReaderSource {
   }
 
   Future<ComicFilterOptions> filters({bool refresh = false}) {
+    _syncCacheState();
     if (refresh) _filters.clear();
     return _filters.getOrLoad(
       '${config.site.name}|${config.revision}|${account.generation}|filters',
@@ -672,6 +674,7 @@ class ComicRepository with ComicReaderSource {
     int offset = 0,
     bool refresh = false,
   }) {
+    _syncCacheState();
     final key =
         '${config.site.name}|${config.revision}|${account.generation}|$comicId|$chapterId|$offset';
     if (refresh) _comments.invalidate(key);
@@ -767,6 +770,7 @@ class ComicRepository with ComicReaderSource {
   }
 
   Future<void> clearHistory() async {
+    await library.ensureLoaded();
     final removedIds =
         library.history
             .where((entry) => entry.site == config.site)

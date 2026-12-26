@@ -210,4 +210,41 @@ void main() {
     await expectLater(source(t).list(), throwsFormatException);
     await expectLater(source(t).detail('esj:0'), throwsFormatException);
   });
+
+  test(
+    'detail skips malformed hrefs and falls back between blank src/data-src',
+    () async {
+      final t = Transport((uri) async {
+        if (uri.path == '/detail/123.html') {
+          return response('''
+          <html><head><title>Book - ESJ Zone</title></head><body>
+          <div class="product-gallery">
+            <img src="" data-src="https://www.esjzone.cc/cover.jpg">
+          </div>
+          <div class="book-detail"><h2>测试书</h2></div>
+          <div id="chapterList">
+            <a href="http://[::bad]">损坏外链</a>
+            <a href="/forum/123/456.html">第一章</a>
+          </div>
+          </body></html>''');
+        }
+        return response('''
+        <html><head><title>Ch - ESJ Zone</title></head><body>
+        <div class="forum-content">
+          <p>正文</p>
+          <img data-src="" src="https://www.esjzone.cc/p1.jpg">
+        </div>
+        </body></html>''');
+      });
+      final api = source(t);
+      final detail = await api.detail('esj:123');
+      expect(detail.info.imgUrl, 'https://www.esjzone.cc/cover.jpg');
+      expect(detail.volumes.single.chapters.map((c) => c.cid), ['esj:123:456']);
+      final chapter = await api.chapter('esj:123', 'esj:123:456');
+      expect(
+        chapter.content,
+        contains('<!--image-->https://www.esjzone.cc/p1.jpg<!--image-->'),
+      );
+    },
+  );
 }

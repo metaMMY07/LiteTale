@@ -166,4 +166,52 @@ void main() {
       await repo.close();
     },
   );
+
+  test(
+    'clearHistory loads persisted library first and clears it cleanly',
+    () async {
+      final config = ComicSourceConfig.copy;
+      final store = MemoryComicLibraryStore(
+        jsonEncode({
+          'version': 2,
+          'bookmarks': {},
+          'history': {
+            'book-1': {
+              'site': 'copy',
+              'comicId': 'book-1',
+              'comicTitle': 'Book 1',
+              'coverUrl': '',
+              'chapterId': 'ch-1',
+              'chapterName': '第1话',
+              'groupId': 'default',
+              'pageIndex': 0,
+              'pageCount': 1,
+              'updatedAt': DateTime.utc(2026, 12, 2).toIso8601String(),
+            },
+          },
+          'page_bookmarks': {},
+        }),
+      );
+      final transport = ComicHttpTransport(
+        clientFactory: () => MockClient((_) async => http.Response('', 404)),
+      );
+      final repo = ComicRepository(
+        config: config,
+        transport: transport,
+        library: ComicLibraryService(store),
+        account: ComicAccountService(
+          config: config,
+          transport: transport,
+          store: MemoryComicAccountStore(),
+        ),
+        verification: SourceVerificationBroker(),
+      );
+      // Call clearHistory before ensureReady() to confirm it loads first.
+      await repo.clearHistory();
+      expect(repo.history, isEmpty);
+      final persisted = jsonDecode(store.value!) as Map;
+      expect((persisted['history'] as Map), isEmpty);
+      await repo.close();
+    },
+  );
 }

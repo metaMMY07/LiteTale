@@ -99,4 +99,50 @@ void main() {
       expect(() => changed.discover(), throwsFormatException);
     },
   );
+
+  test(
+    'chapter handles blank src lazy images, malformed URLs, and escapes comment markers',
+    () async {
+      final source = LNovelSource(
+        client: MockClient(
+          (_) async => http.Response(
+            '''
+      <main><div class="card-body">
+      <p>正文 &lt;!--image--&gt;https://evil.example/fake.jpg&lt;!--image--&gt;</p>
+      <img src="" data-src="/lazy.webp">
+      <img src="http://[::bad">
+      </div></main>''',
+            200,
+            headers: {'content-type': 'text/html; charset=utf-8'},
+          ),
+        ),
+      );
+      final text = (await source.chapter('lnv:42', 'lnv:7')).content;
+      expect(
+        text,
+        contains('<!--image-->https://lnovel.tw/lazy.webp<!--image-->'),
+      );
+      expect(text, isNot(contains('<!--image-->https://evil.example')));
+      expect(text, contains('＜!--image-->https://evil.example/fake.jpg'));
+    },
+  );
+
+  test('categories skips malformed sidebar hrefs', () async {
+    final source = LNovelSource(
+      client: MockClient(
+        (_) async => http.Response(
+          '''
+      <main><aside>
+      <a href="http://[::bad">损坏链接</a>
+      <a href="/books?q%5Bgenres_id_eq%5D=7">奇幻</a>
+      </aside></main>''',
+          200,
+          headers: {'content-type': 'text/html; charset=utf-8'},
+        ),
+      ),
+    );
+    expect(await source.categories(), [
+      {'Id': 7, 'Name': '奇幻'},
+    ]);
+  });
 }

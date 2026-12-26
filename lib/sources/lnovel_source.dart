@@ -77,8 +77,11 @@ class LNovelSource implements BookSource, BookCommentsSource {
   }
 
   static String _url(String? raw) {
-    if (raw == null || raw.isEmpty) return '';
-    final uri = base.resolve(raw);
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return '';
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null) return '';
+    final uri = base.resolveUri(parsed);
     return ['https', 'http'].contains(uri.scheme) ? '$uri' : '';
   }
 
@@ -134,11 +137,11 @@ class LNovelSource implements BookSource, BookCommentsSource {
     final doc = await _get(base.resolve('books'));
     final result = <int, String>{};
     for (final a in doc.querySelectorAll('aside a[href]')) {
+      final href = (a.attributes['href'] ?? '').trim();
+      final parsed = Uri.tryParse(href);
+      if (parsed == null) continue;
       final value = int.tryParse(
-        base
-                .resolve(a.attributes['href']!)
-                .queryParameters['q[genres_id_eq]'] ??
-            '',
+        base.resolveUri(parsed).queryParameters['q[genres_id_eq]'] ?? '',
       );
       if (value != null) result[value] = a.text.trim();
     }
@@ -238,7 +241,7 @@ class LNovelSource implements BookSource, BookCommentsSource {
     final out = StringBuffer();
     void walk(Node node) {
       if (node is Text) {
-        out.write(node.text);
+        out.write(node.text.replaceAll('<!--', '＜!--'));
         return;
       }
       if (node is Element) {
@@ -254,9 +257,10 @@ class LNovelSource implements BookSource, BookCommentsSource {
           return;
         }
         if (node.localName == 'img') {
-          final url = _url(
-            node.attributes['src'] ?? node.attributes['data-src'],
-          );
+          final src = node.attributes['src']?.trim();
+          final dataSrc = node.attributes['data-src']?.trim();
+          final raw = src != null && src.isNotEmpty ? src : dataSrc;
+          final url = _url(raw);
           if (url.isNotEmpty) out.write('<!--image-->$url<!--image-->');
           return;
         }
