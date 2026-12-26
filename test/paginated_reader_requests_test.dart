@@ -164,4 +164,49 @@ void main() {
       await cubit.close();
     },
   );
+
+  test(
+    'skips empty intermediate volumes and handles missing current chapter safely',
+    () async {
+      const sparseVolumes = [
+        Volume(
+          id: 'v1',
+          title: '第一卷',
+          chapters: [Chapter(title: '甲', url: '', aid: 'lns:1', cid: 'a')],
+        ),
+        Volume(id: 'v2', title: '空卷', chapters: []),
+        Volume(
+          id: 'v3',
+          title: '第三卷',
+          chapters: [Chapter(title: '乙', url: '', aid: 'lns:1', cid: 'b')],
+        ),
+      ];
+      final saved = <ReadingProgress>[];
+      final queue = ReadingProgressQueue(write: (p) async => saved.add(p));
+      final cubit = reader(
+        ({required aid, required cid}) async => SourceChapter('内容 $cid'),
+        queue,
+        chapterVolumes: sparseVolumes,
+      );
+      await cubit.loadChapter(cid: 'a');
+      expect((cubit.state as ReaderLoaded).cid, 'a');
+
+      await cubit.goToNextChapter();
+      expect((cubit.state as ReaderLoaded).cid, 'b');
+
+      await cubit.goToPreviousChapter();
+      expect((cubit.state as ReaderLoaded).cid, 'a');
+
+      // Chapter missing from initialVolumes should not throw on load, page change, or nav.
+      await cubit.loadChapter(cid: 'missing');
+      expect((cubit.state as ReaderLoaded).cid, 'missing');
+      cubit.onPageChanged(0);
+      await cubit.goToNextChapter();
+      await cubit.goToPreviousChapter();
+      await queue.flush();
+      expect(saved.last.volumeId, '');
+      expect(saved.last.volumeTitle, '');
+      await cubit.close();
+    },
+  );
 }

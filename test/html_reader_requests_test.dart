@@ -225,4 +225,42 @@ void main() {
       expect(saved, isEmpty);
     },
   );
+
+  test(
+    'goToNextChapter and goToPreviousChapter skip empty intermediate volumes',
+    () async {
+      const sparseVolumes = [
+        Volume(
+          id: 'v1',
+          title: '第一卷',
+          chapters: [Chapter(title: '甲', url: '', cid: 'a', aid: 'lns:1')],
+        ),
+        Volume(id: 'v2', title: '空卷', chapters: []),
+        Volume(
+          id: 'v3',
+          title: '第三卷',
+          chapters: [Chapter(title: '乙', url: '', cid: 'b', aid: 'lns:1')],
+        ),
+      ];
+      final queue = ReadingProgressQueue(write: (_) async {});
+      final reader = HtmlReaderCubit(
+        novelInfo: book,
+        initialAid: 'lns:1',
+        initialCid: 'a',
+        initialVolumes: sparseVolumes,
+        progress: queue,
+        read:
+            ({required aid, required cid}) async => SourceChapter('正文 $cid'),
+      );
+      addTearDown(reader.close);
+      await reader.loadChapter();
+      expect((reader.state as HtmlReaderLoaded).cid, 'a');
+
+      await reader.goToNextChapter();
+      expect((reader.state as HtmlReaderLoaded).cid, 'b');
+
+      await reader.goToPreviousChapter();
+      expect((reader.state as HtmlReaderLoaded).cid, 'a');
+    },
+  );
 }

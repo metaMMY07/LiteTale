@@ -201,12 +201,25 @@ class FileComicLibraryStore implements ComicLibraryStore {
     final temporary = File(
       '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
     );
-    await temporary.writeAsString(value, flush: true);
+    var deletedExisting = false;
     try {
-      await temporary.rename(file.path);
-    } on FileSystemException {
-      if (await file.exists()) await file.delete();
-      await temporary.rename(file.path);
+      await temporary.writeAsString(value, flush: true);
+      try {
+        await temporary.rename(file.path);
+      } on FileSystemException {
+        if (await file.exists()) {
+          await file.delete();
+          deletedExisting = true;
+        }
+        await temporary.rename(file.path);
+      }
+    } catch (_) {
+      if (!deletedExisting) {
+        try {
+          if (await temporary.exists()) await temporary.delete();
+        } catch (_) {}
+      }
+      rethrow;
     }
   }
 }
@@ -283,6 +296,7 @@ class ComicLibraryService {
           if (data is! Map) {
             throw const FormatException('library root is not an object');
           }
+          final parsedBookmarks = <String, ComicBookmark>{};
           final bookmarks = data['bookmarks'];
           if (bookmarks is Map) {
             for (final entry in bookmarks.entries) {
@@ -291,10 +305,11 @@ class ComicLibraryService {
                 final bookmark = ComicBookmark.fromJson(
                   Map<String, dynamic>.from(value),
                 );
-                _bookmarks[entry.key.toString()] = bookmark;
+                parsedBookmarks[entry.key.toString()] = bookmark;
               }
             }
           }
+          final parsedHistory = <String, ComicProgress>{};
           final history = data['history'];
           if (history is Map) {
             for (final entry in history.entries) {
@@ -304,11 +319,12 @@ class ComicLibraryService {
                   Map<String, dynamic>.from(value),
                 );
                 if (progress.comicId.isNotEmpty) {
-                  _history[progress.comicId] = progress;
+                  parsedHistory[progress.comicId] = progress;
                 }
               }
             }
           }
+          final parsedPageBookmarks = <String, ComicPageBookmark>{};
           final pageBookmarks = data['page_bookmarks'];
           if (pageBookmarks is Map) {
             for (final value in pageBookmarks.values) {
@@ -323,9 +339,18 @@ class ComicLibraryService {
                   (loc.pageCount > 0 && loc.pageIndex >= loc.pageCount)) {
                 continue;
               }
-              _pageBookmarks[bookmark.key] = bookmark;
+              parsedPageBookmarks[bookmark.key] = bookmark;
             }
           }
+          _bookmarks
+            ..clear()
+            ..addAll(parsedBookmarks);
+          _history
+            ..clear()
+            ..addAll(parsedHistory);
+          _pageBookmarks
+            ..clear()
+            ..addAll(parsedPageBookmarks);
         } catch (error) {
           throw ComicException(
             '本机漫画书架数据无法读取，未覆盖原文件。',
@@ -379,6 +404,7 @@ class ComicLibraryService {
   Future<bool> toggleBookmark(ComicSummary comic) async {
     var saved = false;
     await _mutate(() async {
+      final previous = _bookmarks[comic.pathWord];
       if (_bookmarks.remove(comic.pathWord) != null) {
         saved = false;
       } else {
@@ -388,19 +414,45 @@ class ComicLibraryService {
         );
         saved = true;
       }
-      await _persist();
+      try {
+        await _persist();
+      } catch (_) {
+        if (previous == null) {
+          _bookmarks.remove(comic.pathWord);
+        } else {
+          _bookmarks[comic.pathWord] = previous;
+        }
+        rethrow;
+      }
     });
     return saved;
   }
 
   Future<void> saveBookmark(ComicSummary comic) => _mutate(() async {
+    final previous = _bookmarks[comic.pathWord];
     _bookmarks[comic.pathWord] = ComicBookmark(comic: comic, createdAt: _now());
-    await _persist();
+    try {
+      await _persist();
+    } catch (_) {
+      if (previous == null) {
+        _bookmarks.remove(comic.pathWord);
+      } else {
+        _bookmarks[comic.pathWord] = previous;
+      }
+      rethrow;
+    }
   });
 
   Future<void> removeBookmark(String comicId) => _mutate(() async {
-    _bookmarks.remove(comicId);
-    await _persist();
+    final previous = _bookmarks.remove(comicId);
+    try {
+      await _persist();
+    } catch (_) {
+      if (previous != null) {
+        _bookmarks[comicId] = previous;
+      }
+      rethrow;
+    }
   });
 
   Future<bool> togglePageBookmark(ComicProgress location) async {
@@ -444,6 +496,7 @@ class ComicLibraryService {
 
   Future<void> recordProgress(ComicProgress progress) => _mutate(() async {
     if (progress.comicId.isEmpty) return;
+    final previous = Map<String, ComicProgress>.from(_history);
     _history[progress.comicId] = progress;
     while (_history.length > 200) {
       final oldest = _history.values.reduce(
@@ -451,17 +504,37 @@ class ComicLibraryService {
       );
       _history.remove(oldest.comicId);
     }
-    await _persist();
+    try {
+      await _persist();
+    } catch (_) {
+      _history
+        ..clear()
+        ..addAll(previous);
+      rethrow;
+    }
   });
 
   Future<void> removeHistory(String comicId) => _mutate(() async {
-    _history.remove(comicId);
-    await _persist();
+    final previous = _history.remove(comicId);
+    try {
+      await _persist();
+    } catch (_) {
+      if (previous != null) {
+        _history[comicId] = previous;
+      }
+      rethrow;
+    }
   });
 
   Future<void> clearHistory() => _mutate(() async {
+    final previous = Map<String, ComicProgress>.from(_history);
     _history.clear();
-    await _persist();
+    try {
+      await _persist();
+    } catch (_) {
+      _history.addAll(previous);
+      rethrow;
+    }
   });
 
   Future<void> close() async {

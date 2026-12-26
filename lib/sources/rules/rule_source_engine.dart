@@ -923,7 +923,16 @@ Future<String> _decodeGbk(Uint8List bytes) async {
 }
 
 Future<Uint16List>? _cachedGbkTable;
-Future<Uint16List> _gbkTable() => _cachedGbkTable ??= _loadGbkTable();
+Future<Uint16List> _gbkTable() {
+  final existing = _cachedGbkTable;
+  if (existing != null) return existing;
+  late final Future<Uint16List> future;
+  future = _loadGbkTable().catchError((Object error, StackTrace stack) {
+    if (identical(_cachedGbkTable, future)) _cachedGbkTable = null;
+    Error.throwWithStackTrace(error, stack);
+  });
+  return _cachedGbkTable = future;
+}
 
 Future<Uint16List> _loadGbkTable() async {
   final bytes = await rootBundle.load(
@@ -997,7 +1006,11 @@ List<dynamic> _selectJsonPath(dynamic root, String expression) {
     }
     for (final attribute in const ['href', 'src', 'data-src']) {
       final value = element.attributes[attribute];
-      if (value == null || value.trim().isEmpty) continue;
+      if (value == null) continue;
+      if (value.trim().isEmpty) {
+        element.attributes.remove(attribute);
+        continue;
+      }
       final uri = _publicUri(value, documentUri);
       if (uri == null) {
         element.attributes.remove(attribute);

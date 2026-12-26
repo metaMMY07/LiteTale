@@ -542,11 +542,15 @@ class HtmlReaderCubit extends Cubit<HtmlReaderState> {
       nextAid = nextChapter.aid;
       nextCid = nextChapter.cid;
     } else if (currentVolumeIndex < currentState.volumes.length - 1) {
-      // 下一卷的第一章
-      final nextChapter =
-          currentState.volumes[currentVolumeIndex + 1].chapters[0];
-      nextAid = nextChapter.aid;
-      nextCid = nextChapter.cid;
+      // 下一卷（跳过空卷）的第一章
+      for (var v = currentVolumeIndex + 1; v < currentState.volumes.length; v++) {
+        final chapters = currentState.volumes[v].chapters;
+        if (chapters.isNotEmpty) {
+          nextAid = chapters.first.aid;
+          nextCid = chapters.first.cid;
+          break;
+        }
+      }
     }
 
     if (nextAid != null && nextCid != null) {
@@ -589,11 +593,15 @@ class HtmlReaderCubit extends Cubit<HtmlReaderState> {
       prevAid = prevChapter.aid;
       prevCid = prevChapter.cid;
     } else if (currentVolumeIndex > 0) {
-      // 上一卷的最后一章
-      final prevVolume = currentState.volumes[currentVolumeIndex - 1];
-      final prevChapter = prevVolume.chapters[prevVolume.chapters.length - 1];
-      prevAid = prevChapter.aid;
-      prevCid = prevChapter.cid;
+      // 上一卷（跳过空卷）的最后一章
+      for (var v = currentVolumeIndex - 1; v >= 0; v--) {
+        final chapters = currentState.volumes[v].chapters;
+        if (chapters.isNotEmpty) {
+          prevAid = chapters.last.aid;
+          prevCid = chapters.last.cid;
+          break;
+        }
+      }
     }
 
     if (prevAid != null && prevCid != null) {

@@ -170,7 +170,7 @@ class ReaderCubit extends Cubit<ReaderState> {
     return '';
   }
 
-  Volume _findVolume(String aid, String cid) {
+  Volume? _findVolumeOrNull(String aid, String cid) {
     for (final volume in initialVolumes) {
       for (final chapter in volume.chapters) {
         if (chapter.aid == aid && chapter.cid == cid) {
@@ -178,7 +178,7 @@ class ReaderCubit extends Cubit<ReaderState> {
         }
       }
     }
-    throw Exception('Volume not found');
+    return null;
   }
 
   Future<void> reloadCurrentChapter() async {
@@ -835,7 +835,7 @@ class ReaderCubit extends Cubit<ReaderState> {
     int offset,
   ) {
     if (location.axis == ReaderMarkAxis.page) {
-      return offset < pages.length ? offset : null;
+      return offset >= 0 && offset < pages.length ? offset : null;
     }
     for (var i = 0; i < pages.length; i++) {
       final page = pages[i];
@@ -907,13 +907,15 @@ class ReaderCubit extends Cubit<ReaderState> {
     final sessionFor = _session;
     final bookId = currentState.aid;
 
+    final volume = _findVolumeOrNull(currentState.aid, currentState.cid);
+
     // 更新阅读历史中的页码
     _progress.enqueue(
       ReadingProgress(
         bookId: currentState.aid,
         title: novelInfo.title,
-        volumeId: _findVolume(currentState.aid, currentState.cid).id,
-        volumeTitle: _findVolume(currentState.aid, currentState.cid).title,
+        volumeId: volume?.id ?? '',
+        volumeTitle: volume?.title ?? '',
         chapterId: currentState.cid,
         chapterTitle: currentState.title,
         characters: characterCount,
@@ -926,71 +928,48 @@ class ReaderCubit extends Cubit<ReaderState> {
     );
   }
 
-  Future goToPreviousChapter() async {
-    if (!_canGoPrevious()) return;
-
+  Chapter? _previousChapter() {
+    if (initialVolumes.isEmpty) return null;
     final currentVolumeIndex = _findCurrentVolumeIndex();
     final currentChapterIndex = _findCurrentChapterIndex();
-
-    Volume volume;
-    Chapter chapter;
+    if (currentVolumeIndex < 0 || currentChapterIndex < 0) return null;
     if (currentChapterIndex > 0) {
-      // 同一卷的上一章
-      volume = initialVolumes[currentVolumeIndex];
-      chapter =
-          initialVolumes[currentVolumeIndex].chapters[currentChapterIndex - 1];
-      await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
-    } else if (currentVolumeIndex > 0) {
-      // 上一卷的最后一章
-      volume = initialVolumes[currentVolumeIndex - 1];
-      chapter = volume.chapters.last;
-      await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
-    } else {
-      // 已经是第一章
-      return;
+      return initialVolumes[currentVolumeIndex].chapters[currentChapterIndex -
+          1];
     }
-  }
-
-  void goToNextChapter() async {
-    if (!_canGoNext()) return;
-
-    final currentVolumeIndex = _findCurrentVolumeIndex();
-    final currentChapterIndex = _findCurrentChapterIndex();
-
-    Volume volume;
-    Chapter chapter;
-    if (currentChapterIndex <
-        initialVolumes[currentVolumeIndex].chapters.length - 1) {
-      // 同一卷的下一章
-      volume = initialVolumes[currentVolumeIndex];
-      chapter =
-          initialVolumes[currentVolumeIndex].chapters[currentChapterIndex + 1];
-      await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
-    } else if (currentVolumeIndex < initialVolumes.length - 1) {
-      // 下一卷的第一章
-      volume = initialVolumes[currentVolumeIndex + 1];
-      chapter = volume.chapters.first;
-      await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
-    } else {
-      // 已经是最后一章
-      return;
+    for (var v = currentVolumeIndex - 1; v >= 0; v--) {
+      final chapters = initialVolumes[v].chapters;
+      if (chapters.isNotEmpty) return chapters.last;
     }
+    return null;
   }
 
-  bool _canGoPrevious() {
-    if (initialVolumes.isEmpty) return false;
+  Chapter? _nextChapter() {
+    if (initialVolumes.isEmpty) return null;
     final currentVolumeIndex = _findCurrentVolumeIndex();
     final currentChapterIndex = _findCurrentChapterIndex();
-    return currentChapterIndex > 0 || currentVolumeIndex > 0;
+    if (currentVolumeIndex < 0 || currentChapterIndex < 0) return null;
+    final currentChapters = initialVolumes[currentVolumeIndex].chapters;
+    if (currentChapterIndex < currentChapters.length - 1) {
+      return currentChapters[currentChapterIndex + 1];
+    }
+    for (var v = currentVolumeIndex + 1; v < initialVolumes.length; v++) {
+      final chapters = initialVolumes[v].chapters;
+      if (chapters.isNotEmpty) return chapters.first;
+    }
+    return null;
   }
 
-  bool _canGoNext() {
-    if (initialVolumes.isEmpty) return false;
-    final currentVolumeIndex = _findCurrentVolumeIndex();
-    final currentChapterIndex = _findCurrentChapterIndex();
-    return currentChapterIndex <
-            initialVolumes[currentVolumeIndex].chapters.length - 1 ||
-        currentVolumeIndex < initialVolumes.length - 1;
+  Future<void> goToPreviousChapter() async {
+    final chapter = _previousChapter();
+    if (chapter == null) return;
+    await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
+  }
+
+  Future<void> goToNextChapter() async {
+    final chapter = _nextChapter();
+    if (chapter == null) return;
+    await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
   }
 
   int _findCurrentVolumeIndex() {

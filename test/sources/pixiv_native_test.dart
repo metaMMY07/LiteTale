@@ -398,4 +398,55 @@ void main() {
       }
     },
   );
+
+  test(
+    'PixivComicApi.loadChapter refreshes cached metadata and rejects invalid image URLs',
+    () async {
+      var detailFetches = 0;
+      var returnNullUrl = false;
+      final api = PixivComicApi(
+        config: const ComicSourceConfig(
+          site: ComicSite('pixiv_manga'),
+          apiBase: 'https://www.pixiv.net',
+          webBase: 'https://www.pixiv.net',
+        ),
+        transport: transport((u) {
+          if (u.path.endsWith('/pages')) {
+            return [
+              {
+                'urls': {
+                  'original':
+                      returnNullUrl ? null : 'https://i.pximg.net/0.jpg',
+                },
+              },
+            ];
+          }
+          detailFetches++;
+          return {
+            'id': '88',
+            'title': 'title-$detailFetches',
+            'pageCount': 1,
+          };
+        }),
+      );
+
+      final first = await api.loadChapter('88', '88');
+      expect(first.chapter.name, 'title-1');
+      expect(detailFetches, 1);
+
+      final cached = await api.loadChapter('88', '88');
+      expect(cached.chapter.name, 'title-1');
+      expect(detailFetches, 1);
+
+      final refreshed = await api.loadChapter('88', '88', refresh: true);
+      expect(refreshed.chapter.name, 'title-2');
+      expect(detailFetches, 2);
+
+      returnNullUrl = true;
+      await expectLater(
+        api.loadChapter('88', '88'),
+        throwsA(isA<ComicException>()),
+      );
+    },
+  );
 }

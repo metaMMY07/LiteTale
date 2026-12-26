@@ -109,9 +109,18 @@ class PixivComicApi extends ComicApi {
     final nav = info['seriesNavData'];
     var count = 1;
     if (nav is Map) {
-      final first = await _read('series/${nav['seriesId']}', {'p': '1'}) as Map;
-      _seriesFirstPages[comicId] = first;
-      count = int.tryParse('${first['page']?['total']}') ?? 1;
+      final seriesId = '${nav['seriesId'] ?? ''}'.trim();
+      if (seriesId.isNotEmpty) {
+        final first =
+            await _read('series/${Uri.encodeComponent(seriesId)}', {'p': '1'})
+                as Map;
+        _seriesFirstPages[comicId] = first;
+        count = int.tryParse('${first['page']?['total']}') ?? 1;
+      } else {
+        _seriesFirstPages.remove(comicId);
+      }
+    } else {
+      _seriesFirstPages.remove(comicId);
     }
     return ComicDetail(
       comic: _summary({...info, 'id': comicId}),
@@ -137,9 +146,10 @@ class PixivComicApi extends ComicApi {
     final info = _infos[comicId]!;
     final nav = info['seriesNavData'];
     if (nav is Map) {
+      final seriesId = Uri.encodeComponent('${nav['seriesId']}');
       final first =
           _seriesFirstPages[comicId] ??
-          await _read('series/${nav['seriesId']}', {'p': '1'}) as Map;
+          await _read('series/$seriesId', {'p': '1'}) as Map;
       _seriesFirstPages[comicId] = first;
       final total = int.tryParse('${first['page']?['total']}') ?? 0;
       if (total < 1) throw const ComicException('Pixiv 系列目录为空');
@@ -158,8 +168,7 @@ class PixivComicApi extends ComicApi {
       final body =
           remotePage == 1
               ? first
-              : await _read('series/${nav['seriesId']}', {'p': '$remotePage'})
-                  as Map;
+              : await _read('series/$seriesId', {'p': '$remotePage'}) as Map;
       final ids =
           (body['page']?['series'] as List? ?? const [])
               .whereType<Map>()
@@ -227,10 +236,12 @@ class PixivComicApi extends ComicApi {
     final result =
         await _read('illust/${Uri.encodeComponent(chapterId)}/pages') as List;
     final info =
-        _infos[chapterId] ??
-        Map<String, dynamic>.from(
-          await _read('illust/${Uri.encodeComponent(chapterId)}') as Map,
-        );
+        !refresh && _infos.containsKey(chapterId)
+            ? _infos[chapterId]!
+            : Map<String, dynamic>.from(
+              await _read('illust/${Uri.encodeComponent(chapterId)}') as Map,
+            );
+    _infos[chapterId] = info;
     final nav = info['seriesNavData'];
     final chapter = ComicChapter(
       site: config.site,
@@ -246,22 +257,40 @@ class PixivComicApi extends ComicApi {
     if (result.isEmpty || result.length < chapter.size) {
       throw const ComicException('Pixiv 没有返回完整作品图页');
     }
-    return ComicChapterContent(
-      chapter: chapter,
-      pages: [
-        for (var i = 0; i < result.length; i++)
-          ComicImage(
-            site: config.site,
-            comicId: comicId,
-            chapterId: chapterId,
-            index: i,
-            url: '${result[i]['urls']['original']}',
-            headers: const {
-              'Referer': 'https://www.pixiv.net/',
-              'User-Agent': 'Mozilla/5.0',
-            },
-          ),
-      ],
-    );
+    final pages = <ComicImage>[];
+    for (var i = 0; i < result.length; i++) {
+      final entry = result[i];
+      final urls = entry is Map ? entry['urls'] : null;
+      String? imageUrl;
+      if (urls is Map) {
+        for (final raw in [urls['original'], urls['regular']]) {
+          if (raw is! String || raw.trim().isEmpty) continue;
+          final parsed = Uri.tryParse(raw.trim());
+          if (parsed != null &&
+              parsed.scheme == 'https' &&
+              parsed.host.isNotEmpty) {
+            imageUrl = raw.trim();
+            break;
+          }
+        }
+      }
+      if (imageUrl == null) {
+        throw const ComicException('Pixiv 没有返回完整作品图页');
+      }
+      pages.add(
+        ComicImage(
+          site: config.site,
+          comicId: comicId,
+          chapterId: chapterId,
+          index: i,
+          url: imageUrl,
+          headers: const {
+            'Referer': 'https://www.pixiv.net/',
+            'User-Agent': 'Mozilla/5.0',
+          },
+        ),
+      );
+    }
+    return ComicChapterContent(chapter: chapter, pages: pages);
   }
 }

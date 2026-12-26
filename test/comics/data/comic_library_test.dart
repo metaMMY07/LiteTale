@@ -1,6 +1,23 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/comics/domain/comic_library.dart';
 import 'package:wild/comics/domain/comic_models.dart';
+
+class _FailingWriteComicLibraryStore implements ComicLibraryStore {
+  String? value;
+  bool failWrite = false;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String next) async {
+    if (failWrite) throw const FileSystemException('disk full');
+    value = next;
+  }
+}
 
 ComicSummary _comic(String id) => ComicSummary(
   site: ComicSite.copy,
@@ -111,5 +128,161 @@ void main() {
     final restored = ComicLibraryService(store);
     await restored.ensureLoaded();
     expect(restored.history.map((item) => item.comicId), ['b', 'a']);
+  });
+
+  test('mutation failures roll back in-memory bookmarks and history', () async {
+    final store = _FailingWriteComicLibraryStore();
+    final baseTime = DateTime.utc(2026, 12, 1);
+    final service = ComicLibraryService(store, now: () => baseTime);
+    await service.ensureLoaded();
+
+    final a = _comic('a');
+    final b = _comic('b');
+    await service.saveBookmark(a);
+    final progressA = ComicProgress(
+      site: ComicSite.copy,
+      comicId: 'a',
+      comicTitle: 'A',
+      coverUrl: '',
+      chapterId: 'c1',
+      chapterName: '第1话',
+      groupId: 'default',
+      pageIndex: 0,
+      pageCount: 5,
+      updatedAt: baseTime,
+    );
+    await service.recordProgress(progressA);
+
+    store.failWrite = true;
+    await expectLater(
+      service.toggleBookmark(b),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(service.bookmarkFor('b'), isNull);
+
+    await expectLater(
+      service.toggleBookmark(a),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(service.bookmarkFor('a'), isNotNull);
+
+    await expectLater(
+      service.saveBookmark(b),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(service.bookmarkFor('b'), isNull);
+
+    await expectLater(
+      service.removeBookmark('a'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(service.bookmarkFor('a'), isNotNull);
+
+    await expectLater(
+      service.removeHistory('a'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(service.history.map((h) => h.comicId), ['a']);
+
+    await expectLater(
+      service.clearHistory(),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(service.history.map((h) => h.comicId), ['a']);
+
+    // Fill history to 200 items then verify eviction rollback on persist error.
+    store.failWrite = false;
+    for (var i = 0; i < 200; i++) {
+      await service.recordProgress(
+        ComicProgress(
+          site: ComicSite.copy,
+          comicId: 'h_$i',
+          comicTitle: 'H $i',
+          coverUrl: '',
+          chapterId: 'c1',
+          chapterName: '第1话',
+          groupId: 'default',
+          pageIndex: 0,
+          pageCount: 1,
+          updatedAt: baseTime.add(Duration(seconds: i + 1)),
+        ),
+      );
+    }
+    expect(service.history, hasLength(200));
+    final previousIds = service.history.map((h) => h.comicId).toList();
+    expect(previousIds, contains('h_0'));
+
+    store.failWrite = true;
+    await expectLater(
+      service.recordProgress(
+        ComicProgress(
+          site: ComicSite.copy,
+          comicId: 'h_new',
+          comicTitle: 'New',
+          coverUrl: '',
+          chapterId: 'c1',
+          chapterName: '第1话',
+          groupId: 'default',
+          pageIndex: 0,
+          pageCount: 1,
+          updatedAt: baseTime.add(const Duration(seconds: 999)),
+        ),
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(service.history, hasLength(200));
+    expect(service.history.map((h) => h.comicId).toList(), previousIds);
+    await service.close();
+  });
+
+  test('partially corrupt library leaves in-memory state empty', () async {
+    final partialCorrupt = MemoryComicLibraryStore(
+      jsonEncode({
+        'bookmarks': {
+          'a': {
+            'comic': {
+              'site': 'copy',
+              'pathWord': 'a',
+              'title': 'Valid',
+              'coverUrl': '',
+              'authors': const [],
+            },
+            'createdAt': DateTime.utc(2026, 12, 1).toIso8601String(),
+          },
+          'broken': {
+            'comic': 'not-a-map',
+          },
+        },
+      }),
+    );
+    final service = ComicLibraryService(partialCorrupt);
+    await expectLater(
+      service.ensureLoaded(),
+      throwsA(
+        isA<ComicException>().having(
+          (error) => error.kind,
+          'kind',
+          ComicFailureKind.storage,
+        ),
+      ),
+    );
+    expect(service.bookmarks, isEmpty);
+    expect(service.history, isEmpty);
+  });
+
+  test('FileComicLibraryStore overwrites cleanly with no leftover tmp files', () async {
+    final dir = await Directory.systemTemp.createTemp('comic-lib-store-');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/library.json');
+    final store = FileComicLibraryStore(file);
+    await store.write('{"version":2,"first":true}');
+    await store.write('{"version":2,"second":true}');
+    expect(await store.read(), '{"version":2,"second":true}');
+    final entries =
+        dir
+            .listSync()
+            .map((entity) => entity.path.split(Platform.pathSeparator).last)
+            .toList();
+    expect(entries, ['library.json']);
   });
 }

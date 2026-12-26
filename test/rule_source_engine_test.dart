@@ -666,6 +666,41 @@ void main() {
       ).search('x');
       expect(result.items.single.title, '轻');
     });
+
+    test('sanitizes blank src attributes so lazy data-src images resolve', () async {
+      final source = RuleSourceDefinition.fromJson(
+        _source(
+          rules: {
+            'content': {
+              'url': '{{chapterUrl}}',
+              'fields': {
+                'content': {'selector': 'css:#reader', 'value': 'html'},
+              },
+            },
+          },
+        ),
+      );
+      final transport = _FakeTransport(
+        (uri) async => _html('''
+          <div id="reader">
+            <p>段落</p>
+            <img src="" data-src="../images/lazy1.jpg" alt="一">
+            <img src="   " data-src="/images/lazy2.jpg" alt="二">
+            <img src="   " alt="空">
+          </div>
+        '''),
+      );
+      final chapter = await RuleSourceEngine(
+        source,
+        transport: transport,
+      ).chapter('https://fiction.example/chapters/1.html');
+      expect(chapter.images.map((img) => img.url), [
+        'https://fiction.example/images/lazy1.jpg',
+        'https://fiction.example/images/lazy2.jpg',
+      ]);
+      expect(chapter.contentHtml, isNot(contains('src=""')));
+      expect(chapter.contentHtml, isNot(contains('src="   "')));
+    });
   });
 }
 
