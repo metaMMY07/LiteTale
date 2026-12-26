@@ -1013,6 +1013,11 @@ impl Wenku8Client {
             }
             return Err(anyhow!("Failed to get bookshelf: HTTP {}", status));
         }
+        if index_error_response_category(403, "text/html", &body)
+            == "Cloudflare challenge/block HTML"
+        {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
+        }
 
         let body = decode_gbk(bytes::Bytes::from(body.to_vec()))?;
         let document = Html::parse_document(&body);
@@ -1111,19 +1116,35 @@ impl Wenku8Client {
                 for a in tr.select(&ccss_td_a_selector) {
                     let title = a.text().collect::<String>();
                     let url = a.value().attr("href").unwrap_or("");
-                    let url = url::Url::parse(url)?;
-                    let pairs = url.query_pairs();
-                    let pairs_map = pairs
+                    let url = parse_wenku8_href(url)?;
+                    let pairs_map = url
+                        .query_pairs()
                         .into_owned()
                         .collect::<std::collections::HashMap<_, _>>();
-                    let cid = pairs_map
-                        .get("cid")
-                        .ok_or_else(|| anyhow!("Failed to find cid"))?
-                        .to_string();
-                    let aid = pairs_map
-                        .get("aid")
-                        .ok_or_else(|| anyhow!("Failed to find aid"))?
-                        .to_string();
+                    let (mut cid, mut aid) = (
+                        pairs_map.get("cid").cloned(),
+                        pairs_map.get("aid").cloned(),
+                    );
+                    if cid.is_none() || aid.is_none() {
+                        let segments: Vec<&str> = url
+                            .path_segments()
+                            .map(|it| it.collect())
+                            .unwrap_or_default();
+                        if segments.len() == 4 && segments[0] == "novel" {
+                            let path_aid = segments[2];
+                            let path_cid = segments[3].strip_suffix(".htm").unwrap_or("");
+                            if !path_aid.is_empty()
+                                && path_aid.bytes().all(|b| b.is_ascii_digit())
+                                && !path_cid.is_empty()
+                                && path_cid.bytes().all(|b| b.is_ascii_digit())
+                            {
+                                aid.get_or_insert_with(|| path_aid.to_string());
+                                cid.get_or_insert_with(|| path_cid.to_string());
+                            }
+                        }
+                    }
+                    let cid = cid.ok_or_else(|| anyhow!("Failed to find cid"))?;
+                    let aid = aid.ok_or_else(|| anyhow!("Failed to find aid"))?;
                     chapters.push(Chapter {
                         title,
                         url: url.to_string(),
@@ -1221,13 +1242,16 @@ impl Wenku8Client {
         for child in element.children() {
             match child.value() {
                 Node::Text(t) => {
-                    let s = t.text.replace('\u{a0}', " "); // &nbsp; → space
+                    let s = t
+                        .text
+                        .replace('\u{a0}', " ") // &nbsp; → space
+                        .replace("<!--", "\u{ff1c}!--");
                     buf.push_str(&s);
                 }
                 Node::Element(e) => {
                     let name = e.name();
-                    if name == "ul" {
-                        // skip watermark block
+                    if matches!(name, "ul" | "script" | "style" | "iframe" | "form" | "noscript") {
+                        // skip watermark block and non-content elements
                         continue;
                     }
                     if name == "br" {
@@ -1236,19 +1260,25 @@ impl Wenku8Client {
                     }
                     let child_ref = ElementRef::wrap(child).unwrap();
                     if name == "img" {
-                        if let Some(src) = child_ref
-                            .value()
-                            .attr("src")
-                            .or_else(|| child_ref.value().attr("data-src"))
-                        {
-                            let image_url = url::Url::parse(page_url)
-                                .and_then(|base| base.join(src.trim()))
-                                .map(|value| value.to_string())
-                                .unwrap_or_else(|_| src.trim().to_string());
-                            if !image_url.is_empty() {
-                                buf.push_str("\n<!--image-->");
-                                buf.push_str(&image_url);
-                                buf.push_str("<!--image-->\n");
+                        let raw_src = ["src", "data-src", "data-original"]
+                            .into_iter()
+                            .find_map(|attr| {
+                                child_ref
+                                    .value()
+                                    .attr(attr)
+                                    .map(str::trim)
+                                    .filter(|v| !v.is_empty())
+                            });
+                        if let Some(src) = raw_src {
+                            let parsed = url::Url::parse(page_url)
+                                .and_then(|base| base.join(src))
+                                .or_else(|_| url::Url::parse(src));
+                            if let Ok(image_url) = parsed {
+                                if matches!(image_url.scheme(), "http" | "https") {
+                                    buf.push_str("\n<!--image-->");
+                                    buf.push_str(image_url.as_str());
+                                    buf.push_str("<!--image-->\n");
+                                }
                             }
                         }
                         continue;
@@ -1676,16 +1706,6 @@ impl Wenku8Client {
     }
 
     pub(crate) fn parse_book_in_case(text: &str) -> Result<BookcaseDto> {
-        fn parse_wenku8_href(href: &str) -> Result<url::Url> {
-            url::Url::parse(href)
-                .or_else(|_| {
-                    url::Url::parse("https://www.wenku8.net")
-                        .expect("valid static base URL")
-                        .join(href)
-                })
-                .map_err(Into::into)
-        }
-
         let mut novels = Vec::new();
 
         let checkbox_selector = Selector::parse("td.odd>input[type=checkbox]").unwrap();
@@ -1706,16 +1726,8 @@ impl Wenku8Client {
                     let parent =
                         ElementRef::wrap(parent).with_context(|| "Failed to wrap parent")?;
 
-                    let next = parent
-                        .next_sibling()
+                    let next = next_element_sibling(parent)
                         .with_context(|| "Failed to find next sibling element")?;
-
-                    let next = next
-                        .next_sibling()
-                        .with_context(|| "Failed to wrap next sibling")?;
-
-                    let next =
-                        ElementRef::wrap(next).with_context(|| "Failed to wrap next sibling")?;
 
                     let a = next
                         .select(&a_selector)
@@ -1735,28 +1747,15 @@ impl Wenku8Client {
                         bid = bid_value.to_string();
                     }
                     title = a.text().collect::<String>();
-                    let next = next
-                        .next_sibling()
-                        .ok_or_else(|| anyhow!("Failed to find next sibling"))?;
-                    let next = next
-                        .next_sibling()
-                        .with_context(|| "Failed to wrap next sibling")?;
-                    let next =
-                        ElementRef::wrap(next).with_context(|| "Failed to wrap next sibling")?;
+                    let next = next_element_sibling(next)
+                        .with_context(|| "Failed to find next sibling element")?;
                     let a = next
                         .select(&a_selector)
                         .next()
                         .ok_or_else(|| anyhow!("Failed to find a"))?;
                     author = a.text().collect::<String>();
-                    let next = next
-                        .next_sibling()
-                        .ok_or_else(|| anyhow!("Failed to find next sibling"))?;
-
-                    let next = next
-                        .next_sibling()
-                        .with_context(|| "Failed to wrap next sibling")?;
-                    let next =
-                        ElementRef::wrap(next).with_context(|| "Failed to wrap next sibling")?;
+                    let next = next_element_sibling(next)
+                        .with_context(|| "Failed to find next sibling element")?;
                     let a = next
                         .select(&a_selector)
                         .next()
@@ -2436,6 +2435,31 @@ fn decode_gbk(bytes: bytes::Bytes) -> Result<String> {
     }
 }
 
+fn parse_wenku8_href(href: &str) -> Result<url::Url> {
+    let trimmed = href.trim();
+    if trimmed.is_empty() {
+        return Err(anyhow!("Empty Wenku8 href"));
+    }
+    url::Url::parse(trimmed)
+        .or_else(|_| {
+            url::Url::parse("https://www.wenku8.net")
+                .expect("valid static base URL")
+                .join(trimmed)
+        })
+        .map_err(Into::into)
+}
+
+fn next_element_sibling<'a>(element: ElementRef<'a>) -> Option<ElementRef<'a>> {
+    let mut cursor = element.next_sibling();
+    while let Some(node) = cursor {
+        if let Some(el) = ElementRef::wrap(node) {
+            return Some(el);
+        }
+        cursor = node.next_sibling();
+    }
+    None
+}
+
 fn gbk_url_encode(text: &str) -> String {
     let mut encoded = String::new();
     for &byte in GBK.encode(text).0.iter() {
@@ -2565,5 +2589,84 @@ mod parser_unit_tests {
         assert_eq!(dto.items[1].author, "作者乙");
         assert_eq!(dto.items[1].cid, "400");
         assert_eq!(dto.items[1].chapter_name, "第二章");
+    }
+
+    #[test]
+    fn parse_book_in_case_handles_minified_html_without_whitespace_nodes() {
+        let html = concat!(
+            "<table><caption>您的书架可收藏 300 本，已收藏 1 本</caption>",
+            "<tr><td class=\"odd\"><input type=\"checkbox\" value=\"77\"></td>",
+            "<td><a href=\"/modules/article/readbookcase.php?aid=505&bid=77\">紧凑书</a></td>",
+            "<td><a href=\"/author/9\">作者丙</a></td>",
+            "<td><a href=\"/modules/article/reader.php?aid=505&cid=909\">末章</a></td></tr>",
+            "</table>",
+        );
+        let dto = Wenku8Client::parse_book_in_case(html).unwrap();
+        assert_eq!(dto.tip, "您的书架可收藏 300 本，已收藏 1 本");
+        assert_eq!(dto.items.len(), 1);
+        assert_eq!(dto.items[0].aid, "505");
+        assert_eq!(dto.items[0].bid, "77");
+        assert_eq!(dto.items[0].title, "紧凑书");
+        assert_eq!(dto.items[0].author, "作者丙");
+        assert_eq!(dto.items[0].cid, "909");
+        assert_eq!(dto.items[0].chapter_name, "末章");
+    }
+
+    #[test]
+    fn parse_reader_handles_relative_absolute_and_novel_path_links() {
+        let html = r#"
+        <table class="css">
+          <tr><td class="vcss" vid="101">第一卷</td></tr>
+          <tr>
+            <td class="ccss"><a href="/modules/article/reader.php?aid=10&cid=20">相对</a></td>
+            <td class="ccss"><a href="https://www.wenku8.net/modules/article/reader.php?aid=10&cid=21">绝对</a></td>
+            <td class="ccss"><a href="/novel/0/10/30.htm">直链</a></td>
+          </tr>
+        </table>
+        "#;
+        let volumes = Wenku8Client::parse_reader(html).unwrap();
+        assert_eq!(volumes.len(), 1);
+        assert_eq!(volumes[0].id, "101");
+        assert_eq!(volumes[0].chapters.len(), 3);
+        assert_eq!(volumes[0].chapters[0].aid, "10");
+        assert_eq!(volumes[0].chapters[0].cid, "20");
+        assert_eq!(
+            volumes[0].chapters[0].url,
+            "https://www.wenku8.net/modules/article/reader.php?aid=10&cid=20"
+        );
+        assert_eq!(volumes[0].chapters[1].aid, "10");
+        assert_eq!(volumes[0].chapters[1].cid, "21");
+        assert_eq!(volumes[0].chapters[2].aid, "10");
+        assert_eq!(volumes[0].chapters[2].cid, "30");
+    }
+
+    #[test]
+    fn parse_chapter_content_escapes_markers_strips_scripts_and_validates_images() {
+        let html = r#"
+        <div id="content">
+          <ul>watermark</ul>
+          <script>alert(1)</script>
+          <style>.hidden{display:none}</style>
+          <iframe src="https://evil.test/f"></iframe>
+          正文<!--image-->https://evil.test/x.png<!--image-->中间&lt;!--image--&gt;https://evil.test/y.png&lt;!--image--&gt;结束
+          <br>
+          <img src="" data-src="/pic/1.jpg">
+          <img src="   " data-original="https://img.wenku8.com/2.jpg">
+          <img src="javascript:alert(1)">
+          <img src="data:image/png;base64,AAA">
+        </div>
+        "#;
+        let parsed =
+            Wenku8Client::parse_chapter_content(html, "https://www.wenku8.net/novel/0/1/2.htm")
+                .unwrap();
+        assert!(!parsed.contains("watermark"));
+        assert!(!parsed.contains("alert(1)"));
+        assert!(!parsed.contains("display:none"));
+        assert!(!parsed.contains("<!--image-->https://evil.test/x.png<!--image-->"));
+        assert!(parsed.contains("正文https://evil.test/x.png中间\u{ff1c}!--image-->https://evil.test/y.png\u{ff1c}!--image-->结束"));
+        assert!(parsed.contains("<!--image-->https://www.wenku8.net/pic/1.jpg<!--image-->"));
+        assert!(parsed.contains("<!--image-->https://img.wenku8.com/2.jpg<!--image-->"));
+        assert!(!parsed.contains("javascript:"));
+        assert!(!parsed.contains("data:image/png"));
     }
 }

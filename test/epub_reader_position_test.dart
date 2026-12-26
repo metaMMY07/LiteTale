@@ -410,6 +410,27 @@ void main() {
       expect(database.values.single, '');
     },
   );
+
+  test('empty and out-of-range page lookups safely return bounds', () {
+    const empty = <ReaderPage>[];
+    const sample = [
+      ReaderPage(content: '甲乙', isImage: false),
+      ReaderPage(content: 'img.png', isImage: true),
+      ReaderPage(content: '丙丁', isImage: false),
+    ];
+
+    expect(const ReaderPosition(10, 1, false).pageIn(empty), 0);
+    expect(_fields(ReaderPosition.at(empty, 0)), (0, 0, false));
+    expect(_fields(ReaderPageOffsets(empty).at(0)), (0, 0, false));
+    expect(ReaderPageOffsets(empty).charactersThrough(0), 0);
+
+    expect(_fields(ReaderPosition.at(sample, -1)), (0, 0, false));
+    expect(_fields(ReaderPosition.at(sample, 99)), (2, 1, false));
+    expect(_fields(ReaderPageOffsets(sample).at(-1)), (0, 0, false));
+    expect(_fields(ReaderPageOffsets(sample).at(99)), (2, 1, false));
+    expect(ReaderPageOffsets(sample).charactersThrough(-1), 2);
+    expect(ReaderPageOffsets(sample).charactersThrough(99), 4);
+  });
 }
 
 (int, int, bool)? _fields(ReaderPosition? position) =>
