@@ -149,7 +149,7 @@ class QwenReaderTts {
         throw const FormatException('Qwen synthesis failed');
     }
     final envelope = jsonDecode(
-      utf8.decode(await _readBytes(response, _maxResponseBytes)),
+      utf8.decode(await _readBytes(response, _maxResponseBytes, request)),
     );
     if (envelope case {'output': {'audio': {'url': final String url}}}) {
       request.check();
@@ -170,7 +170,7 @@ class QwenReaderTts {
       if (audio.statusCode != 200) {
         throw const FormatException('Qwen audio download failed');
       }
-      final bytes = await _readBytes(audio, _maxWavBytes);
+      final bytes = await _readBytes(audio, _maxWavBytes, request);
       if (bytes.length >= 44 &&
           String.fromCharCodes(bytes, 0, 4) == 'RIFF' &&
           String.fromCharCodes(bytes, 8, 12) == 'WAVE') {
@@ -183,12 +183,15 @@ class QwenReaderTts {
   static Future<Uint8List> _readBytes(
     http.StreamedResponse response,
     int limit,
+    ReadRequest request,
   ) async {
+    request.check();
     if ((response.contentLength ?? 0) > limit) {
       throw const FormatException('Qwen response exceeds limit');
     }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in response.stream) {
+      request.check();
       if (bytes.length + chunk.length > limit) {
         throw const FormatException('Qwen response exceeds limit');
       }

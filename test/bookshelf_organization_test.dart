@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wild/pages/home/bookshelf_cubit.dart';
 import 'package:wild/services/bookshelf_organization.dart';
 import 'package:wild/sources/book_source.dart';
 
@@ -51,5 +52,18 @@ void main() {
       org.moveBooks({'folder:other'}, folderId: folderId),
       throwsStateError,
     );
+  });
+
+  test('BookshelfState.getBookBid and isBookInBookshelf ignore non-novel and malformed ids', () {
+    final state = BookshelfState(
+      tip: '',
+      status: BookshelfStatus.success,
+      bookcases: const [],
+      bookcaseContents: const {},
+    );
+    for (final id in ['comic:copy:abc', 'folder:1', 'unknown:1']) {
+      expect(state.getBookBid(id), isNull);
+      expect(state.isBookInBookshelf(id), isFalse);
+    }
   });
 }

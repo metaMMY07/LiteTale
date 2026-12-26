@@ -129,4 +129,11 @@ void main() {
       expect(button.onPressed, isNotNull);
     },
   );
+
+  test('VeneraCatalogEntry.parse accepts UTF-8 BOM-prefixed JSON', () {
+    final bomJson = '\uFEFF${jsonEncode([record])}';
+    final entries = VeneraCatalogEntry.parse(index, bomJson);
+    expect(entries, isNotNull);
+    expect(entries!.single.key, 'baozi');
+  });
 }

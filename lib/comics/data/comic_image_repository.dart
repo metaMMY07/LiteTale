@@ -70,6 +70,14 @@ class ComicImageRepository {
     page.index,
   );
 
+  void _bumpEpoch(Map<String, int> epochs, String key, {int cap = 128}) {
+    final next = (epochs.remove(key) ?? 0) + 1;
+    epochs[key] = next;
+    while (epochs.length > cap) {
+      epochs.remove(epochs.keys.first);
+    }
+  }
+
   void _syncCacheState() {
     final gen = _accountGeneration;
     if (gen != _lastAccountGeneration) {
@@ -117,7 +125,7 @@ class ComicImageRepository {
     final diskKey = _diskImageKey(page);
     final store = diskCache;
     if (forceRefresh) {
-      _keyEpochs[key] = (_keyEpochs[key] ?? 0) + 1;
+      _bumpEpoch(_keyEpochs, key);
       _cache.invalidate(key);
       if (store != null && store.isInitialized) {
         unawaited(
@@ -195,6 +203,7 @@ class ComicImageRepository {
       if (store != null &&
           store.isInitialized &&
           _accountGeneration == gen &&
+          _resolvedDiskScope == scope &&
           isCacheStillValid()) {
         await store.writeComicImage(
           siteId: config.site.id,
@@ -388,7 +397,7 @@ class ComicImageRepository {
 
   void invalidate(ComicImage page) {
     final key = _cacheKey(page);
-    _keyEpochs[key] = (_keyEpochs[key] ?? 0) + 1;
+    _bumpEpoch(_keyEpochs, key);
     _cache.invalidate(key);
     final store = diskCache;
     if (store != null && store.isInitialized) {
@@ -404,7 +413,7 @@ class ComicImageRepository {
 
   Future<void> invalidateChapter(String comicId, String chapterId) async {
     final chapterKey = _chapterKey(comicId, chapterId);
-    _chapterEpochs[chapterKey] = (_chapterEpochs[chapterKey] ?? 0) + 1;
+    _bumpEpoch(_chapterEpochs, chapterKey);
     _cache.invalidateWhere(
       (k) => k.contains('|${config.site.name}|$comicId|$chapterId|'),
     );

@@ -252,6 +252,33 @@ void main() {
     },
   );
 
+  test('Qwen cancellation mid-stream aborts with ReadCancelled', () async {
+    final chunkController = StreamController<List<int>>();
+    final started = Completer<void>();
+    final qwen = QwenReaderTts(
+      loadSettings:
+          () async => const QwenTtsSettings(
+            region: QwenTtsRegion.beijing,
+            apiKey: 'sk-test',
+          ),
+      createClient:
+          () => MockClient.streaming((_, __) async {
+            if (!started.isCompleted) started.complete();
+            return http.StreamedResponse(chunkController.stream, 200);
+          }),
+    );
+    final request = ReadRequest();
+    final result = qwen.synthesize('Chelsie', '测试', request);
+    final cancelled = expectLater(result, throwsA(isA<ReadCancelled>()));
+    await started.future;
+    chunkController.add(utf8.encode('{'));
+    await Future<void>.delayed(Duration.zero);
+    request.cancel();
+    chunkController.add(utf8.encode('}'));
+    await cancelled;
+    await chunkController.close();
+  });
+
   test('spoken EPUB offsets map back to independently spaced DOM text', () {
     const text = '章节标题\n第一段文字。\n　第二段继续向前阅读，直到末尾。';
     const dom = '章节标题  第一段文字。第二段继续向前阅读，  直到末尾。';

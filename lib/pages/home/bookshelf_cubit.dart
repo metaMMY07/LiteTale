@@ -100,7 +100,8 @@ class BookshelfState {
   bool isBookSelected(String bid) => selectedBids.contains(bid);
 
   String? getBookBid(String aid) {
-    final source = sourceOf(aid);
+    final source = trySourceOf(aid);
+    if (source == null) return null;
     if (source != SourceId.wenku8) {
       for (final entry in localBooks[source] ?? const <LocalShelfEntry>[]) {
         if (entry.book.aid == aid) return entry.book.bid;
@@ -201,7 +202,7 @@ class BookshelfCubit extends Cubit<BookshelfState> {
         localReadFailed: state.localReadFailed,
         unreadCounts: {
           for (final entry in state.unreadCounts.entries)
-            if (sourceOf(entry.key) != SourceId.wenku8) entry.key: entry.value,
+            if (trySourceOf(entry.key) != SourceId.wenku8) entry.key: entry.value,
         },
       ),
     );
@@ -615,7 +616,8 @@ class BookshelfCubit extends Cubit<BookshelfState> {
     final remote = <String>{};
     for (final id in ids) {
       if (!state.isBookInBookshelf(id)) continue;
-      final source = sourceOf(id);
+      final source = trySourceOf(id);
+      if (source == null) continue;
       if (source == SourceId.wenku8) {
         remote.add(id);
       } else {

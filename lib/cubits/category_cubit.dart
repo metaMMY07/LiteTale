@@ -65,22 +65,47 @@ class CategoryError extends CategoryState {
 
 // Cubit
 class CategoryCubit extends Cubit<CategoryState> {
-  CategoryCubit() : super(CategoryInitial());
+  CategoryCubit({
+    Future<List<TagGroup>> Function()? loadTagGroups,
+    Future<PageStatsNovelCover> Function({
+      required String tag,
+      required String v,
+      required int pageNumber,
+    })?
+    loadTagPage,
+  }) : _loadTagGroups = loadTagGroups ?? tags,
+       _loadTagPage = loadTagPage ?? tagPage,
+       super(CategoryInitial());
+
+  final Future<List<TagGroup>> Function() _loadTagGroups;
+  final Future<PageStatsNovelCover> Function({
+    required String tag,
+    required String v,
+    required int pageNumber,
+  })
+  _loadTagPage;
+  int _tagsRequestId = 0;
+  int _novelsRequestId = 0;
 
   Future<void> loadTags() async {
+    if (isClosed) return;
+    final requestId = ++_tagsRequestId;
     try {
-      final tagGroups = await tags();
+      final tagGroups = await _loadTagGroups();
+      if (isClosed || requestId != _tagsRequestId) return;
       if (state is CategoryLoaded) {
         emit((state as CategoryLoaded).copyWith(tagGroups: tagGroups));
       } else {
         emit(CategoryLoaded(novels: [], tagGroups: tagGroups));
       }
     } catch (e) {
+      if (isClosed || requestId != _tagsRequestId) return;
       emit(CategoryError(e.toString()));
     }
   }
 
   void setViewMode(String viewMode) {
+    if (isClosed) return;
     if (state is CategoryLoaded) {
       final currentState = state as CategoryLoaded;
       if (currentState.viewMode != viewMode) {
@@ -96,7 +121,7 @@ class CategoryCubit extends Cubit<CategoryState> {
   }
 
   Future<void> loadNovels({bool refresh = false}) async {
-    if (state is! CategoryLoaded) return;
+    if (isClosed || state is! CategoryLoaded) return;
     final currentState = state as CategoryLoaded;
 
     if (refresh) {
@@ -105,6 +130,7 @@ class CategoryCubit extends Cubit<CategoryState> {
 
     if (!currentState.hasMore && !refresh) return;
 
+    final requestId = ++_novelsRequestId;
     try {
       final page = refresh ? 1 : currentState.currentPage;
       final selectedTag = currentState.selectedTag;
@@ -114,11 +140,12 @@ class CategoryCubit extends Cubit<CategoryState> {
         return;
       }
 
-      final result = await tagPage(
+      final result = await _loadTagPage(
         tag: selectedTag,
         v: currentState.viewMode,
         pageNumber: page,
       );
+      if (isClosed || requestId != _novelsRequestId) return;
 
       final novels = result.records.map((cover) => Novel(
         id: cover.aid,
@@ -148,11 +175,13 @@ class CategoryCubit extends Cubit<CategoryState> {
         ));
       }
     } catch (e) {
+      if (isClosed || requestId != _novelsRequestId) return;
       emit(CategoryError(e.toString()));
     }
   }
 
   void selectTag(String tag) {
+    if (isClosed) return;
     if (state is CategoryLoaded) {
       final currentState = state as CategoryLoaded;
       if (currentState.selectedTag != tag) {

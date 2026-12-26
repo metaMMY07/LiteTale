@@ -53,9 +53,24 @@ class ArticlelistError extends ArticlelistState {
 
 // Cubit
 class ArticlelistCubit extends Cubit<ArticlelistState> {
-  ArticlelistCubit() : super(ArticlelistInitial());
+  ArticlelistCubit({
+    Future<PageStatsNovelCover> Function({
+      required int fullflag,
+      required int page,
+    })?
+    loadArticlelist,
+  }) : _loadArticlelist = loadArticlelist ?? articlelist,
+       super(ArticlelistInitial());
+
+  final Future<PageStatsNovelCover> Function({
+    required int fullflag,
+    required int page,
+  })
+  _loadArticlelist;
+  int _requestId = 0;
 
   Future<void> loadNovels({bool refresh = false}) async {
+    if (isClosed) return;
     if (state is! ArticlelistLoaded) {
       emit(ArticlelistLoaded(novels: []));
     } else if (refresh) {
@@ -71,12 +86,14 @@ class ArticlelistCubit extends Cubit<ArticlelistState> {
 
     if (!currentState.hasMore && !refresh) return;
 
+    final requestId = ++_requestId;
     try {
       final page = refresh ? 1 : currentState.currentPage;
-      final result = await articlelist(
+      final result = await _loadArticlelist(
         fullflag: 1, // 1 表示完本小说
         page: page,
       );
+      if (isClosed || requestId != _requestId) return;
       final novels = result.records.map((cover) => Novel(
         id: cover.aid,
         title: cover.title,
@@ -103,6 +120,7 @@ class ArticlelistCubit extends Cubit<ArticlelistState> {
         ));
       }
     } catch (e) {
+      if (isClosed || requestId != _requestId) return;
       emit(ArticlelistError(e.toString()));
     }
   }

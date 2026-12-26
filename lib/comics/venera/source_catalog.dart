@@ -15,7 +15,8 @@ class VeneraCatalogEntry {
 
   /// A direct script or a Pixiv rule bundle belongs to the normal importer.
   static List<VeneraCatalogEntry>? parse(Uri index, String raw) {
-    final text = raw.trimLeft();
+    final stripped = raw.startsWith('\uFEFF') ? raw.substring(1) : raw;
+    final text = stripped.trimLeft();
     if (!text.startsWith('[') && !text.startsWith('{')) return null;
     final json = jsonDecode(text);
     final records = json is List ? json : [json];

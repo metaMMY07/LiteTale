@@ -29,22 +29,31 @@ class AccountState {
 }
 
 class AccountCubit extends Cubit<AccountState> {
-  AccountCubit() : super(const AccountState());
+  AccountCubit({Future<UserDetail> Function()? loadDetail})
+    : _loadDetail = loadDetail ?? wenku8.userDetail,
+      super(const AccountState());
+
+  final Future<UserDetail> Function() _loadDetail;
+  int _requestId = 0;
 
   Future<void> loadUserDetail() async {
+    if (isClosed) return;
     if (state.status == AccountStatus.loaded && state.userDetail != null) {
       return;
     }
 
+    final requestId = ++_requestId;
     emit(state.copyWith(status: AccountStatus.loading));
 
     try {
       // Implement user detail loading from Rust
-      final userDetail = await wenku8.userDetail();
+      final userDetail = await _loadDetail();
+      if (isClosed || requestId != _requestId) return;
       emit(
         state.copyWith(status: AccountStatus.loaded, userDetail: userDetail),
       );
     } catch (e) {
+      if (isClosed || requestId != _requestId) return;
       emit(
         state.copyWith(status: AccountStatus.error, errorMessage: e.toString()),
       );

@@ -57,9 +57,24 @@ class ToplistError extends ToplistState {
 
 // Cubit
 class ToplistCubit extends Cubit<ToplistState> {
-  ToplistCubit() : super(ToplistInitial());
+  ToplistCubit({
+    Future<PageStatsNovelCover> Function({
+      required String sort,
+      required int page,
+    })?
+    loadToplist,
+  }) : _loadToplist = loadToplist ?? toplist,
+       super(ToplistInitial());
+
+  final Future<PageStatsNovelCover> Function({
+    required String sort,
+    required int page,
+  })
+  _loadToplist;
+  int _requestId = 0;
 
   void setSort(String sort) {
+    if (isClosed) return;
     if (state is ToplistLoaded) {
       final currentState = state as ToplistLoaded;
       if (currentState.sort != sort) {
@@ -75,6 +90,7 @@ class ToplistCubit extends Cubit<ToplistState> {
   }
 
   Future<void> loadNovels({bool refresh = false}) async {
+    if (isClosed) return;
     if (state is! ToplistLoaded) {
       emit(ToplistLoaded(novels: []));
     } else if (refresh) {
@@ -90,12 +106,14 @@ class ToplistCubit extends Cubit<ToplistState> {
 
     if (!currentState.hasMore && !refresh) return;
 
+    final requestId = ++_requestId;
     try {
       final page = refresh ? 1 : currentState.currentPage;
-      final result = await toplist(
+      final result = await _loadToplist(
         sort: currentState.sort,
         page: page,
       );
+      if (isClosed || requestId != _requestId) return;
       final novels = result.records.map((cover) => Novel(
         id: cover.aid,
         title: cover.title,
@@ -122,6 +140,7 @@ class ToplistCubit extends Cubit<ToplistState> {
         ));
       }
     } catch (e) {
+      if (isClosed || requestId != _requestId) return;
       emit(ToplistError(e.toString()));
     }
   }
