@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wild/pages/novel/auto_scroll_config_cubit.dart';
 import 'package:wild/pages/novel/bottom_bar_height_cubit.dart';
 import 'package:wild/pages/novel/font_size_cubit.dart';
 import 'package:wild/pages/novel/left_padding_cubit.dart';
 import 'package:wild/pages/novel/line_height_cubit.dart';
+import 'package:wild/pages/novel/novel_download_info_cubit.dart';
 import 'package:wild/pages/novel/paragraph_spacing_cubit.dart';
 import 'package:wild/pages/novel/right_padding_cubit.dart';
 import 'package:wild/pages/novel/theme_cubit.dart';
 import 'package:wild/pages/novel/top_bar_height_cubit.dart';
+import 'package:wild/services/reading_progress.dart';
+import 'package:wild/src/rust/api/wenku8.dart' as w8;
+import 'package:wild/utils/app_info.dart';
 
 void main() {
   test('ThemeCubit falls back on corrupt color values and guards close', () async {
@@ -101,5 +106,131 @@ void main() {
     pending.complete('22');
     await loading;
     expect(closing.isClosed, isTrue);
+  });
+
+  test('AutoScrollConfigCubit validates fields independently and guards close', () async {
+    var writes = 0;
+    final cubit = AutoScrollConfigCubit(
+      read: ({required key}) async =>
+          key == 'auto_scroll_speed' ? 'NaN' : '32',
+      write: ({required key, required value}) async {
+        writes++;
+      },
+    );
+    await cubit.loadConfig();
+    expect(cubit.state.scrollSpeed, AutoScrollConfigCubit.defaultScrollSpeed);
+    expect(cubit.state.scrollInterval, 32);
+
+    await cubit.updateScrollSpeed(0);
+    await cubit.updateScrollSpeed(-5);
+    await cubit.updateScrollSpeed(double.infinity);
+    await cubit.updateScrollInterval(0);
+    await cubit.updateScrollInterval(-1);
+    expect(writes, 0);
+    expect(cubit.state.scrollSpeed, AutoScrollConfigCubit.defaultScrollSpeed);
+    expect(cubit.state.scrollInterval, 32);
+
+    await cubit.close();
+  });
+
+  test('NovelDownloadInfoCubit populates volumes, blocks stale history, and guards close', () async {
+    final staleHistory = Completer<w8.ReadingHistory?>();
+    var historyCalls = 0;
+    final download = w8.ExistsDownload(
+      novelDownload: w8.NovelDownload(
+        novelId: '42',
+        novelName: '下载书',
+        downloadStatus: 1,
+        coverUrl: '',
+        coverDownloadStatus: 1,
+        author: '作者',
+        tags: '',
+        chooseChapterCount: 1,
+        downloadChapterCount: 1,
+        createTime: 0,
+        downloadTime: 0,
+        introduce: '',
+        trending: '',
+        isAnimated: false,
+        finUpdate: '',
+        status: '',
+      ),
+      novelDownloadVolume: const [
+        w8.NovelDownloadVolume(
+          id: 'v1',
+          novelId: '42',
+          volumeIdx: 0,
+          title: '第一卷',
+          downloadStatus: 1,
+          createTime: 0,
+        ),
+      ],
+      novelDownloadChapter: const [
+        w8.NovelDownloadChapter(
+          id: 'c1',
+          title: '第一章',
+          url: '',
+          aid: '42',
+          volumeId: 'v1',
+          downloadStatus: 1,
+          totalPicture: 0,
+          chapterIdx: 0,
+        ),
+      ],
+    );
+    final cubit = NovelDownloadInfoCubit(
+      '42',
+      loadDownload: ({required novelId}) async => download,
+      loadHistoryById: ({required novelId}) {
+        historyCalls++;
+        if (historyCalls == 1) return Future.value(null);
+        return staleHistory.future;
+      },
+      removeDownload: ({required novelId}) async {},
+    );
+
+    await cubit.load();
+    expect(cubit.volumes, hasLength(1));
+    expect(cubit.volumes.single.chapters.single.cid, 'c1');
+
+    final staleFuture = cubit.loadHistory();
+    cubit.acceptListeningPosition(
+      const ReadingProgress(
+        bookId: '42',
+        title: '下载书',
+        volumeId: 'v1',
+        volumeTitle: '第一卷',
+        chapterId: 'c1',
+        chapterTitle: '第一章',
+        characters: 99,
+        page: 3,
+        cover: '',
+        author: '作者',
+      ),
+    );
+    staleHistory.complete(
+      const w8.ReadingHistory(
+        novelId: '42',
+        novelName: '下载书',
+        volumeId: 'v1',
+        volumeName: '第一卷',
+        chapterId: 'old',
+        chapterTitle: '旧章',
+        lastReadAt: 1,
+        progress: 1,
+        progressPage: 0,
+        cover: '',
+        author: '作者',
+      ),
+    );
+    await staleFuture;
+    final loaded = cubit.state as NovelDownloadInfoLoaded;
+    expect(loaded.readingHistory?.chapterId, 'c1');
+    expect(loaded.readingHistory?.progressPage, 3);
+    await cubit.close();
+  });
+
+  test('AppInfo.fullVersion returns empty string when uninitialized', () {
+    expect(AppInfo.fullVersion, '');
   });
 }

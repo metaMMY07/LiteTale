@@ -17,7 +17,12 @@ String wenku8SearchSubmitScript(String host, String key, String type) {
       !f.querySelector('input[type="password"]');
   });
   if (!form) return false;
-  var action = new URL(form.action, location.href);
+  var action;
+  try {
+    action = new URL(form.getAttribute('action') || '', location.href);
+  } catch (_) {
+    return false;
+  }
   if (action.origin !== expectedOrigin || action.username || action.password || action.hash ||
       action.search || !['/so.php', '/modules/article/search.php'].includes(action.pathname) ||
       !['post', 'get'].includes(form.method.toLowerCase())) return false;
@@ -54,7 +59,12 @@ String _searchLinkScript(String host, int page, {required bool navigate}) {
   function rawKey(url) { return (/(?:^|&)searchkey=([^&]*)/.exec(url.search.slice(1)) || [])[1]; }
   var key = rawKey(current);
   var link = Array.from(document.querySelectorAll('#pagelink a[href]')).find(function(a) {
-    var u = new URL(a.href, location.href);
+    var u;
+    try {
+      u = new URL(a.getAttribute('href') || '', location.href);
+    } catch (_) {
+      return false;
+    }
     return u.origin === expectedOrigin && u.pathname === current.pathname &&
       !u.username && !u.password && !u.hash && key && rawKey(u) === key &&
       u.searchParams.get('searchtype') === current.searchParams.get('searchtype') &&

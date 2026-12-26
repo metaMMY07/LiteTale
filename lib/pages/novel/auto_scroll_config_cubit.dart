@@ -7,58 +7,76 @@ class AutoScrollConfigCubit extends Cubit<AutoScrollConfig> {
   static const String _scrollSpeedKey = 'auto_scroll_speed';
   static const String _scrollIntervalKey = 'auto_scroll_interval';
 
-  AutoScrollConfigCubit()
-      : super(AutoScrollConfig(
-          scrollSpeed: defaultScrollSpeed,
-          scrollInterval: defaultScrollInterval,
-        ));
+  AutoScrollConfigCubit({
+    Future<String> Function({required String key})? read,
+    Future<void> Function({required String key, required String value})? write,
+  }) : _read = read ?? loadProperty,
+       _write = write ?? saveProperty,
+       super(const AutoScrollConfig(
+         scrollSpeed: defaultScrollSpeed,
+         scrollInterval: defaultScrollInterval,
+       ));
+
+  final Future<String> Function({required String key}) _read;
+  final Future<void> Function({required String key, required String value})
+  _write;
+
+  static bool _isValidSpeed(double v) => v.isFinite && v > 0.0 && v <= 100.0;
+  static bool _isValidInterval(int v) => v >= 1 && v <= 10000;
 
   Future<void> loadConfig() async {
     try {
-      final savedSpeed = await loadProperty(key: _scrollSpeedKey);
-      final savedInterval = await loadProperty(key: _scrollIntervalKey);
-      
-      double scrollSpeed = defaultScrollSpeed;
-      int scrollInterval = defaultScrollInterval;
+      final savedSpeed = await _read(key: _scrollSpeedKey);
+      final savedInterval = await _read(key: _scrollIntervalKey);
+      if (isClosed) return;
 
-      if (savedSpeed.isNotEmpty) {
-        scrollSpeed = double.parse(savedSpeed);
-      }
-      if (savedInterval.isNotEmpty) {
-        scrollInterval = int.parse(savedInterval);
-      }
+      final parsedSpeed =
+          savedSpeed.isNotEmpty ? double.tryParse(savedSpeed) : null;
+      final parsedInterval =
+          savedInterval.isNotEmpty ? int.tryParse(savedInterval) : null;
+
+      final scrollSpeed =
+          parsedSpeed != null && _isValidSpeed(parsedSpeed)
+              ? parsedSpeed
+              : defaultScrollSpeed;
+      final scrollInterval =
+          parsedInterval != null && _isValidInterval(parsedInterval)
+              ? parsedInterval
+              : defaultScrollInterval;
 
       emit(AutoScrollConfig(
         scrollSpeed: scrollSpeed,
         scrollInterval: scrollInterval,
       ));
-    } catch (e) {
+    } catch (_) {
       // 如果加载失败，使用默认值
-      emit(AutoScrollConfig(
-        scrollSpeed: defaultScrollSpeed,
-        scrollInterval: defaultScrollInterval,
-      ));
+      if (!isClosed) {
+        emit(const AutoScrollConfig(
+          scrollSpeed: defaultScrollSpeed,
+          scrollInterval: defaultScrollInterval,
+        ));
+      }
     }
   }
 
   Future<void> updateScrollSpeed(double speed) async {
+    if (!_isValidSpeed(speed)) return;
     try {
-      await saveProperty(key: _scrollSpeedKey, value: speed.toString());
-      emit(state.copyWith(scrollSpeed: speed));
-    } catch (e) {
+      await _write(key: _scrollSpeedKey, value: speed.toString());
+    } catch (_) {
       // 如果保存失败，仍然更新状态
-      emit(state.copyWith(scrollSpeed: speed));
     }
+    if (!isClosed) emit(state.copyWith(scrollSpeed: speed));
   }
 
   Future<void> updateScrollInterval(int interval) async {
+    if (!_isValidInterval(interval)) return;
     try {
-      await saveProperty(key: _scrollIntervalKey, value: interval.toString());
-      emit(state.copyWith(scrollInterval: interval));
-    } catch (e) {
+      await _write(key: _scrollIntervalKey, value: interval.toString());
+    } catch (_) {
       // 如果保存失败，仍然更新状态
-      emit(state.copyWith(scrollInterval: interval));
     }
+    if (!isClosed) emit(state.copyWith(scrollInterval: interval));
   }
 }
 

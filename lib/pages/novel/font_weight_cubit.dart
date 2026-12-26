@@ -25,6 +25,7 @@ class FontWeightCubit extends Cubit<int> {
   Future<void> loadWeight() async {
     try {
       final saved = await loadProperty(key: _key);
+      if (isClosed) return;
       if (saved.isNotEmpty) {
         final parsed = int.tryParse(saved);
         if (parsed != null && isValid(parsed)) {
@@ -36,7 +37,7 @@ class FontWeightCubit extends Cubit<int> {
       // over an older preference.
       emit(defaultWeight);
     } catch (_) {
-      emit(defaultWeight);
+      if (!isClosed) emit(defaultWeight);
     }
   }
 
@@ -47,6 +48,6 @@ class FontWeightCubit extends Cubit<int> {
     } catch (_) {
       // Keep the in-session choice usable if persistence is temporarily down.
     }
-    emit(weight);
+    if (!isClosed) emit(weight);
   }
 }

@@ -18,7 +18,10 @@ class AppInfo {
   static String get buildNumber => _buildNumber ?? '';
 
   /// 获取完整版本号 (例如: 1.0.0+1)
-  static String get fullVersion => '$_version+$_buildNumber';
+  static String get fullVersion =>
+      version.isEmpty
+          ? ''
+          : (buildNumber.isEmpty ? version : '$version+$buildNumber');
 
   /// 获取应用名称
   static String get appName => _packageInfo?.appName ?? '';

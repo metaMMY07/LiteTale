@@ -6,6 +6,7 @@ import 'package:wild/src/rust/api/wenku8.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/utils/bili_site_dom.dart';
 import 'package:wild/utils/wenku8_read_dom.dart';
+import 'package:wild/utils/wenku8_search_navigation.dart';
 
 const _apiHost = 'https://www.wenku8.net';
 const _aid = '101';
@@ -842,5 +843,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH);
     expect(biliHomeReadyScript, contains("form.getAttribute('action') || ''"));
     expect(biliDocumentProbeScript, contains('catch (_) {}'));
     expect(biliSearchProbeScript, contains('catch (_) {\n        continue;\n      }'));
+
+    final submitScript = wenku8SearchSubmitScript(_apiHost, 'test', 'articlename');
+    expect(submitScript, contains("form.getAttribute('action') || ''"));
+    expect(submitScript, contains('catch (_) {\n    return false;\n  }'));
+
+    final pageScript = wenku8SearchPageScript(_apiHost, 2);
+    expect(pageScript, contains("a.getAttribute('href') || ''"));
+    expect(pageScript, contains('catch (_) {\n      return false;\n    }'));
   });
 }

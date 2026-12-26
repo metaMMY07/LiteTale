@@ -12,6 +12,7 @@ class ReaderTypeCubit extends Cubit<ReaderType> {
   Future<void> loadType() async {
     try {
       final savedValue = await loadProperty(key: _key);
+      if (isClosed) return;
       if (savedValue.isNotEmpty) {
         emit(ReaderType.values.firstWhere(
           (type) => type.toString() == savedValue,
@@ -20,17 +21,16 @@ class ReaderTypeCubit extends Cubit<ReaderType> {
       }
     } catch (e) {
       // 如果加载失败，使用默认值
-      emit(_defaultType);
+      if (!isClosed) emit(_defaultType);
     }
   }
 
   Future<void> updateType(ReaderType type) async {
     try {
       await saveProperty(key: _key, value: type.toString());
-      emit(type);
     } catch (e) {
       // 如果保存失败，仍然更新状态
-      emit(type);
     }
+    if (!isClosed) emit(type);
   }
 } 

@@ -30,14 +30,34 @@ class NovelDownloadInfoError extends NovelDownloadInfoState {
 class NovelDownloadInfoCubit extends Cubit<NovelDownloadInfoState> {
   final String novelId;
   final List<Volume> _volumes = [];
+  final Future<w8.ExistsDownload?> Function({required String novelId})
+  _loadDownload;
+  final Future<w8.ReadingHistory?> Function({required String novelId})
+  _loadHistoryById;
+  final Future<void> Function({required String novelId}) _removeDownload;
+  int _loadGen = 0;
+  int _historyGen = 0;
 
-  NovelDownloadInfoCubit(this.novelId) : super(NovelDownloadInfoInitial());
+  NovelDownloadInfoCubit(
+    this.novelId, {
+    Future<w8.ExistsDownload?> Function({required String novelId})?
+    loadDownload,
+    Future<w8.ReadingHistory?> Function({required String novelId})?
+    loadHistoryById,
+    Future<void> Function({required String novelId})? removeDownload,
+  }) : _loadDownload = loadDownload ?? w8.existsDownload,
+       _loadHistoryById = loadHistoryById ?? w8.novelHistoryById,
+       _removeDownload = removeDownload ?? w8.deleteDownload,
+       super(NovelDownloadInfoInitial());
 
   List<Volume> get volumes => _volumes;
 
   Future<void> load() async {
+    if (isClosed) return;
+    final gen = ++_loadGen;
     try {
-      final download = await w8.existsDownload(novelId: novelId);
+      final download = await _loadDownload(novelId: novelId);
+      if (isClosed || gen != _loadGen) return;
       if (download == null) {
         emit(NovelDownloadInfoError('未找到下载信息'));
         return;
@@ -71,7 +91,11 @@ class NovelDownloadInfoCubit extends Cubit<NovelDownloadInfoState> {
               .map((volume) => volume!) // 将非空的卷转换为非空类型
               .toList();
 
-      final history = await w8.novelHistoryById(novelId: novelId);
+      final history = await _loadHistoryById(novelId: novelId);
+      if (isClosed || gen != _loadGen) return;
+      _volumes
+        ..clear()
+        ..addAll(volumes);
       emit(
         NovelDownloadInfoLoaded(
           download: download,
@@ -80,12 +104,17 @@ class NovelDownloadInfoCubit extends Cubit<NovelDownloadInfoState> {
         ),
       );
     } catch (e) {
+      if (isClosed || gen != _loadGen) return;
       emit(NovelDownloadInfoError(e.toString()));
     }
   }
 
   Future<void> loadHistory() async {
-    final readingHistory = await w8.novelHistoryById(novelId: novelId);
+    if (isClosed) return;
+    final loadGen = _loadGen;
+    final histGen = ++_historyGen;
+    final readingHistory = await _loadHistoryById(novelId: novelId);
+    if (isClosed || loadGen != _loadGen || histGen != _historyGen) return;
     if (state is NovelDownloadInfoLoaded) {
       final currentState = state as NovelDownloadInfoLoaded;
       emit(
@@ -105,6 +134,7 @@ class NovelDownloadInfoCubit extends Cubit<NovelDownloadInfoState> {
         progress.bookId != novelId) {
       return;
     }
+    _historyGen++;
     emit(
       NovelDownloadInfoLoaded(
         download: current.download,
@@ -116,9 +146,9 @@ class NovelDownloadInfoCubit extends Cubit<NovelDownloadInfoState> {
 
   Future<void> deleteDownload() async {
     try {
-      await w8.deleteDownload(novelId: novelId);
+      await _removeDownload(novelId: novelId);
     } catch (e) {
-      if (state is NovelDownloadInfoLoaded) {
+      if (!isClosed && state is NovelDownloadInfoLoaded) {
         emit(NovelDownloadInfoError(e.toString()));
       }
     }

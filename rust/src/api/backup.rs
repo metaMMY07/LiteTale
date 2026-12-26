@@ -514,8 +514,22 @@ fn validate_setting(key: &str, raw: &str) -> Result<()> {
             .contains(&raw),
             "主题模式无效"
         );
+    } else if key == "reader_page_curl_v1" {
+        ensure!(
+            [
+                "true",
+                "false",
+                "slide",
+                "paper",
+                "cover",
+                "fade",
+                "none",
+                "nativeCurl",
+            ]
+            .contains(&raw),
+            "翻页动画无效"
+        );
     } else if [
-        "reader_page_curl_v1",
         "_volumeControlProperty",
         "_screenUpOnReadingProperty",
         "_screenUpOnScrollProperty",
@@ -1387,5 +1401,26 @@ mod tests {
         let mut mismatch = data;
         mismatch["reading"]["statistics"]["events"][0]["source"] = json!("lnovel");
         assert!(validate(&mismatch).is_err());
+    }
+
+    #[test]
+    fn reader_page_curl_snapshot_accepts_all_v1_3_2_page_effects() {
+        for effect in [
+            "true",
+            "false",
+            "slide",
+            "paper",
+            "cover",
+            "fade",
+            "none",
+            "nativeCurl",
+        ] {
+            let mut data = sample();
+            data["settings"]["properties"]["reader_page_curl_v1"] = json!(effect);
+            validate(&data).unwrap();
+        }
+        let mut invalid = sample();
+        invalid["settings"]["properties"]["reader_page_curl_v1"] = json!("bounce");
+        assert!(validate(&invalid).is_err());
     }
 }

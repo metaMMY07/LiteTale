@@ -53,6 +53,7 @@ class ReaderCurlCubit extends Cubit<ReaderPageEffect> {
   }
 
   Future<void> setEffect(ReaderPageEffect effect) async {
+    if (isClosed) return;
     _revision++;
     emit(effect);
     final value = switch (effect) {

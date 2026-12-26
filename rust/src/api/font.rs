@@ -11,7 +11,15 @@ pub fn decode_chapter_font(data: Vec<u8>) -> anyhow::Result<Vec<u8>> {
             decoded_size > 0 && decoded_size <= 32 * 1024 * 1024,
             "Chapter font is too large"
         );
-        woofwoof::decompress(&data).ok_or_else(|| anyhow::anyhow!("Chapter font decoding failed"))
+        let decoded = woofwoof::decompress(&data)
+            .ok_or_else(|| anyhow::anyhow!("Chapter font decoding failed"))?;
+        anyhow::ensure!(
+            decoded.len() >= 12
+                && decoded.len() <= 32 * 1024 * 1024
+                && (&decoded[..4] == b"\x00\x01\x00\x00" || &decoded[..4] == b"OTTO"),
+            "Invalid decoded chapter font"
+        );
+        Ok(decoded)
     } else {
         anyhow::ensure!(
             &data[..4] == b"\x00\x01\x00\x00" || &data[..4] == b"OTTO",
