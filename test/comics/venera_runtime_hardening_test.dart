@@ -5,6 +5,7 @@ import 'package:wild/comics/domain/comic_models.dart';
 import 'package:wild/comics/network/comic_http.dart';
 import 'package:wild/comics/venera/venera_account_service.dart';
 import 'package:wild/comics/venera/venera_comic_api.dart';
+import 'package:wild/comics/venera/venera_host_primitives.dart';
 import 'package:wild/comics/venera/venera_runtime.dart';
 
 void main() {
@@ -181,6 +182,57 @@ void main() {
     final firstPage = await account.remoteShelf(page: 0, pageSize: 20);
     expect(firstPage.items, hasLength(2));
     expect(firstPage.total, 40);
+  });
+
+  test('VeneraHostPrimitives guards invalid DOM handles and replaces existing doc keys', () {
+    final host = VeneraHostPrimitives();
+    host.handleHtmlCallback({
+      'function': 'parse',
+      'key': 1,
+      'data': '<div>old</div>',
+    });
+    host.handleHtmlCallback({
+      'function': 'parse',
+      'key': 1,
+      'data': '<p>new</p>',
+    });
+    final el = host.handleHtmlCallback({
+      'function': 'querySelector',
+      'key': 1,
+      'query': 'p',
+    }) as int;
+    expect(
+      host.handleHtmlCallback({
+        'function': 'getText',
+        'doc': 1,
+        'key': el,
+      }),
+      'new',
+    );
+    expect(
+      () => host.handleHtmlCallback({
+        'function': 'getText',
+        'doc': 1,
+        'key': -1,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => host.handleHtmlCallback({
+        'function': 'getText',
+        'doc': 1,
+        'key': 99,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => host.handleHtmlCallback({
+        'function': 'node_text',
+        'doc': 1,
+        'key': 99,
+      }),
+      throwsFormatException,
+    );
   });
 }
 

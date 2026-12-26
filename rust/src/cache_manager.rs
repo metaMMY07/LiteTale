@@ -139,30 +139,35 @@ pub(crate) async fn get_chapter_content(aid: &str, cid: &str) -> anyhow::Result<
 
     // 如果章节已下载，则直接从本地文件读取
     if let Some(a) = novel_download_chapter::Entity::find_by_id(cid).await? {
-        if a.download_status == 1 {
-            let novel_dir = Path::new(DOWNLOAD_FOLDER.get().unwrap()).join(&a.aid);
-            let chapter_file_path = novel_dir.join(format!("chapter_{}", cid));
-            let content = tokio::fs::read_to_string(&chapter_file_path).await?;
-            let is_current_parser = tokio::fs::metadata(&chapter_file_path)
-                .await
-                .ok()
-                .and_then(|metadata| metadata.modified().ok())
-                .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|modified| modified.as_secs() as i64 >= CHAPTER_IMAGE_PARSER_V2_EPOCH)
-                .unwrap_or(false);
-            if is_current_parser {
-                return Ok(content);
-            }
+        if a.download_status == 1 && a.aid == aid {
+            if let Some(download_folder) = DOWNLOAD_FOLDER.get() {
+                let novel_dir = Path::new(download_folder).join(&a.aid);
+                let chapter_file_path = novel_dir.join(format!("chapter_{}", cid));
+                if let Ok(content) = tokio::fs::read_to_string(&chapter_file_path).await {
+                    if !content.trim().is_empty() {
+                        let is_current_parser = tokio::fs::metadata(&chapter_file_path)
+                            .await
+                            .ok()
+                            .and_then(|metadata| metadata.modified().ok())
+                            .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|modified| modified.as_secs() as i64 >= CHAPTER_IMAGE_PARSER_V2_EPOCH)
+                            .unwrap_or(false);
+                        if is_current_parser {
+                            return Ok(content);
+                        }
 
-            // Refresh old downloaded chapter text once so illustrations appear.
-            // If the network is unavailable, keep the existing offline text.
-            return match CLIENT.c_content(aid, cid).await {
-                Ok(refreshed) => {
-                    tokio::fs::write(&chapter_file_path, &refreshed).await?;
-                    Ok(refreshed)
+                        // Refresh old downloaded chapter text once so illustrations appear.
+                        // If the network is unavailable, keep the existing offline text.
+                        return match CLIENT.c_content(aid, cid).await {
+                            Ok(refreshed) => {
+                                let _ = tokio::fs::write(&chapter_file_path, &refreshed).await;
+                                Ok(refreshed)
+                            }
+                            Err(_) => Ok(content),
+                        };
+                    }
                 }
-                Err(_) => Ok(content),
-            };
+            }
         }
     }
 
@@ -219,6 +224,20 @@ pub(crate) async fn cache_first<T: for<'de> serde::Deserialize<'de> + serde::Ser
     ).await
 }
 
+fn try_decode_fresh_cache<T: for<'de> serde::Deserialize<'de>>(
+    cache_time: i64,
+    now: i64,
+    expire: Duration,
+    cache_content: &str,
+) -> Option<T> {
+    let expiry = cache_time.saturating_add(expire.as_secs() as i64);
+    if now < expiry {
+        serde_json::from_str(cache_content).ok()
+    } else {
+        None
+    }
+}
+
 async fn cache_first_inner<T: for<'de> serde::Deserialize<'de> + serde::Serialize>(
     key: String,
     expire: Duration,
@@ -227,8 +246,10 @@ async fn cache_first_inner<T: for<'de> serde::Deserialize<'de> + serde::Serializ
     let _guard = WEB_READ_LOCKS[read_lock_index(&key)].lock().await;
     let time = chrono::Local::now().timestamp();
     if let Some(ref model) = WebCacheEntity::get_web_cache(key.as_str()).await? {
-        if time < (model.cache_time + expire.as_secs() as i64) {
-            Ok(serde_json::from_str(&model.cache_content)?)
+        if let Some(parsed) =
+            try_decode_fresh_cache(model.cache_time, time, expire, &model.cache_content)
+        {
+            Ok(parsed)
         } else {
             let t = pin.await?;
             let content = serde_json::to_string(&t)?;
@@ -253,5 +274,27 @@ mod read_lock_tests {
         let _cover = IMAGE_LOCKS[index].lock().await;
         let _metadata = tokio::time::timeout(Duration::from_millis(50), WEB_READ_LOCKS[read_lock_index(key)].lock()).await.unwrap();
         let _chapter = tokio::time::timeout(Duration::from_millis(50), CHAPTER_READ_LOCKS[read_lock_index("4343:177990")].lock()).await.unwrap();
+    }
+
+    #[test]
+    fn try_decode_fresh_cache_accepts_valid_fresh_and_rejects_expired() {
+        let fresh: Option<Vec<i32>> =
+            try_decode_fresh_cache(100, 150, Duration::from_secs(60), "[1,2,3]");
+        assert_eq!(fresh, Some(vec![1, 2, 3]));
+
+        let expired: Option<Vec<i32>> =
+            try_decode_fresh_cache(100, 160, Duration::from_secs(60), "[1,2,3]");
+        assert_eq!(expired, None);
+    }
+
+    #[test]
+    fn try_decode_fresh_cache_rejects_corrupt_or_mismatched_schema_json() {
+        let corrupt: Option<Vec<i32>> =
+            try_decode_fresh_cache(100, 110, Duration::from_secs(60), "{bad");
+        assert_eq!(corrupt, None);
+
+        let mismatched: Option<Vec<i32>> =
+            try_decode_fresh_cache(100, 110, Duration::from_secs(60), r#"{"a":1}"#);
+        assert_eq!(mismatched, None);
     }
 }

@@ -40,6 +40,9 @@ class VeneraHostPrimitives {
         if (size > 32 * 1024 * 1024) {
           throw const FormatException('HTML 文档超过大小上限');
         }
+        final docKey = data['key'];
+        _documents.remove(docKey);
+        _documentSizes.remove(docKey);
         // Upstream keeps only nine documents. Keep a much larger bounded LRU
         // so normal multi-page chapters do not invalidate recent DOM handles.
         // An explicitly reused expired handle gets a readable error from
@@ -52,8 +55,8 @@ class VeneraHostPrimitives {
           _documents.remove(oldest);
           _documentSizes.remove(oldest);
         }
-        _documentSizes[data['key']] = size;
-        _documents[data["key"]] = DocumentWrapper.parse(data["data"]);
+        _documentSizes[docKey] = size;
+        _documents[docKey] = DocumentWrapper.parse(data["data"]);
         return null;
       case "querySelector":
         var key = data["key"];
@@ -276,6 +279,20 @@ class DocumentWrapper {
 
   var nodes = <dom.Node>[];
 
+  dom.Element _element(int key) {
+    if (key < 0 || key >= elements.length) {
+      throw const FormatException('HTML 元素句柄无效');
+    }
+    return elements[key];
+  }
+
+  dom.Node _node(int key) {
+    if (key < 0 || key >= nodes.length) {
+      throw const FormatException('HTML 节点句柄无效');
+    }
+    return nodes[key];
+  }
+
   int? querySelector(String query) {
     var element = doc.querySelector(query);
     if (element == null) return null;
@@ -294,35 +311,35 @@ class DocumentWrapper {
   }
 
   String? elementGetText(int key) {
-    return elements[key].text;
+    return _element(key).text;
   }
 
   Map<String, String> elementGetAttributes(int key) {
-    return elements[key].attributes.map(
+    return _element(key).attributes.map(
       (key, value) => MapEntry(key.toString(), value),
     );
   }
 
   String? elementGetInnerHTML(int key) {
-    return elements[key].innerHtml;
+    return _element(key).innerHtml;
   }
 
   int? elementGetParent(int key) {
-    var res = elements[key].parent;
+    var res = _element(key).parent;
     if (res == null) return null;
     elements.add(res);
     return elements.length - 1;
   }
 
   int? elementQuerySelector(int key, String query) {
-    var res = elements[key].querySelector(query);
+    var res = _element(key).querySelector(query);
     if (res == null) return null;
     elements.add(res);
     return elements.length - 1;
   }
 
   List<int> elementQuerySelectorAll(int key, String query) {
-    var res = elements[key].querySelectorAll(query);
+    var res = _element(key).querySelectorAll(query);
     var keys = <int>[];
     for (var element in res) {
       elements.add(element);
@@ -332,7 +349,7 @@ class DocumentWrapper {
   }
 
   List<int> elementGetChildren(int key) {
-    var res = elements[key].children;
+    var res = _element(key).children;
     var keys = <int>[];
     for (var element in res) {
       elements.add(element);
@@ -342,7 +359,7 @@ class DocumentWrapper {
   }
 
   List<int> elementGetNodes(int key) {
-    var res = elements[key].nodes;
+    var res = _element(key).nodes;
     var keys = <int>[];
     for (var node in res) {
       nodes.add(node);
@@ -352,11 +369,11 @@ class DocumentWrapper {
   }
 
   String? nodeGetText(int key) {
-    return nodes[key].text;
+    return _node(key).text;
   }
 
   String nodeType(int key) {
-    return switch (nodes[key].nodeType) {
+    return switch (_node(key).nodeType) {
       dom.Node.ELEMENT_NODE => "element",
       dom.Node.TEXT_NODE => "text",
       dom.Node.COMMENT_NODE => "comment",
@@ -366,23 +383,24 @@ class DocumentWrapper {
   }
 
   int? nodeToElement(int key) {
-    if (nodes[key] is dom.Element) {
-      elements.add(nodes[key] as dom.Element);
+    final node = _node(key);
+    if (node is dom.Element) {
+      elements.add(node);
       return elements.length - 1;
     }
     return null;
   }
 
   List<String> getClassNames(int key) {
-    return (elements[key]).classes.toList();
+    return _element(key).classes.toList();
   }
 
   String? getId(int key) {
-    return (elements[key]).id;
+    return _element(key).id;
   }
 
   String? getLocalName(int key) {
-    return (elements[key]).localName;
+    return _element(key).localName;
   }
 
   int? getElementById(String id) {
@@ -393,14 +411,14 @@ class DocumentWrapper {
   }
 
   int? getPreviousSibling(int key) {
-    var res = elements[key].previousElementSibling;
+    var res = _element(key).previousElementSibling;
     if (res == null) return null;
     elements.add(res);
     return elements.length - 1;
   }
 
   int? getNextSibling(int key) {
-    var res = elements[key].nextElementSibling;
+    var res = _element(key).nextElementSibling;
     if (res == null) return null;
     elements.add(res);
     return elements.length - 1;

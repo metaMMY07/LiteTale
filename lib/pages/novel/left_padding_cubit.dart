@@ -3,29 +3,44 @@ import 'package:wild/src/rust/api/database.dart';
 
 class LeftPaddingCubit extends Cubit<double> {
   static const double defaultPadding = 16.0;
+  static const double minPadding = 0.0;
+  static const double maxPadding = 200.0;
   static const String _key = 'left_padding';
 
-  LeftPaddingCubit() : super(defaultPadding);
+  LeftPaddingCubit({
+    Future<String> Function({required String key})? read,
+    Future<void> Function({required String key, required String value})? write,
+  }) : _read = read ?? loadProperty,
+       _write = write ?? saveProperty,
+       super(defaultPadding);
+
+  final Future<String> Function({required String key}) _read;
+  final Future<void> Function({required String key, required String value})
+  _write;
+
+  static bool _isValid(double value) =>
+      value.isFinite && value >= minPadding && value <= maxPadding;
 
   Future<void> loadPadding() async {
     try {
-      final savedValue = await loadProperty(key: _key);
+      final savedValue = await _read(key: _key);
+      if (isClosed) return;
       if (savedValue.isNotEmpty) {
-        emit(double.parse(savedValue));
+        final parsed = double.tryParse(savedValue);
+        emit(parsed != null && _isValid(parsed) ? parsed : defaultPadding);
       }
-    } catch (e) {
-      // 如果加载失败，使用默认值
-      emit(defaultPadding);
+    } catch (_) {
+      if (!isClosed) emit(defaultPadding);
     }
   }
 
   Future<void> updatePadding(double padding) async {
+    if (!_isValid(padding)) return;
     try {
-      await saveProperty(key: _key, value: padding.toString());
-      emit(padding);
-    } catch (e) {
+      await _write(key: _key, value: padding.toString());
+    } catch (_) {
       // 如果保存失败，仍然更新状态
-      emit(padding);
     }
+    if (!isClosed) emit(padding);
   }
 }
