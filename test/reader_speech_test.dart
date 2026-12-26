@@ -126,6 +126,32 @@ void main() {
     expect(player.playCount, 2);
   });
 
+  test('dispose cancels an active idle prefetch synthesis request', () async {
+    final started = Completer<ReadRequest>();
+    final gate = Completer<EdgeTtsSynthesisResult>();
+    final engine = OnlineReaderSpeech(
+      createPlayer: _AudioPlayer.new,
+      temporaryDirectory: () async => Directory.systemTemp,
+      synthesize: (_, __, request) {
+        started.complete(request);
+        return gate.future;
+      },
+    );
+    engine.prefetch('预读文本', null);
+    final request = await started.future;
+    expect(request.isCancelled, isFalse);
+    await engine.dispose();
+    expect(request.isCancelled, isTrue);
+    gate.complete(
+      EdgeTtsSynthesisResult(
+        audioBytes: Uint8List.fromList([1, 2, 3]),
+        metadata: const [],
+        requestId: 'late',
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+  });
+
   test(
     'Qwen downloads WAV clips and reuses the next paragraph request',
     () async {

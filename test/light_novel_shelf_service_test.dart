@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/services/light_novel_shelf_service.dart';
+import 'package:wild/services/read_request.dart';
 import 'package:wild/services/shelf_api_error.dart';
 import 'package:wild/services/shelf_device_id.dart';
 import 'package:wild/sources/light_novel_shelf_source.dart';
@@ -163,4 +165,50 @@ void main() {
       await expectLater(pending, throwsA(isA<ShelfApiException>()));
     },
   );
+
+  test('rejects non-finite numeric IDs as FormatException', () {
+    for (final badId in [double.nan, double.infinity]) {
+      expect(
+        () => decodeLightNovelShelfLatestBooks({
+          'success': true,
+          'response': {
+            'data': [
+              {
+                'Id': badId,
+                'Title': '示例',
+                'Cover': 'https://example.com/cover.webp',
+              },
+            ],
+          },
+        }),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('cancelling GetComments during retry backoff aborts promptly', () async {
+    final firstHit = Completer<void>();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) async {
+      if (!firstHit.isCompleted) firstHit.complete();
+      req.response.statusCode = 500;
+      await req.response.close();
+    });
+    final service = LightNovelShelfService(
+      testHub: Uri.parse('ws://127.0.0.1:${server.port}/hub'),
+      deviceId: () async => 'test-device',
+      retryDelay: const Duration(seconds: 5),
+    );
+    final request = ReadRequest();
+    final pending = ReadRequest.run(
+      request,
+      () => service.invoke('GetComments', const {}),
+    );
+    final checked = expectLater(pending, throwsA(isA<ReadCancelled>()));
+    await firstHit.future;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    request.cancel();
+    await checked.timeout(const Duration(seconds: 1));
+  });
 }

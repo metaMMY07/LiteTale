@@ -94,11 +94,19 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
     }
   }
 
+  void _failAttachment() {
+    final pending = _attachment;
+    _attachment = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(const HuanmengApiException('幻梦网页请求已过期，请重试。'));
+    }
+  }
+
   void _invalidate(int generation) {
     if (_disposed || generation != rendererGeneration) return;
     rendererGeneration++;
     _port = null;
-    _attachment = null;
+    _failAttachment();
     notifyListeners();
   }
 
@@ -112,8 +120,12 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
     final remaining = deadline.difference(DateTime.now());
     final cap =
         startup ? const Duration(seconds: 12) : const Duration(seconds: 5);
+    final wait =
+        remaining <= Duration.zero
+            ? Duration.zero
+            : (remaining < cap ? remaining : cap);
     final result = await work().timeout(
-      remaining < cap ? remaining : cap,
+      wait,
       onTimeout: () {
         _invalidate(generation);
         throw const HuanmengApiException('幻梦网页组件响应超时，请重试。');
@@ -407,6 +419,7 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
   void dispose() {
     _disposed = true;
     _port = null;
+    _failAttachment();
     _verified.clear();
     _inflight.clear();
     super.dispose();
@@ -438,7 +451,7 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
         if(length>2097152){state.tooLarge=true;controller.abort();break;}chunks.push(part.value);}
       if(!state.tooLarge){const all=new Uint8Array(length);let offset=0;
         for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.byteLength;}
-        state.text=new TextDecoder().decode(all);state.challenge=state.challenge || state.html && /Just a moment|Sorry, you have been blocked/i.test(state.text);}
+        state.text=new TextDecoder().decode(all);state.challenge=state.challenge || state.html && /Just a moment|Attention Required|Sorry, you have been blocked|Checking your browser|Verify you are human/i.test(state.text);}
     }catch(_){state.status=state.status||0;}finally{clearTimeout(timer);state.done=true;}})();
     return true;
   })()''';

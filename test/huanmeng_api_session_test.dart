@@ -455,4 +455,20 @@ void main() {
       greaterThanOrEqualTo(45),
     );
   });
+
+  test(
+    'dispose immediately rejects a read waiting for browser attachment',
+    () async {
+      final s = HuanmengApiSession(
+        operationTimeout: const Duration(seconds: 10),
+      );
+      final pending = expectLater(
+        s.read(target()),
+        throwsA(isA<HuanmengApiException>()),
+      );
+      await Future<void>.delayed(Duration.zero);
+      s.dispose();
+      await pending.timeout(const Duration(seconds: 1));
+    },
+  );
 }

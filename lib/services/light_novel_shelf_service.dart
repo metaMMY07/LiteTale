@@ -157,7 +157,12 @@ class LightNovelShelfService {
     } on ShelfApiException catch (error) {
       if (method == 'GetComments') ReadRequest.current?.check();
       if (!error.retryable) rethrow;
-      await Future<void>.delayed(retryDelay);
+      final delay = Future<void>.delayed(retryDelay);
+      if (method == 'GetComments' && ReadRequest.current != null) {
+        await ReadRequest.current!.wait(delay);
+      } else {
+        await delay;
+      }
       if (method == 'GetComments') ReadRequest.current?.check();
       return attempt();
     }
@@ -383,7 +388,7 @@ List<LightNovelShelfBook> decodeLightNovelShelfLatestBooks(Object? result) {
 
 int? _asInt(Object? value) {
   if (value is int) return value;
-  if (value is num) return value.toInt();
+  if (value is num && value.isFinite) return value.toInt();
   return int.tryParse(value?.toString() ?? '');
 }
 

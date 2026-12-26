@@ -188,6 +188,7 @@ class OnlineReaderSpeech
     final future = _generate(key, request)
         .then((clip) {
           request.check();
+          if (_closed) return clip;
           if (_ready.length >= 3) _ready.remove(_ready.keys.first);
           _ready[key] = clip;
           return clip;
@@ -289,23 +290,24 @@ class OnlineReaderSpeech
     final clip = await _audio(key);
     if (id != _id) return;
     final directory = await _temporaryDirectory();
+    if (_closed || id != _id) return;
     final file = File(
       '${directory.path}/litetale-tts-${DateTime.now().microsecondsSinceEpoch}-${++_fileSequence}.${clip.extension}',
     );
     try {
       await file.writeAsBytes(clip.bytes);
       await _command(() async {
-        if (id != _id) return;
+        if (_closed || id != _id) return;
         final player = _player ??= _createPlayer();
         await player.pause();
-        if (id != _id) return;
+        if (_closed || id != _id) return;
         await player.setFilePath(file.path).timeout(const Duration(seconds: 8));
         final old = _file;
         _file = file;
         await _delete(old);
-        if (id != _id) return;
+        if (_closed || id != _id) return;
         await player.setSpeed(_rate);
-        if (id != _id) return;
+        if (_closed || id != _id) return;
         _loaded = true;
         _watchPosition(id, player, clip.words, text.length);
         _play(id, player);
@@ -451,7 +453,11 @@ class OnlineReaderSpeech
 
   Future<void> dispose() async {
     _closed = true;
-    if (_id case final id?) await stop(id);
+    if (_id case final id?) {
+      await stop(id);
+    } else {
+      _cancelRequests();
+    }
     await _commands;
     await _player?.dispose();
     _ready.clear();
