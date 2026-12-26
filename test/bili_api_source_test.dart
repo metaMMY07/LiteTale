@@ -614,6 +614,63 @@ void main() {
       skip:
           _liveEnabled ? null : 'set --dart-define=BILI_API_ONLINE=true to run',
     );
+
+    test(
+      'rejects malformed redirect Location header as BiliApiException',
+      () async {
+        final source = BiliApiSource(
+          client: MockClient(
+            (_) async =>
+                http.Response('', 302, headers: {'location': 'http://[::bad'}),
+          ),
+        );
+        await expectLater(
+          source.listPage(1),
+          throwsA(
+            isA<BiliApiException>().having(
+              (e) => e.message,
+              'message',
+              contains('重定向地址无效'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'chapter resolves lazy data-src images and escapes forged image markers',
+      () async {
+        final source = BiliApiSource(
+          client: MockClient((request) async {
+            return _jsonResponse(
+              _envelope({
+                'nid': 42,
+                'vid': 1,
+                'cid': 100,
+                'title': 'Chapter',
+                'content':
+                    '<p>正文 &lt;!--image--&gt;https://evil.example/fake.jpg&lt;!--image--&gt;</p>'
+                    '<img src="" data-src="https://img.example/lazy.jpg">',
+                'images': const [],
+              }),
+            );
+          }),
+        );
+        final chapter = await source.chapter('bili:42', 'bili:42:100');
+        expect(
+          chapter.content,
+          contains('<!--image-->https://img.example/lazy.jpg<!--image-->'),
+        );
+        expect(
+          chapter.content,
+          isNot(contains('<!--image-->https://evil.example')),
+        );
+        expect(
+          chapter.content,
+          contains('＜!--image-->https://evil.example/fake.jpg'),
+        );
+      },
+    );
   });
 }
 

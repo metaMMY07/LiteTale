@@ -46,16 +46,25 @@ String shelfReaderContent(String input) {
   final out = StringBuffer();
   void walk(dom.Node node) {
     if (node is dom.Text) {
-      out.write(node.text);
+      out.write(node.text.replaceAll('<!--', '＜!--'));
       return;
     }
     if (node is dom.Element) {
       if (['script', 'style', 'iframe'].contains(node.localName)) return;
       if (node.localName == 'img') {
-        final raw = node.attributes['src'] ?? node.attributes['data-src'] ?? '';
-        final uri = Uri.parse('https://www.lightnovel.app/').resolve(raw);
-        if (raw.isNotEmpty && ['https', 'http'].contains(uri.scheme)) {
-          out.write('<!--image-->$uri<!--image-->');
+        final src = node.attributes['src']?.trim() ?? '';
+        final dataSrc = node.attributes['data-src']?.trim() ?? '';
+        final raw = src.isNotEmpty ? src : dataSrc;
+        if (raw.isNotEmpty) {
+          final parsed = Uri.tryParse(raw);
+          if (parsed != null) {
+            final uri = Uri.parse('https://www.lightnovel.app/').resolveUri(
+              parsed,
+            );
+            if (['https', 'http'].contains(uri.scheme)) {
+              out.write('<!--image-->$uri<!--image-->');
+            }
+          }
         }
         return;
       }
@@ -353,6 +362,9 @@ class LightNovelShelfSource implements BookSource, BookCommentsSource {
         'SortNum': index + 1,
       }),
     );
+    if (generation != _sessionGeneration) {
+      throw const ShelfApiException('轻书架账号状态已变化，请重试。');
+    }
     final chapter = raw is Map ? raw['Chapter'] : null;
     if (chapter is! Map || chapter['Content'] is! String) {
       throw const FormatException('章节内容缺失');
@@ -362,7 +374,11 @@ class LightNovelShelfSource implements BookSource, BookCommentsSource {
     if (font.isNotEmpty) {
       family = _fonts[font];
       if (family == null) {
-        final uri = Uri.parse('https://api.lightnovel.life/').resolve(font);
+        final parsedFont = Uri.tryParse(font.trim());
+        if (parsedFont == null) throw const FormatException('章节字体地址无效');
+        final uri = Uri.parse('https://api.lightnovel.life/').resolveUri(
+          parsedFont,
+        );
         if (uri.scheme != 'https') throw const FormatException('章节字体地址无效');
         final response = await http
             .get(uri, headers: {'Referer': 'https://www.lightnovel.app/'})
@@ -373,8 +389,14 @@ class LightNovelShelfSource implements BookSource, BookCommentsSource {
         final loader = FontLoader(family)
           ..addFont(Future.value(ByteData.sublistView(decoded)));
         await loader.load();
+        if (generation != _sessionGeneration) {
+          throw const ShelfApiException('轻书架账号状态已变化，请重试。');
+        }
         _fonts[font] = family;
       }
+    }
+    if (generation != _sessionGeneration) {
+      throw const ShelfApiException('轻书架账号状态已变化，请重试。');
     }
     return SourceChapter(
       shelfReaderContent(chapter['Content'] as String),

@@ -214,13 +214,13 @@ String readerTextFromHtml(String content) {
   final buffer = StringBuffer();
   void visit(dom.Node node) {
     if (node is dom.Text) {
-      buffer.write(node.text);
+      buffer.write(node.text.replaceAll('<!--', '＜!--'));
       return;
     }
     if (node is! dom.Element) return;
     if (['script', 'style', 'iframe', 'form'].contains(node.localName)) return;
     if (node.localName == 'img') {
-      final src = node.attributes['src'];
+      final src = node.attributes['src']?.trim();
       if (src != null && src.isNotEmpty) {
         buffer.write('\n<!--image-->$src<!--image-->\n');
       }

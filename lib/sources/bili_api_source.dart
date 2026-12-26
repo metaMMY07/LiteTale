@@ -400,7 +400,11 @@ class BiliApiSource implements BookSource {
         if (redirectCount >= session.budget.maxRedirects) {
           throw const BiliApiException('接口重定向次数超限');
         }
-        final target = uri.resolve(location);
+        final parsedLocation = Uri.tryParse(location.trim());
+        if (parsedLocation == null) {
+          throw const BiliApiException('接口重定向地址无效');
+        }
+        final target = uri.resolveUri(parsedLocation);
         if (!_isApiUri(target)) throw const BiliApiException('接口重定向目标不安全');
         uri = target;
         continue;
@@ -705,7 +709,9 @@ String _sanitizeChapterHtml(String source, List<_ChapterImage> images) {
         continue;
       }
       if (tag == 'img') {
-        final safe = _safeImageUrl(child.attributes['src'] ?? '');
+        final rawSrc = child.attributes['src']?.trim() ?? '';
+        final rawDataSrc = child.attributes['data-src']?.trim() ?? '';
+        final safe = _safeImageUrl(rawSrc.isNotEmpty ? rawSrc : rawDataSrc);
         if (safe == null) {
           child.remove();
           continue;

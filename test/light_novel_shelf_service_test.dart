@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/services/light_novel_shelf_service.dart';
 import 'package:wild/services/shelf_api_error.dart';
 import 'package:wild/services/shelf_device_id.dart';
+import 'package:wild/sources/light_novel_shelf_source.dart';
 
 void main() {
   test('decodes public SignalR payload and normalizes display text', () {
@@ -112,5 +115,52 @@ void main() {
     },
     skip: !const bool.fromEnvironment('LIGHT_NOVEL_SHELF_LIVE_TEST'),
     timeout: const Timeout(Duration(seconds: 45)),
+  );
+
+  test(
+    'shelfReaderContent escapes forged image markers and handles blank src / bad URLs',
+    () {
+      final text = shelfReaderContent(
+        '<p>正文 &lt;!--image--&gt;https://evil.example/fake.jpg&lt;!--image--&gt;</p>'
+        '<img src="" data-src="/lazy.jpg">'
+        '<img src="http://[::bad">',
+      );
+      expect(
+        text,
+        contains('<!--image-->https://www.lightnovel.app/lazy.jpg<!--image-->'),
+      );
+      expect(text, isNot(contains('<!--image-->https://evil.example')));
+      expect(text, contains('＜!--image-->https://evil.example/fake.jpg'));
+    },
+  );
+
+  test(
+    'LightNovelShelfSource.chapter rejects stale response after clearSessionCache',
+    () async {
+      final contentGate = Completer<Object?>();
+      final source = LightNovelShelfSource(
+        invoke: (method, args) {
+          if (method == 'GetBookInfo') {
+            return Future.value({
+              'Book': {
+                'Id': 1,
+                'Title': 'Book',
+                'Chapters': [
+                  {'Id': 10, 'Title': 'Ch 1'},
+                ],
+              },
+            });
+          }
+          return contentGate.future;
+        },
+      );
+      final pending = source.chapter('lns:1', 'lns:1:10');
+      await Future<void>.delayed(Duration.zero);
+      source.clearSessionCache();
+      contentGate.complete({
+        'Chapter': {'Content': '<p>old account text</p>'},
+      });
+      await expectLater(pending, throwsA(isA<ShelfApiException>()));
+    },
   );
 }

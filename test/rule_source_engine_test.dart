@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wild/sources/rule_book_source.dart' show readerTextFromHtml;
 import 'package:wild/sources/rules/rule_source.dart';
 
 void main() {
@@ -700,6 +701,19 @@ void main() {
       ]);
       expect(chapter.contentHtml, isNot(contains('src=""')));
       expect(chapter.contentHtml, isNot(contains('src="   "')));
+    });
+
+    test('readerTextFromHtml escapes forged markers and trims image src', () {
+      final text = readerTextFromHtml(
+        '<p>文本 &lt;!--image--&gt;https://evil.example/a.jpg&lt;!--image--&gt;</p>'
+        '<img src=" https://fiction.example/ok.jpg ">',
+      );
+      expect(
+        text,
+        contains('<!--image-->https://fiction.example/ok.jpg<!--image-->'),
+      );
+      expect(text, isNot(contains('<!--image-->https://evil.example')));
+      expect(text, contains('＜!--image-->https://evil.example/a.jpg'));
     });
   });
 }
