@@ -121,6 +121,7 @@ class EpubCssCascade {
   final _warned = <String>{};
   var _totalBytes = 0, _ruleCount = 0, _declarationCount = 0, _order = 0;
   var _remainingMatches = 0;
+  var _hasFirstLetterRules = false;
   double _rootScale = 1;
 
   void _warning(String message) {
@@ -207,6 +208,7 @@ class EpubCssCascade {
             _order++,
             firstLetter: firstLetter,
           );
+          if (firstLetter) _hasFirstLetterRules = true;
           _indexed.putIfAbsent(selector.indexKey, () => []).add(rule);
           _ruleCount++;
         }
@@ -354,7 +356,9 @@ class EpubCssCascade {
   }
 
   ReaderInlineStyle? firstLetterStyleFor(dom.Element element) {
+    if (!_hasFirstLetterRules) return null;
     if (_firstLetters.containsKey(element)) return _firstLetters[element];
+    if (_remainingMatches <= 0) return null;
     final candidates = <_Rule>{
       ...?_indexed['*'],
       ...?_indexed['t:${element.localName}'],
@@ -363,9 +367,9 @@ class EpubCssCascade {
     };
     final winners = <String, _Winner>{};
     for (final r in candidates) {
-      if (!r.firstLetter || !r.selector.matches(element, _budget, _ordinal)) {
-        continue;
-      }
+      if (!r.firstLetter) continue;
+      if (!_budget()) break;
+      if (!r.selector.matches(element, _budget, _ordinal)) continue;
       for (var i = 0; i < r.declarations.length; i++) {
         final d = r.declarations[i];
         final w = _Winner(d, r.selector.specificity, r.order, i, false);

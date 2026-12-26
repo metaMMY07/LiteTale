@@ -1245,8 +1245,9 @@ class _TextWriter {
     bool pre = false,
     ReaderInlineStyle style = const ReaderInlineStyle(),
   }) {
-    // Text must never be interpreted as the reader's trusted image separator.
-    value = value.replaceAll(_imageMarker, '＜!--image--＞');
+    // Text must never be interpreted as the reader's trusted image separator,
+    // including when split across adjacent inline text nodes.
+    value = value.replaceAll('<!--', '＜!--');
     if (pre) {
       _pendingSpace = false;
       _append(

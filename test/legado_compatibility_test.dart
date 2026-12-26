@@ -354,6 +354,48 @@ void main() {
           '甲-乙-乙',
         );
         expect(LegadoTextRule.parse('p.1@text##不存在|').extract(document), '丁');
+        expect(
+          LegadoTextRule.parse(
+            r'text##a\\|',
+          ).extract(html.parseFragment(r'<p>a\b</p>')),
+          'b',
+        );
+        expect(
+          LegadoTextRule.parse(
+            r'text##a\|',
+          ).extract(html.parseFragment('<p>a|b</p>')),
+          'b',
+        );
+        expect(
+          LegadoTextRule.parse(
+            r"text<js>result.replace(/.*tag/, '[$&]')</js>",
+          ).extract(html.parseFragment('<p>pre tag post</p>')),
+          '[pre tag] post',
+        );
+        expect(
+          LegadoTextRule.parse(
+            r'text##tag.*##$$[$0]',
+          ).extract(html.parseFragment('<p>pre tag post</p>')),
+          r'pre $[tag post]',
+        );
+        expect(
+          LegadoTextRule.parse(
+            r'text<js>result.replace(/tag.*/, "X")</js>',
+          ).extract(html.parseFragment('<p>a tag 1</p><p>b tag 2</p>')),
+          'a X',
+        );
+        expect(
+          LegadoTextRule.parse(
+            r'div@textNodes##.*tag##[$0]',
+          ).extract(html.parseFragment('<div>x tag 1<br>y tag 2</div>')),
+          '[x tag] 1\n[y tag] 2',
+        );
+        expect(
+          LegadoTextRule.parse(
+            r"div@textNodes<js>result.replace(/tag.*/, 'X')</js>",
+          ).extract(html.parseFragment('<div>a tag 1<br>b tag 2</div>')),
+          'a X\nb tag 2',
+        );
       },
     );
 

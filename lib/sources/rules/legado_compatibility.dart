@@ -1305,7 +1305,7 @@ class _RegexReplacement implements _Replacement {
     }
     if (replacement.isEmpty) {
       // Empty alternatives in watermark removals cannot change output.
-      while (pattern.endsWith('|') && !pattern.endsWith(r'\|')) {
+      while (pattern.endsWith('|') && !_isEscapedAt(pattern, pattern.length - 1)) {
         pattern = pattern.substring(0, pattern.length - 1);
       }
       while (pattern.startsWith('|')) {
@@ -1449,6 +1449,37 @@ String? _literalRegex(String pattern) {
 bool _literalAlternatives(String value) =>
     value.split('|').every((part) => _literalRegex(part) != null);
 
+bool _isEscapedAt(String value, int index) {
+  var slashes = 0;
+  for (var i = index - 1; i >= 0 && value[i] == r'\'; i--) {
+    slashes++;
+  }
+  return slashes.isOdd;
+}
+
+String _expandZeroGroupReplacement(String template, String matched) {
+  final buffer = StringBuffer();
+  for (var i = 0; i < template.length; i++) {
+    final char = template[i];
+    if (char != r'$' || i + 1 == template.length) {
+      buffer.write(char);
+      continue;
+    }
+    final next = template[++i];
+    if (next == r'$') {
+      buffer.write(r'$');
+    } else if (next == '&' || next == '0') {
+      buffer.write(matched);
+    } else {
+      throw const FormatException('不支持此替换引用。');
+    }
+    if (buffer.length > 2 * 1024 * 1024) {
+      throw const FormatException('替换分组展开超过资源预算。');
+    }
+  }
+  return buffer.toString();
+}
+
 String _replacementValue(String template, Match match) {
   final buffer = StringBuffer();
   for (var i = 0; i < template.length; i++) {
@@ -1518,14 +1549,12 @@ class _WildcardReplacement implements _Replacement {
       if (position < 0 || (!global && replaced)) {
         buffer.write(line);
       } else {
-        final match =
-            (leading
-                    ? RegExp('^.*${RegExp.escape(literal)}')
-                    : RegExp('${RegExp.escape(literal)}.*'))
-                .firstMatch(line)!;
-        // Anchored/known-position matching cannot rescan a failing suffix.
+        final matched =
+            leading
+                ? line.substring(0, position + literal.length)
+                : line.substring(position);
         buffer.write(leading ? '' : line.substring(0, position));
-        buffer.write(_replacementValue(replacement, match));
+        buffer.write(_expandZeroGroupReplacement(replacement, matched));
         buffer.write(leading ? line.substring(position + literal.length) : '');
         replaced = true;
       }

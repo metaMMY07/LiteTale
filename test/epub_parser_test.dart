@@ -400,6 +400,23 @@ void main() {
     expect(book.assets, isEmpty);
   });
 
+  test('split inline text nodes cannot concatenate into the image marker', () {
+    final book = parseEpubBook(
+      buildEpubFixture(
+        chapters: const [
+          EpubFixtureChapter(
+            path: 'one.xhtml',
+            title: '一',
+            body:
+                '<p><span>&lt;!--</span><span>image--&gt;</span>https://evil.test/x.png<span>&lt;!--</span><span>image--&gt;</span></p>',
+          ),
+        ],
+      ),
+    );
+    expect(book.chapters.single.content, isNot(contains('<!--image-->')));
+    expect(book.assets, isEmpty);
+  });
+
   test(
     'Unicode/space/parent-relative image paths and SVG image wrappers work',
     () {

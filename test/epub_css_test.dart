@@ -432,4 +432,38 @@ void main() {
     expect(style.block.align, 'start');
     expect(style.inline.letterSpacing.px, 0);
   });
+
+  test('first-letter fast-path and match budget are respected', () {
+    final without = make('<p>正文</p>', css: 'p {font-weight:normal}');
+    expect(
+      without.cascade.firstLetterStyleFor(
+        without.document.querySelector('p')!,
+      ),
+      isNull,
+    );
+
+    final withRule = make(
+      '<p>正文</p>',
+      css: 'p::first-letter {font-weight:bold}',
+    );
+    expect(
+      withRule.cascade
+          .firstLetterStyleFor(withRule.document.querySelector('p')!)
+          ?.bold,
+      isTrue,
+    );
+
+    final budgeted = make(
+      '<p>正文</p>',
+      css: 'p::first-letter {font-weight:bold}',
+      limits: const EpubCssLimits(maxMatches: 1),
+    );
+    expect(
+      budgeted.cascade.firstLetterStyleFor(
+        budgeted.document.querySelector('p')!,
+      ),
+      isNull,
+    );
+    expect(budgeted.warnings, isNotEmpty);
+  });
 }
