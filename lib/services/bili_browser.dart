@@ -171,7 +171,14 @@ class BiliBrowserSession extends ChangeNotifier {
 
   static Map<String, dynamic> _decodeProbe(dynamic raw) {
     for (var i = 0; i < 2 && raw is String; i++) {
-      raw = jsonDecode(raw);
+      if (raw.length > 16 * 1024 * 1024) {
+        throw const BiliBrowserException('哔哩页面返回数据无效或过大');
+      }
+      try {
+        raw = jsonDecode(raw);
+      } on FormatException {
+        throw const BiliBrowserException('哔哩页面返回数据无效或过大');
+      }
     }
     if (raw is! Map || utf8.encode(jsonEncode(raw)).length > 2 * 1024 * 1024) {
       throw const BiliBrowserException('哔哩页面返回数据无效或过大');
@@ -556,6 +563,9 @@ class BiliBrowserSession extends ChangeNotifier {
   }
 
   Future<BiliBrowserPort> _renderer() async {
+    if (_disposed) {
+      throw const BiliBrowserException('哔哩网页组件未就绪，请重试');
+    }
     if (_port != null) return _port!;
     final attaching = _attachment ??= Completer<BiliBrowserPort>();
     if (!requested) {
@@ -1182,8 +1192,8 @@ class BiliBrowserSession extends ChangeNotifier {
           value = await pollChapter(uri);
         }
       }
-      final finalUri = Uri.parse('${value['url']}');
-      if (!_samePage(finalUri, uri)) {
+      final finalUri = Uri.tryParse('${value['url']}');
+      if (finalUri == null || !_samePage(finalUri, uri)) {
         throw const BiliBrowserException('原站返回了其他章节');
       }
       final content = '${value['content'] ?? ''}'.trim();
@@ -1206,8 +1216,9 @@ class BiliBrowserSession extends ChangeNotifier {
         throw const BiliBrowserException('章节正文过大');
       }
       if (value['next'] == null) return SourceChapter(chunks.join('\n'));
-      final next = Uri.parse('${value['next']}');
-      if (!allowsNavigation('$next') ||
+      final next = Uri.tryParse('${value['next']}');
+      if (next == null ||
+          !allowsNavigation('$next') ||
           next.origin != uri.origin ||
           next.hasQuery ||
           !RegExp(

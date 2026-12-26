@@ -186,13 +186,13 @@ class Wenku8BrowserSession extends ChangeNotifier {
         if (!identical(_port, port)) return;
         _port = null;
         _readContextHost = null;
-        _attachment = null;
         _captchaEpoch = null;
         _epoch++;
         rendererGeneration++;
+        _failAttachment('文库8网页组件响应超时，请重试。');
         // Replace the native view: a late command on the abandoned controller
         // must never navigate the controller used by the next queued request.
-        notifyListeners();
+        if (!_disposed) notifyListeners();
       },
       () => operation?.check(),
     );
@@ -228,11 +228,26 @@ class Wenku8BrowserSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancelBackgroundRead?.call();
+    _cancelBackgroundRead = null;
+    _port = null;
+    _readContextHost = null;
+    _requested = false;
+    _failAttachment('文库8网页组件已关闭。');
     unawaited(_sessionInvalidations.close());
     super.dispose();
   }
 
+  void _failAttachment([String message = '文库8网页组件未能启动，请返回后重试。']) {
+    final waiting = _attachment;
+    _attachment = null;
+    if (waiting != null && !waiting.isCompleted) {
+      waiting.completeError(Wenku8BrowserException(message));
+    }
+  }
+
   void attach(Wenku8BrowserPort port) {
+    if (_disposed) return;
     _port = port;
     _readContextHost = null;
     final waiting = _attachment;
@@ -259,16 +274,12 @@ class Wenku8BrowserSession extends ChangeNotifier {
     _navigationError = const Wenku8BrowserException('文库8网页离开了当前站点，已停止读取。');
   }
 
-  void attachmentFailed() {
-    final waiting = _attachment;
-    if (waiting != null && !waiting.isCompleted) {
-      waiting.completeError(
-        const Wenku8BrowserException('文库8网页组件未能启动，请返回后重试。'),
-      );
-    }
-  }
+  void attachmentFailed() => _failAttachment();
 
   Future<Wenku8BrowserPort> _renderer() async {
+    if (_disposed) {
+      throw const Wenku8BrowserException('文库8网页组件已关闭。');
+    }
     if (_port case final ready?) return ready;
     _attachment ??= Completer<Wenku8BrowserPort>();
     if (!_requested) {
@@ -314,11 +325,11 @@ class Wenku8BrowserSession extends ChangeNotifier {
             if (ticket.generation == rendererGeneration) {
               _port = null;
               _readContextHost = null;
-              _attachment = null;
               _requested = false;
               _captchaEpoch = null;
               _epoch++;
               rendererGeneration++;
+              _failAttachment('文库8请求等待超时，请重试。');
               if (!_disposed) notifyListeners();
             }
             throw const Wenku8BrowserException('文库8请求等待超时，请重试。');

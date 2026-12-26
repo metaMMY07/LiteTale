@@ -1811,5 +1811,29 @@ void main() {
         expect(browserCalls, 2);
       },
     );
+
+    test(
+      'dispose immediately rejects a read waiting for browser attachment',
+      () async {
+        final session = Wenku8BrowserSession(
+          readHost: () async => _host,
+          readProperty: (_) async => '',
+          writeProperty: (_, _) async {},
+          pageTimeout: const Duration(seconds: 10),
+          operationTimeout: const Duration(seconds: 10),
+        );
+        final pending = expectLater(
+          session.read<models.NovelInfo>(
+            'detail',
+            Uri.parse('$_host/book/101.htm'),
+            aid: '101',
+          ),
+          throwsA(isA<Wenku8BrowserException>()),
+        );
+        await Future<void>.delayed(Duration.zero);
+        session.dispose();
+        await pending.timeout(const Duration(seconds: 1));
+      },
+    );
   });
 }

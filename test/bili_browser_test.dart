@@ -496,6 +496,17 @@ void main() {
       expect(BiliBrowserSession.allowsNavigation(url), false);
     }
   });
+
+  test('malformed probe JSON raises typed BiliBrowserException', () {
+    expect(
+      () => BiliBrowserSession.isAccessDeniedProbe('not json'),
+      throwsA(isA<BiliBrowserException>()),
+    );
+    expect(
+      () => BiliBrowserSession.isReadySearchProbe('{broken'),
+      throwsA(isA<BiliBrowserException>()),
+    );
+  });
 }
 
 class _Port implements BiliBrowserPort {

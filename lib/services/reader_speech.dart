@@ -147,6 +147,7 @@ class ReaderSpeechController extends ChangeNotifier {
   bool get finished => ready && _index == _segments.length;
 
   void loadPlan(ReaderSpeechPlan plan, int initialOffset) {
+    if (_disposed) return;
     _clearPlayback();
     _segments = plan.chunks;
     paragraphs = plan.paragraphs;
@@ -158,7 +159,9 @@ class ReaderSpeechController extends ChangeNotifier {
       _index = cursor;
       final chunk = _segments[cursor];
       _offset = (initialOffset - chunk.offset).clamp(0, chunk.text.length - 1);
-      if (_lowSurrogate(chunk.text.codeUnitAt(_offset))) _offset--;
+      if (_offset > 0 && _lowSurrogate(chunk.text.codeUnitAt(_offset))) {
+        _offset--;
+      }
     }
     if (_segments.isEmpty) message = '当前章节暂无可朗读的正文';
     notifyListeners();
@@ -174,7 +177,7 @@ class ReaderSpeechController extends ChangeNotifier {
   }
 
   void selectVoice(String selectedVoice) {
-    if (voice == selectedVoice) return;
+    if (_disposed || voice == selectedVoice) return;
     final autoplay = playing;
     suspend();
     voice = selectedVoice;
@@ -183,6 +186,7 @@ class ReaderSpeechController extends ChangeNotifier {
   }
 
   void seekParagraph(int index, {required bool autoplay}) {
+    if (_disposed) return;
     final next = _segments.indexWhere((part) => part.paragraph == index);
     if (next < 0) return;
     _playbackRequest++;
@@ -197,7 +201,7 @@ class ReaderSpeechController extends ChangeNotifier {
   }
 
   void setRate(double value) {
-    if (rate == value) return;
+    if (_disposed || rate == value) return;
     final id = _utterance;
     final engine = _engine;
     if (id != null && engine is ReaderSpeechLiveRate) {
@@ -279,6 +283,7 @@ class ReaderSpeechController extends ChangeNotifier {
       native = false;
     }
     if (!native &&
+        !_disposed &&
         request == _playbackRequest &&
         id == _utterance &&
         !playing) {
@@ -304,6 +309,7 @@ class ReaderSpeechController extends ChangeNotifier {
   }
 
   void stop() {
+    if (_disposed) return;
     _clearPlayback();
     notifyListeners();
   }
@@ -355,7 +361,9 @@ class ReaderSpeechController extends ChangeNotifier {
           final end = segment.text.length - 1;
           spokenOffset =
               segment.offset +
-              (_lowSurrogate(segment.text.codeUnitAt(end)) ? end - 1 : end);
+              (end > 0 && _lowSurrogate(segment.text.codeUnitAt(end))
+                  ? end - 1
+                  : end);
         }
         _index++;
         _offset = 0;

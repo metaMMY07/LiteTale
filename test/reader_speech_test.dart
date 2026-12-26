@@ -421,6 +421,32 @@ void main() {
     expect(ReaderSpeechController.isAnyPlaying, isFalse);
   });
 
+  test(
+    'unpaired low surrogate never throws and methods ignore calls after dispose',
+    () async {
+      final engine = _SpeechEngine();
+      final speech = ReaderSpeechController(engine: engine);
+      addTearDown(engine.close);
+
+      final plan =
+          ReaderSpeechPlan('', 240)
+            ..paragraphs.add((text: '\uDC00', offset: 0))
+            ..chunks.add((text: '\uDC00', offset: 0, paragraph: 0));
+      speech.loadPlan(plan, 0);
+      expect(speech.ready, isTrue);
+      await speech.play();
+      engine.emit(engine.calls.single.id, 'done');
+      expect(speech.spokenOffset, 0);
+
+      speech.dispose();
+      speech.loadPlan(ReaderSpeechPlan('忽略', 240), 0);
+      speech.selectVoice('other');
+      speech.seekParagraph(0, autoplay: true);
+      speech.setRate(1.5);
+      speech.stop();
+    },
+  );
+
   testWidgets(
     'iOS uses solid grouped rows and shows online voices directly',
     (tester) async {
