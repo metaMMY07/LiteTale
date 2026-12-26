@@ -351,4 +351,48 @@ void main() {
       ]);
     },
   );
+
+  test(
+    'rejects spoofed release URLs and preserves hasCheckedOnStartup on recheck failure',
+    () async {
+      for (final badUrl in [
+        'https://evil@github.com/metaMMY07/LiteTale/releases/tag/v9.9.9',
+        'https://github.com/metaMMY07/LiteTale/releases/../../other/repo',
+      ]) {
+        final bad = Map<String, dynamic>.from(_release('v9.9.9'))
+          ..['html_url'] = badUrl;
+        final cubit = UpdateCubit(
+          client: MockClient(
+            (_) async => http.Response(jsonEncode([bad]), 200),
+          ),
+          version: () => '1.2.4',
+          buildNumber: () => null,
+        );
+        expect(await cubit.checkUpdate(force: true), isNull);
+        expect(cubit.state.phase, UpdatePhase.failed);
+        await cubit.close();
+      }
+
+      var status = 200;
+      final cubit = UpdateCubit(
+        client: MockClient(
+          (_) async => http.Response(
+            status == 200 ? jsonEncode([_release('v1.2.4')]) : '[]',
+            status,
+          ),
+        ),
+        version: () => '1.2.4',
+        buildNumber: () => null,
+      );
+      await cubit.checkUpdate();
+      expect(cubit.state.hasCheckedOnStartup, isTrue);
+      expect(cubit.state.phase, UpdatePhase.current);
+
+      status = 503;
+      await cubit.checkUpdate(force: true);
+      expect(cubit.state.phase, UpdatePhase.failed);
+      expect(cubit.state.hasCheckedOnStartup, isTrue);
+      await cubit.close();
+    },
+  );
 }

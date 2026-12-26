@@ -45,6 +45,8 @@ static SEARCH_INDEX_CACHE: Lazy<RwLock<Option<SearchIndexCache>>> = Lazy::new(||
 static SEARCH_INDEX_REFRESH_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 static ANCHOR_OPEN_TAG_REGEX: Lazy<Regex> = Lazy::new(|| Regex::new("<a[^>]+>").unwrap());
 static REVIEW_REPLY_COUNT_REGEX: Lazy<Regex> = Lazy::new(|| Regex::new(r#"(\d+)/"#).unwrap());
+static BOOKCASE_TIP_REGEX: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"您的书架可收藏 (\d+) 本，已收藏 (\d+) 本").unwrap());
 static AUTH_REQUEST_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
 fn validate_captcha_response(status: u16, content_type: &str, body: &[u8]) -> Result<Vec<u8>> {
@@ -1663,12 +1665,27 @@ impl Wenku8Client {
             }
             return Err(anyhow!("書架請求失敗 [HTTP {}] ({})", status, category));
         }
+        if index_error_response_category(403, "text/html", &body)
+            == "Cloudflare challenge/block HTML"
+        {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
+        }
 
         let text = decode_gbk(bytes::Bytes::from(body.to_vec()))?;
         Self::parse_book_in_case(text.as_str())
     }
 
     pub(crate) fn parse_book_in_case(text: &str) -> Result<BookcaseDto> {
+        fn parse_wenku8_href(href: &str) -> Result<url::Url> {
+            url::Url::parse(href)
+                .or_else(|_| {
+                    url::Url::parse("https://www.wenku8.net")
+                        .expect("valid static base URL")
+                        .join(href)
+                })
+                .map_err(Into::into)
+        }
+
         let mut novels = Vec::new();
 
         let checkbox_selector = Selector::parse("td.odd>input[type=checkbox]").unwrap();
@@ -1705,7 +1722,7 @@ impl Wenku8Client {
                         .next()
                         .ok_or_else(|| anyhow!("Failed to find a"))?;
                     let href = a.value().attr("href").unwrap_or("");
-                    let href = url::Url::parse(href)?;
+                    let href = parse_wenku8_href(href)?;
                     // https://www.wenku8.net/modules/article/readbookcase.php?aid=2070&bid=11249875
                     let pairs = href.query_pairs();
                     let pairs_map = pairs
@@ -1745,7 +1762,7 @@ impl Wenku8Client {
                         .next()
                         .ok_or_else(|| anyhow!("Failed to find a"))?;
                     let href = a.value().attr("href").unwrap_or("");
-                    let href = url::Url::parse(href)?;
+                    let href = parse_wenku8_href(href)?;
                     let pairs = href.query_pairs();
                     let pairs_map = pairs
                         .into_owned()
@@ -1769,8 +1786,7 @@ impl Wenku8Client {
         let mut tip: &str = "";
 
         // 您的书架可收藏 300 本，已收藏 7 本 regex
-        let re = Regex::new(r"您的书架可收藏 (\d+) 本，已收藏 (\d+) 本").unwrap();
-        if let Some(caps) = re.captures(text) {
+        if let Some(caps) = BOOKCASE_TIP_REGEX.captures(text) {
             tip = caps.get(0).unwrap().as_str();
         }
 
@@ -2514,5 +2530,40 @@ mod parser_unit_tests {
     #[test]
     fn gbk_url_encode_encodes_ascii_and_cjk_bytes() {
         assert_eq!(gbk_url_encode("a_1 轻"), "a_1%20%C7%E1");
+    }
+
+    #[test]
+    fn parse_book_in_case_handles_relative_and_absolute_links_and_tip() {
+        let html = concat!(
+            "<table><caption>您的书架可收藏 300 本，已收藏 2 本</caption>",
+            "<tr>\n",
+            "<td class=\"odd\"><input type=\"checkbox\" value=\"11\"></td>\n",
+            "<td><a href=\"https://www.wenku8.net/modules/article/readbookcase.php?aid=100&bid=11\">书一</a></td>\n",
+            "<td><a href=\"/author/1\">作者甲</a></td>\n",
+            "<td><a href=\"https://www.wenku8.net/modules/article/reader.php?aid=100&cid=200\">第一章</a></td>\n",
+            "</tr>\n",
+            "<tr>\n",
+            "<td class=\"odd\"><input type=\"checkbox\" value=\"22\"></td>\n",
+            "<td><a href=\"/modules/article/readbookcase.php?aid=300&bid=22\">书二</a></td>\n",
+            "<td><a href=\"/author/2\">作者乙</a></td>\n",
+            "<td><a href=\"/modules/article/reader.php?aid=300&cid=400\">第二章</a></td>\n",
+            "</tr>\n",
+            "</table>",
+        );
+        let dto = Wenku8Client::parse_book_in_case(html).unwrap();
+        assert_eq!(dto.tip, "您的书架可收藏 300 本，已收藏 2 本");
+        assert_eq!(dto.items.len(), 2);
+        assert_eq!(dto.items[0].aid, "100");
+        assert_eq!(dto.items[0].bid, "11");
+        assert_eq!(dto.items[0].title, "书一");
+        assert_eq!(dto.items[0].author, "作者甲");
+        assert_eq!(dto.items[0].cid, "200");
+        assert_eq!(dto.items[0].chapter_name, "第一章");
+        assert_eq!(dto.items[1].aid, "300");
+        assert_eq!(dto.items[1].bid, "22");
+        assert_eq!(dto.items[1].title, "书二");
+        assert_eq!(dto.items[1].author, "作者乙");
+        assert_eq!(dto.items[1].cid, "400");
+        assert_eq!(dto.items[1].chapter_name, "第二章");
     }
 }

@@ -190,7 +190,7 @@ void main() {
     final raw = Transport((_) => pending.future);
     final http = HuanmengHttpTransport(
       transport: raw,
-      spacing: Duration.zero,
+      spacing: const Duration(milliseconds: 80),
       requestBudget: const Duration(milliseconds: 40),
     );
     final wait = Future.wait([http.read(target('1')), http.read(target('2'))]);

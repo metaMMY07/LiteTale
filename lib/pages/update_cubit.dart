@@ -278,6 +278,9 @@ class UpdateCubit extends Cubit<UpdateState> {
       if (releaseUri == null ||
           releaseUri.scheme != 'https' ||
           releaseUri.host != 'github.com' ||
+          releaseUri.userInfo.isNotEmpty ||
+          (releaseUri.hasPort && releaseUri.port != 443) ||
+          releaseUri.pathSegments.contains('..') ||
           !releaseUri.path.startsWith('/$_releaseRepository/releases/')) {
         throw const FormatException('更新链接无效');
       }
@@ -299,7 +302,8 @@ class UpdateCubit extends Cubit<UpdateState> {
     } catch (_) {
       if (!isClosed) {
         emit(
-          const UpdateState(
+          UpdateState(
+            hasCheckedOnStartup: state.hasCheckedOnStartup,
             phase: UpdatePhase.failed,
             message: '检查失败，请检查网络后重试',
           ),
@@ -312,10 +316,14 @@ class UpdateCubit extends Cubit<UpdateState> {
 
   Future<_ReleasePackage?> _releasePackage(Object? revision, String tag) async {
     // A branch can move on to a different package after publication.
-    final ref =
-        revision is String && RegExp(r'^[0-9a-f]{40}$').hasMatch(revision)
-            ? revision
-            : 'refs/tags/$tag';
+    final String ref;
+    if (revision is String && RegExp(r'^[0-9a-f]{40}$').hasMatch(revision)) {
+      ref = revision;
+    } else if (tag.isEmpty || tag.contains('/') || tag.contains('..')) {
+      return null;
+    } else {
+      ref = 'refs/tags/${Uri.encodeComponent(tag)}';
+    }
     try {
       final response = await _client
           .get(
