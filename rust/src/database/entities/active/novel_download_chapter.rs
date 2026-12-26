@@ -1,9 +1,8 @@
 use sea_orm::{
     prelude::*,
-    sea_query::{Index, SqliteQueryBuilder},
-    Order, QueryOrder, QuerySelect, Schema, Set, Statement,
+    Order, QueryOrder, QuerySelect, Set,
 };
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait};
+use sea_orm::{ColumnTrait, EntityTrait};
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 
@@ -200,6 +199,18 @@ impl Entity {
             .order_by(Column::ChapterIdx, Order::Asc)
             .limit(1)
             .one(get_connect().await.deref())
+            .await
+    }
+
+    pub async fn find_by_novel_and_volume(
+        novel_id: &str,
+        volume_id: &str,
+    ) -> Result<Vec<Model>, DbErr> {
+        Entity::find()
+            .filter(Column::Aid.eq(novel_id))
+            .filter(Column::VolumeId.eq(volume_id))
+            .order_by(Column::ChapterIdx, Order::Asc)
+            .all(get_connect().await.deref())
             .await
     }
 

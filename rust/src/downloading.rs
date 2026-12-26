@@ -5,12 +5,10 @@ use crate::{
     Result, CLIENT, DOWNLOAD_FOLDER,
 };
 use once_cell::sync::Lazy;
-use sea_orm::{EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 use std::path::Path;
-use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio::task::spawn;
-use tracing::{debug, error, info, instrument, warn, Level};
+use tracing::{debug, error, info, instrument, warn};
 
 pub(crate) static RESTART_FLAG: Lazy<Mutex<bool>> = Lazy::new(|| Mutex::new(false));
 
@@ -92,6 +90,14 @@ async fn downloading_loop() -> Result<()> {
             );
             let novel_dir = Path::new(DOWNLOAD_FOLDER.get().unwrap()).join(&novel.novel_id);
 
+            match tokio::fs::create_dir_all(&novel_dir).await {
+                Ok(_) => debug!(path = ?novel_dir, "Created/verified novel directory"),
+                Err(e) => {
+                    error!(path = ?novel_dir, error = %e, "Failed to create novel directory");
+                    continue;
+                }
+            }
+
             if novel.cover_download_status == 0 {
                 match CLIENT.download_image(&novel.cover_url).await {
                     Ok(cover_content) => {
@@ -124,20 +130,7 @@ async fn downloading_loop() -> Result<()> {
             }
 
             if need_restart().await {
-                debug!("Download manager restarting after deletion check");
-                continue;
-            }
-
-            match tokio::fs::create_dir_all(&novel_dir).await {
-                Ok(_) => debug!(path = ?novel_dir, "Created/verified novel directory"),
-                Err(e) => {
-                    error!(path = ?novel_dir, error = %e, "Failed to create novel directory");
-                    continue;
-                }
-            }
-
-            if need_restart().await {
-                warn!(novel_id = %novel.novel_id, "Download interrupted");
+                debug!("Download manager restarting after cover download");
                 break;
             }
 
@@ -278,36 +271,38 @@ async fn downloading_loop() -> Result<()> {
                     break;
                 }
 
-                let chapters = novel_download_chapter::Entity::find_incomplete_by_volume(
+                let chapters = novel_download_chapter::Entity::find_by_novel_and_volume(
                     &novel.novel_id,
                     &volume.id,
                 )
                 .await?;
-
-                let has_fail = chapters.iter().any(|chapter| chapter.download_status == 2);
-                if has_fail {
-                    info!(
-                        novel_id = %novel.novel_id,
-                        volume_id = %volume.id,
-                        "Volume has failed chapters"
-                    );
-                    if let Err(e) = novel_download_volume::Entity::update_status(
-                        &novel.novel_id,
-                        &volume.id,
-                        2, // Failed
-                    )
-                    .await
-                    {
-                        error!(
+                let statuses: Vec<i32> = chapters
+                    .iter()
+                    .map(|chapter| chapter.download_status)
+                    .collect();
+                match resolve_volume_download_status(&statuses) {
+                    Some(2) => {
+                        info!(
                             novel_id = %novel.novel_id,
                             volume_id = %volume.id,
-                            error = %e,
-                            "Failed to update volume status"
+                            "Volume has failed chapters"
                         );
+                        if let Err(e) = novel_download_volume::Entity::update_status(
+                            &novel.novel_id,
+                            &volume.id,
+                            2, // Failed
+                        )
+                        .await
+                        {
+                            error!(
+                                novel_id = %novel.novel_id,
+                                volume_id = %volume.id,
+                                error = %e,
+                                "Failed to update volume status"
+                            );
+                        }
                     }
-                } else {
-                    let all_success = chapters.iter().all(|chapter| chapter.download_status == 1);
-                    if all_success {
+                    Some(1) => {
                         info!(
                             novel_id = %novel.novel_id,
                             volume_id = %volume.id,
@@ -328,6 +323,7 @@ async fn downloading_loop() -> Result<()> {
                             );
                         }
                     }
+                    _ => {}
                 }
             }
 
@@ -456,5 +452,41 @@ async fn downloading_loop() -> Result<()> {
         }
 
         tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+    }
+}
+
+fn resolve_volume_download_status(chapter_statuses: &[i32]) -> Option<i32> {
+    if chapter_statuses.contains(&0) {
+        None
+    } else if chapter_statuses.contains(&2) {
+        Some(2)
+    } else if chapter_statuses.iter().all(|&status| status == 1) {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_volume_download_status;
+
+    #[test]
+    fn volume_status_waits_while_any_chapter_is_pending() {
+        assert_eq!(resolve_volume_download_status(&[1, 0]), None);
+        assert_eq!(resolve_volume_download_status(&[2, 0]), None);
+    }
+
+    #[test]
+    fn volume_status_marks_failure_when_no_pending_and_any_failed() {
+        assert_eq!(resolve_volume_download_status(&[1, 2]), Some(2));
+        assert_eq!(resolve_volume_download_status(&[2, 2]), Some(2));
+    }
+
+    #[test]
+    fn volume_status_marks_success_only_when_all_succeeded() {
+        assert_eq!(resolve_volume_download_status(&[1, 1]), Some(1));
+        assert_eq!(resolve_volume_download_status(&[]), Some(1));
+        assert_eq!(resolve_volume_download_status(&[1, 3]), None);
     }
 }

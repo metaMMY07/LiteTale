@@ -228,11 +228,6 @@ fn random_user_agent() -> String {
     random_android_ua()
 }
 
-const ANDROID_VERSIONS: &[&str] = &[
-    "4.4", "5.0", "5.1", "6.0", "7.0", "7.1", "8.0", "8.1", "9", "10", "11", "12", "12.1", "13",
-    "14", "15",
-];
-
 // 常见设备名，包括模拟器和主流品牌型号
 const DEVICES: &[&str] = &[
     "Android SDK built for arm64",
@@ -330,7 +325,6 @@ fn random_fire_fox_version() -> String {
 
 fn random_android_ua() -> String {
     let mut rng = rand::rng();
-    let android_version = ANDROID_VERSIONS.choose(&mut rng).unwrap();
     let device = DEVICES.choose(&mut rng).unwrap();
     let build_id = random_build_id();
     let firefox_version = random_fire_fox_version();

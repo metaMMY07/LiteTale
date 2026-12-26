@@ -190,7 +190,7 @@ fn cookie_matches_url(
     domain_matches
         && path_matches(url.path(), cookie_path)
         && (!secure || url.scheme().eq_ignore_ascii_case("https"))
-        && expires.map_or(true, |expires| expires > now)
+        && expires.is_none_or(|expires| expires > now)
 }
 
 fn domain_matches(host: &str, domain: &str) -> bool {

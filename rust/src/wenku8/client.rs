@@ -9,8 +9,8 @@ use regex::Regex;
 use crate::request_policy::{self, RequestPolicy};
 use reqwest::{
     header::{
-        HeaderMap, HeaderName, HeaderValue, ACCEPT, ACCEPT_LANGUAGE, CONNECTION, CONTENT_TYPE,
-        REFERER, USER_AGENT,
+        HeaderMap, HeaderValue, ACCEPT, ACCEPT_LANGUAGE, CONNECTION, CONTENT_TYPE, REFERER,
+        USER_AGENT,
     },
     Client, RequestBuilder, Response,
 };
@@ -43,6 +43,8 @@ struct SearchIndexCache {
 
 static SEARCH_INDEX_CACHE: Lazy<RwLock<Option<SearchIndexCache>>> = Lazy::new(|| RwLock::new(None));
 static SEARCH_INDEX_REFRESH_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
+static ANCHOR_OPEN_TAG_REGEX: Lazy<Regex> = Lazy::new(|| Regex::new("<a[^>]+>").unwrap());
+static REVIEW_REPLY_COUNT_REGEX: Lazy<Regex> = Lazy::new(|| Regex::new(r#"(\d+)/"#).unwrap());
 static AUTH_REQUEST_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
 fn validate_captcha_response(status: u16, content_type: &str, body: &[u8]) -> Result<Vec<u8>> {
@@ -376,8 +378,8 @@ impl Wenku8Client {
         let td_odd_selector = Selector::parse("td.odd").unwrap();
         let td_even_selector = Selector::parse("td.even").unwrap();
         let tr_select = html.select(&tr_selector);
-        for x in tr_select.into_iter() {
-            let odd_select = x.select(&td_odd_selector).into_iter().next();
+        for x in tr_select {
+            let odd_select = x.select(&td_odd_selector).next();
             let even_select = x.select(&td_even_selector).next();
             if let Some(odd) = odd_select {
                 if let Some(even) = even_select {
@@ -397,19 +399,19 @@ impl Wenku8Client {
                     } else if title.trim().starts_with("性别：") {
                         user_detail.sex = value.trim().to_string();
                     } else if title.trim().starts_with("Email：") {
-                        user_detail.email = regex::Regex::new("<a[^>]+>")?
+                        user_detail.email = ANCHOR_OPEN_TAG_REGEX
                             .replace(value.trim(), "")
                             .replace("</a>", "")
                             .to_string();
                     } else if title.trim().starts_with("QQ：") {
                         user_detail.qq = value.trim().to_string();
                     } else if title.trim().starts_with("MSN：") {
-                        user_detail.msn = regex::Regex::new("<a[^>]+>")?
+                        user_detail.msn = ANCHOR_OPEN_TAG_REGEX
                             .replace(value.trim(), "")
                             .replace("</a>", "")
                             .to_string();
                     } else if title.trim().starts_with("网站：") {
-                        user_detail.web = regex::Regex::new("<a[^>]+>")?
+                        user_detail.web = ANCHOR_OPEN_TAG_REGEX
                             .replace(value.trim(), "")
                             .replace("</a>", "")
                             .to_string();
@@ -588,7 +590,7 @@ impl Wenku8Client {
 
         if let Some(table) = content.select(&table_selector).nth(2) {
             if let Some(td) = table.select(&td_selector).nth(1) {
-                if let Some(_) = td.select(&span_selector).nth(1) {
+                if td.select(&span_selector).nth(1).is_some() {
                     novel_info.is_animated = true;
                 }
             }
@@ -960,7 +962,7 @@ impl Wenku8Client {
         for page_stats in html.select(&page_stats_selector) {
             let text = page_stats.text().collect::<String>();
             let split = text.split("/").collect::<Vec<&str>>();
-            if let Some(&a) = split.get(0) {
+            if let Some(&a) = split.first() {
                 if let Ok(num) = a.trim().parse::<i32>() {
                     current_page = num;
                 }
@@ -1021,7 +1023,7 @@ impl Wenku8Client {
             if let Some(first_link) = row.select(&link_selector).next() {
                 let href = first_link.value().attr("href").unwrap_or("");
                 if href.contains("/book/") {
-                    let id = href.split('/').last().unwrap_or("").replace(".htm", "");
+                    let id = href.split('/').next_back().unwrap_or("").replace(".htm", "");
                     let title = first_link.text().collect::<String>();
 
                     items.push(BookshelfItem {
@@ -1198,7 +1200,7 @@ impl Wenku8Client {
     }
 
     pub(crate) fn parse_chapter_content(html: &str, page_url: &str) -> Result<String> {
-        let document = Html::parse_document(&html);
+        let document = Html::parse_document(html);
         let content_selector = Selector::parse("#content").unwrap();
         let content = document
             .select(&content_selector)
@@ -1380,7 +1382,7 @@ impl Wenku8Client {
             };
             let Some(aid) = detail_url
                 .split('/')
-                .last()
+                .next_back()
                 .map(|value| value.trim_end_matches(".htm"))
             else {
                 continue;
@@ -1515,7 +1517,9 @@ impl Wenku8Client {
             .map(|entry| entry.cover.clone())
             .collect::<Vec<_>>();
 
-        let max_page = ((matches.len() + SEARCH_FALLBACK_PAGE_SIZE - 1) / SEARCH_FALLBACK_PAGE_SIZE)
+        let max_page = matches
+            .len()
+            .div_ceil(SEARCH_FALLBACK_PAGE_SIZE)
             .max(1) as i32;
         let current_page = page.max(1).min(max_page);
         let start = (current_page as usize - 1) * SEARCH_FALLBACK_PAGE_SIZE;
@@ -1877,7 +1881,7 @@ impl Wenku8Client {
         let params = [
             (
                 "request",
-                base64::prelude::BASE64_STANDARD.encode(format!("action=block&do=sign").as_bytes()),
+                base64::prelude::BASE64_STANDARD.encode("action=block&do=sign".to_string().as_bytes()),
             ),
             ("appver", "1.21".to_string()),
             ("timestamp", chrono::Utc::now().timestamp().to_string()),
@@ -1930,13 +1934,10 @@ impl Wenku8Client {
 
         let mut reviews = Vec::new();
 
-        let table = html.select(&table_selector);
-        for table in table {
-            for tr in table.select(&tr_selector).into_iter().skip(2) {
+        if let Some(table) = html.select(&table_selector).next() {
+            for tr in table.select(&tr_selector).skip(2) {
                 let mut review = Review::default();
-                let tds = tr.select(&td_selector);
-                let mut l = 0;
-                for td in tds {
+                for (l, td) in tr.select(&td_selector).enumerate() {
                     match l {
                         0 => {
                             for a in td.select(&a_selector) {
@@ -1949,9 +1950,8 @@ impl Wenku8Client {
                             }
                         }
                         1 => {
-                            let regex = regex::Regex::new(r#"(\d+)/"#).unwrap();
                             let t = td.inner_html();
-                            if let Some(caps) = regex.captures(t.as_str()) {
+                            if let Some(caps) = REVIEW_REPLY_COUNT_REGEX.captures(t.as_str()) {
                                 if let Some(matched) = caps.get(1) {
                                     if let Ok(i) = matched.as_str().parse() {
                                         review.reply_count = i;
@@ -1974,11 +1974,9 @@ impl Wenku8Client {
                         }
                         _ => {}
                     }
-                    l += 1;
                 }
                 reviews.push(review);
             }
-            break;
         }
 
         let (current_page, max_page) = Self::parse_page_stats(&html)?;
@@ -2338,9 +2336,7 @@ fn home_image_url(image: ElementRef<'_>, base: &reqwest::Url) -> Option<String> 
 
 fn catalog_book_id(href: &str) -> Option<&str> {
     let href = href.trim();
-    let path = if href.starts_with('/') && !href.starts_with("//") {
-        href
-    } else if href.starts_with("book/") {
+    let path = if (href.starts_with('/') && !href.starts_with("//")) || href.starts_with("book/") {
         href
     } else {
         let (origin, path) = href.split_once("/book/")?;
@@ -2425,14 +2421,8 @@ fn decode_gbk(bytes: bytes::Bytes) -> Result<String> {
 }
 
 fn gbk_url_encode(text: &str) -> String {
-    let gbk_bytes = GBK
-        .encode(text)
-        .0
-        .into_iter()
-        .map(|b| *b)
-        .collect::<Vec<u8>>();
     let mut encoded = String::new();
-    for byte in gbk_bytes {
+    for &byte in GBK.encode(text).0.iter() {
         if byte.is_ascii_alphanumeric() || byte == b'_' {
             encoded.push(byte as char);
         } else {
@@ -2440,4 +2430,89 @@ fn gbk_url_encode(text: &str) -> String {
         }
     }
     encoded
+}
+
+#[cfg(test)]
+mod parser_unit_tests {
+    use super::*;
+
+    #[test]
+    fn parse_reviews_extracts_first_table_only_and_parses_reply_count() {
+        let html = r#"
+        <div id="content">
+          <table class="grid">
+            <tr><th colspan="4">header 1</th></tr>
+            <tr><td>title</td><td>reply</td><td>author</td><td>time</td></tr>
+            <tr>
+              <td><a href="/review.php?rid=101">很棒的第一卷</a></td>
+              <td>12/345</td>
+              <td><a href="/user.php?uid=42">读者甲</a></td>
+              <td>2026-12-01<!----> 10:20</td>
+            </tr>
+          </table>
+          <table class="grid">
+            <tr><td>h1</td></tr>
+            <tr><td>h2</td></tr>
+            <tr>
+              <td><a href="/review.php?rid=999">不应被解析的第二表</a></td>
+              <td>9/9</td>
+              <td><a href="/user.php?uid=9">忽略</a></td>
+              <td>2026-12-02</td>
+            </tr>
+          </table>
+          <em id="pagestats">2/5</em>
+        </div>
+        "#;
+        let stats = Wenku8Client::parse_reviews(html).unwrap();
+        assert_eq!(stats.current_page, 2);
+        assert_eq!(stats.max_page, 5);
+        assert_eq!(stats.records.len(), 1);
+        let review = &stats.records[0];
+        assert_eq!(review.rid, "101");
+        assert_eq!(review.content, "很棒的第一卷");
+        assert_eq!(review.reply_count, 12);
+        assert_eq!(review.uid, "42");
+        assert_eq!(review.uname, "读者甲");
+        assert_eq!(review.time, "2026-12-01 10:20");
+    }
+
+    #[test]
+    fn parse_user_detail_strips_anchor_tags_and_nickname_note() {
+        let html = r#"
+        <table>
+          <tr align="left"><td class="odd">用户ID：</td><td class="even">12345</td></tr>
+          <tr align="left"><td class="odd">用户名：</td><td class="even">tester</td></tr>
+          <tr align="left"><td class="odd">昵称：</td><td class="even">小测(留空则用户名做昵称)</td></tr>
+          <tr align="left"><td class="odd">Email：</td><td class="even"><a href="mailto:a@example.com">a@example.com</a></td></tr>
+          <tr align="left"><td class="odd">MSN：</td><td class="even"><a href="https://example.com">msn_user</a></td></tr>
+          <tr align="left"><td class="odd">网站：</td><td class="even"><a href="https://example.org" target="_blank">blog</a></td></tr>
+        </table>
+        "#;
+        let detail = Wenku8Client::parse_user_detail(html).unwrap();
+        assert_eq!(detail.user_id, "12345");
+        assert_eq!(detail.username, "tester");
+        assert_eq!(detail.nickname, "小测");
+        assert_eq!(detail.email, "a@example.com");
+        assert_eq!(detail.msn, "msn_user");
+        assert_eq!(detail.web, "blog");
+    }
+
+    #[test]
+    fn catalog_book_id_validates_relative_and_same_domain_links() {
+        assert_eq!(catalog_book_id("/book/123.htm"), Some("123"));
+        assert_eq!(catalog_book_id("book/456.htm"), Some("456"));
+        assert_eq!(
+            catalog_book_id("https://www.wenku8.net/book/789.htm"),
+            Some("789")
+        );
+        assert_eq!(catalog_book_id("//evil.test/book/123.htm"), None);
+        assert_eq!(catalog_book_id("https://evil.test/book/123.htm"), None);
+        assert_eq!(catalog_book_id("/book/0123.htm"), None);
+        assert_eq!(catalog_book_id("/book/abc.htm"), None);
+    }
+
+    #[test]
+    fn gbk_url_encode_encodes_ascii_and_cjk_bytes() {
+        assert_eq!(gbk_url_encode("a_1 轻"), "a_1%20%C7%E1");
+    }
 }
