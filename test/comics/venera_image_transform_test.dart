@@ -120,4 +120,40 @@ void main() {
       expect(img.decodePng(await last)!.height, 12);
     },
   );
+
+  test('invalid image handles throw FormatException instead of RangeError', () {
+    final plan = VeneraImagePlan(4, 4);
+    expect(
+      () => plan.record({'function': 'getWidth', 'key': -1}),
+      throwsFormatException,
+    );
+    expect(
+      () => plan.record({'function': 'getHeight', 'key': 5}),
+      throwsFormatException,
+    );
+    expect(
+      () => plan.record({
+        'function': 'fillImageAt',
+        'key': 0,
+        'image': -1,
+        'x': 0,
+        'y': 0,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => plan.record({
+        'function': 'fillImageRangeAt',
+        'key': 0,
+        'image': 2,
+        'x': 0,
+        'y': 0,
+        'srcX': 0,
+        'srcY': 0,
+        'width': 1,
+        'height': 1,
+      }),
+      throwsFormatException,
+    );
+  });
 }

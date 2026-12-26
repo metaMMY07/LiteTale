@@ -28,15 +28,16 @@ String readerLanguage(String content, {String? language}) {
         RegExp(r'<!--image-->.*?(?:<!--image-->|$)', dotAll: true),
         '',
       );
-  if (tag == 'ja' ||
-      tag == 'jpn' ||
-      RegExp(r'[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9f]').hasMatch(sample)) {
-    return 'ja';
-  }
-  if (['zh', 'zho', 'chi'].contains(tag)) return 'zh';
+  if (tag == 'ja' || tag == 'jpn') return 'ja';
+  if (const ['zh', 'zho', 'chi'].contains(tag)) return 'zh';
   if (tag == 'en' || tag == 'eng') return 'en';
+  final kana =
+      RegExp(
+        r'[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9f]',
+      ).allMatches(sample).length;
   final latin = RegExp('[A-Za-z]').allMatches(sample).length;
   final han = RegExp(r'[\u3400-\u9fff]').allMatches(sample).length;
+  if (kana > 0 && (han == 0 || kana * 5 >= han)) return 'ja';
   return latin > han * 3 && latin > 0 ? 'en' : 'zh';
 }
 

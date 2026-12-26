@@ -13,9 +13,13 @@ const localDocumentExtensions = [
 const comicArchiveExtensions = ['cbz', 'zip'];
 
 ParsedEpubBook parseLocalDocument(Uint8List bytes, String fileName) {
-  final format = fileName.split('.').last.toLowerCase();
+  final dot = fileName.lastIndexOf('.');
+  if (dot <= 0 || dot == fileName.length - 1) {
+    throw const EpubImportException('不支持此文件格式');
+  }
+  final format = fileName.substring(dot + 1).toLowerCase();
   final digest = sha256.convert(bytes).toString();
-  final name = fileName.substring(0, fileName.lastIndexOf('.')).trim();
+  final name = fileName.substring(0, dot).trim();
   final title = name.isEmpty ? '本地书籍' : name;
   if (comicArchiveExtensions.contains(format)) {
     final archive = _EpubZip(bytes);
@@ -246,7 +250,8 @@ String _decodeLocalText(Uint8List data) {
   }
   if (data.contains(0)) throw const EpubImportException('请选择有效的文本文件');
   try {
-    return utf8.decode(data);
+    final decoded = utf8.decode(data);
+    return decoded.startsWith('\uFEFF') ? decoded.substring(1) : decoded;
   } on FormatException {
     return const GbkCodec().decode(data);
   }

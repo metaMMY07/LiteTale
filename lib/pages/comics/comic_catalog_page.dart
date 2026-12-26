@@ -35,26 +35,36 @@ class _ComicCatalogPageState extends State<ComicCatalogPage> {
     if (progress != null || selected.isEmpty) return;
     final pending = selected.toList();
     errors.clear();
+    var completed = false;
     // Only keep one script and one inspection runtime alive at a time.
-    for (final (i, entry) in pending.indexed) {
-      setState(() => progress = '${i + 1} / ${pending.length}');
-      try {
-        final script = await widget.fetch(entry.url);
+    try {
+      for (final (i, entry) in pending.indexed) {
+        setState(() => progress = '${i + 1} / ${pending.length}');
+        try {
+          final script = await widget.fetch(entry.url);
+          if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+          await widget.registry.importText(script, expectedVeneraKey: entry.key);
+          selected.remove(entry);
+          saved++;
+        } catch (error) {
+          if (!mounted) return;
+          errors[entry] =
+              error is FormatException
+                  ? context.ui(error.message)
+                  : context.ui('导入失败');
+        }
         if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-        await widget.registry.importText(script, expectedVeneraKey: entry.key);
-        selected.remove(entry);
-        saved++;
-      } catch (error) {
-        if (!mounted) return;
-        errors[entry] =
-            error is FormatException
-                ? context.ui(error.message)
-                : context.ui('导入失败');
       }
-      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      completed = true;
+    } finally {
+      if (mounted) setState(() => progress = null);
     }
-    setState(() => progress = null);
-    if (errors.isEmpty) Navigator.pop(context, saved);
+    if (completed &&
+        errors.isEmpty &&
+        mounted &&
+        ModalRoute.of(context)?.isCurrent != false) {
+      Navigator.pop(context, saved);
+    }
   }
 
   @override

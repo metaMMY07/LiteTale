@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/comics/venera/comic_source_registry.dart';
 import 'package:wild/comics/venera/source_catalog.dart';
+import 'package:wild/pages/comics/comic_catalog_page.dart';
 
 void main() {
   final index = Uri.parse(
@@ -76,6 +79,54 @@ void main() {
       final reloaded = ComicSourceRegistry(directory: dir);
       await reloaded.ensureLoaded();
       expect(reloaded.entries.single.identity, 'pixiv_manga');
+    },
+  );
+
+  testWidgets(
+    'leaving ComicCatalogPage mid-import resets progress so controls recover',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('litetale_catalog_ui');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final registry = ComicSourceRegistry(directory: dir);
+      final fetchCompleter = Completer<String>();
+      final entry =
+          VeneraCatalogEntry.parse(index, jsonEncode([record]))!.single;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ComicCatalogPage(
+            entries: [entry],
+            registry: registry,
+            fetch: (_) => fetchCompleter.future,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('包子漫画'));
+      await tester.pump();
+      await tester.tap(find.text('导入 (1)'));
+      await tester.pump();
+      expect(find.text('1 / 1'), findsOneWidget);
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push<void>(
+        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('覆盖页'))),
+      );
+      await tester.pumpAndSettle();
+
+      fetchCompleter.complete('invalid script');
+      await tester.pumpAndSettle();
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / 1'), findsNothing);
+      expect(find.text('导入 (1)'), findsOneWidget);
+      final button = tester.widget<ButtonStyleButton>(
+        find.widgetWithText(TextButton, '导入 (1)'),
+      );
+      expect(button.onPressed, isNotNull);
     },
   );
 }

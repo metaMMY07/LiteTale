@@ -126,6 +126,10 @@ void main() {
       readerLanguage('<!--image-->https://example.net/abc.png<!--image-->中文繁體'),
       'zh',
     );
+    expect(readerLanguage('某科学の超电磁炮'), 'zh');
+    expect(readerLanguage('这是一段很长的中文轻小说正文，中间偶尔出现一个「の」字。'), 'zh');
+    expect(readerLanguage('「こんにちは」', language: 'zh-CN'), 'zh');
+    expect(readerLanguage('いろは'), 'ja');
     expect(readerLanguage('“It’s fine.”', language: 'en_US'), 'en');
     expect(readerFamilyForText('source-coded', 'いろは'), 'source-coded');
     expect(readerFamilyForText('my-font', 'hello'), 'my-font');

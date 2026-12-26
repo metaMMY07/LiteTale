@@ -713,6 +713,7 @@ const messages = <String, (String, String)>{
   "漫画响应超过大小上限": ("Comic data too large", "漫畫響應超過大小上限"),
   "漫画图片": ("Comic image", "漫畫圖片"),
   "漫画源": ("Comic sources", "漫畫源"),
+  "漫画源图片引用无效": ("Invalid comic source image reference", "漫畫源圖片參照無效"),
   "漫画源未返回有效图像或图片过大": ("Invalid or oversized image", "漫畫源未返回有效影象或圖片過大"),
   "漫画源状态已变化，请重新加载": ("Source changed. Reload to continue.", "漫畫源狀態已變化，請重新載入"),
   "漫画脚本已关闭": ("Script stopped", "漫畫指令碼已關閉"),

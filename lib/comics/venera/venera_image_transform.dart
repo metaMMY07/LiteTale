@@ -31,6 +31,9 @@ class VeneraImagePlan {
         y = n('y'),
         w = n('width'),
         h = n('height');
+    if (id < 0 || id >= _sizes.length) {
+      throw const FormatException('漫画源图片引用无效');
+    }
     final (width, height) = _sizes[id];
     if (_commands.length >= 4096) throw const FormatException('漫画源图片操作过多');
     switch (m['function']) {
@@ -62,6 +65,9 @@ class VeneraImagePlan {
       case 'fillImageAt':
       case 'fillImageRangeAt':
         final src = n('image'), sx = n('srcX'), sy = n('srcY');
+        if (src < 0 || src >= _sizes.length) {
+          throw const FormatException('漫画源图片引用无效');
+        }
         final (sw, sh) = _sizes[src];
         final rw = m['width'] == null ? null : w,
             rh = m['height'] == null ? null : h;

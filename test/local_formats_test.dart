@@ -71,6 +71,39 @@ void main() {
       expect((await add('副本.txt', bytes)).id, book.id);
     }
   });
+
+  test('rejects dotless filenames and strips leading UTF-8 BOM cleanly', () async {
+    await expectLater(
+      add('README', utf8.encode('正文')),
+      throwsA(isA<EpubImportException>()),
+    );
+    await expectLater(
+      add('.txt', utf8.encode('正文')),
+      throwsA(isA<EpubImportException>()),
+    );
+    final bom = [0xEF, 0xBB, 0xBF];
+    final txt = await add(
+      '序幕.txt',
+      [...bom, ...utf8.encode('第1章 序幕\n正文内容')],
+    );
+    expect(txt.chapters.single.title, '第1章 序幕');
+    expect(
+      await library.chapter(txt.id, txt.chapterId(0)),
+      isNot(contains('\uFEFF')),
+    );
+    final md = await add('笔记.md', [...bom, ...utf8.encode('# 标题\n正文')]);
+    expect(md.chapters.single.title, '标题');
+    final fb2 = await add(
+      '小说.fb2',
+      [
+        ...bom,
+        ...utf8.encode(
+          '<FictionBook><body><section><title><p>章节</p></title><p>内容</p></section></body></FictionBook>',
+        ),
+      ],
+    );
+    expect(await library.chapter(fb2.id, fb2.chapterId(0)), contains('内容'));
+  });
   test(
     'standalone structured documents keep readable text and discard active elements',
     () async {
