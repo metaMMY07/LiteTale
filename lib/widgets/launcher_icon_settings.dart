@@ -73,7 +73,7 @@ class _LauncherIconSettingsState extends State<LauncherIconSettings> {
                 Semantics(
                   button: true,
                   selected: _selected == entry.key,
-                  label: '${entry.value}应用图标',
+                  label: context.uiFormat('{0}应用图标', [entry.value]),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(20),
                     onTap: _busy ? null : () => _choose(entry.key),

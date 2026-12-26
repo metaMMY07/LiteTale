@@ -938,8 +938,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
             title: Text(context.ui('删除所选项目？')),
             content: Text(
               [
-                if (totalBooks > 0) '所选 $totalBooks 本书将从书架移除。',
-                if (folders.isNotEmpty) '所选文件夹中的书籍会移回书架根目录。',
+                if (totalBooks > 0)
+                  context.uiFormat('所选 {0} 本书将从书架移除。', [totalBooks]),
+                if (folders.isNotEmpty) context.ui('所选文件夹中的书籍会移回书架根目录。'),
               ].join('\n'),
             ),
             actions: [
@@ -992,7 +993,9 @@ class _OrganizedBookshelfPageState extends State<_OrganizedBookshelfPage> {
         () => _selection.removeAll({...removed, ...folders, ...removedComics}),
       );
       final remaining = totalBooks - removed.length - removedComics.length;
-      if (remaining > 0) _message('有 $remaining 本书未能移除，可重试。');
+      if (remaining > 0) {
+        _message(context.uiFormat('有 {0} 本书未能移除，可重试。', [remaining]));
+      }
     });
   }
 
@@ -1489,7 +1492,7 @@ Future<bool> _confirmAndRemoveShelfComic(
     builder:
         (c) => AlertDialog.adaptive(
           title: Text(context.ui('移除收藏')),
-          content: Text('确定从书架移除《${comic.title}》吗？'),
+          content: Text(context.uiFormat('确定从书架移除《{0}》吗？', [comic.title])),
           actions: [
             AppButton.text(
               onPressed: () => Navigator.pop(c, false),
@@ -1567,7 +1570,7 @@ class _ShelfSourcePicker extends StatelessWidget {
               'label': item.value == 'all' ? context.ui('全部书源') : item.label,
             },
         ],
-        semanticsLabel: '书架筛选，当前$selectedLabel',
+        semanticsLabel: context.uiFormat('书架筛选，当前{0}', [selectedLabel]),
         onSelect: onSelected,
       );
       if (compact) return pill;
@@ -1586,7 +1589,7 @@ class _ShelfSourcePicker extends StatelessWidget {
       final colors = Theme.of(context).colorScheme;
       return SizedBox.expand(
         child: Tooltip(
-          message: '切换书源：$selectedLabel',
+          message: context.uiFormat('切换书源：{0}', [selectedLabel]),
           child: AppButton.tonalIcon(
             key: const ValueKey('bookshelf-source-filter-capsule'),
             onPressed: onTap,

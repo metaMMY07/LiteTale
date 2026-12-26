@@ -91,7 +91,7 @@ class ComicBookshelfView extends StatelessWidget {
                             (c) => AlertDialog.adaptive(
                               title: Text(context.ui('移除收藏')),
                               content: Text(
-                                context.uiFormat(context.ui('确定从书架移除《{0}》吗？'), [
+                                context.uiFormat('确定从书架移除《{0}》吗？', [
                                   item.title,
                                 ]),
                               ),
@@ -226,7 +226,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('加载失败: $e'),
+          content: Text(context.uiField('加载失败', e)),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.only(bottom: 16),
@@ -272,7 +272,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('加载失败: $e'),
+          content: Text(context.uiField('加载失败', e)),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.only(bottom: 16),
@@ -311,7 +311,7 @@ class ComicHistoryEntryCard extends StatelessWidget {
                 (dialogContext) => AlertDialog.adaptive(
                   title: Text(context.ui('删除历史记录')),
                   content: Text(
-                    context.uiFormat(context.ui('确定要删除《{0}》的阅读历史吗？'), [
+                    context.uiFormat('确定要删除《{0}》的阅读历史吗？', [
                       entry.comicTitle,
                     ]),
                   ),

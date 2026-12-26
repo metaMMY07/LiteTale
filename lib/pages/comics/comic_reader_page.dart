@@ -192,8 +192,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
             ),
             content: Text(
               saved
-                  ? '已添加第 ${location.pageIndex + 1} 页书签'
-                  : '已移除第 ${location.pageIndex + 1} 页书签',
+                  ? context.uiFormat('已添加第 {0} 页书签', [location.pageIndex + 1])
+                  : context.uiFormat('已移除第 {0} 页书签', [location.pageIndex + 1]),
             ),
             duration: const Duration(seconds: 1),
           ),
@@ -259,8 +259,11 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                       : widget.detail.comic.title;
               final pageLabel =
                   content == null || content.pages.isEmpty
-                      ? '准备中'
-                      : '第 ${state.pageIndex + 1} / ${content.pages.length} 页';
+                      ? context.ui('准备中')
+                      : context.uiFormat('第 {0} / {1} 页', [
+                        state.pageIndex + 1,
+                        content.pages.length,
+                      ]);
               final prevId = _cubit.resolvePrevChapterId();
               final nextId = _cubit.resolveNextChapterId();
 

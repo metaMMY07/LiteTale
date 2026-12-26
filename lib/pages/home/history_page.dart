@@ -268,7 +268,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                 sourceStyle: true,
                                 selected: effectiveValue,
                                 items: menuItems,
-                                semanticsLabel: '切换历史书源，当前$sourceLabel',
+                                semanticsLabel: context.uiFormat('切换历史书源，当前{0}', [sourceLabel]),
                                 onSelect: onSelectSource,
                               ),
                             ),
@@ -276,7 +276,7 @@ class _HistoryPageState extends State<HistoryPage> {
                           : Padding(
                             padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
                             child: Tooltip(
-                              message: '切换书源：$sourceLabel',
+                              message: context.uiFormat('切换书源：{0}', [sourceLabel]),
                               child: AppButton.tonalIcon(
                                 key: const ValueKey('history-source-switch'),
                                 onPressed:
@@ -486,7 +486,7 @@ class _HistoryPageState extends State<HistoryPage> {
         return const CenteredLoadingIndicator();
       }
       if (historyState is HistoryError) {
-        return Center(child: Text('加载失败: ${historyState.message}'));
+        return Center(child: Text(context.uiField('加载失败', historyState.message)));
       }
       final targetSource =
           cubit.localOnly ? SourceId.localEpub : selectedNovelSource!;
@@ -532,7 +532,7 @@ class _HistoryPageState extends State<HistoryPage> {
       return const CenteredLoadingIndicator();
     }
     if (historyState is HistoryError && _allComicHistories.isEmpty) {
-      return Center(child: Text('加载失败: ${historyState.message}'));
+      return Center(child: Text(context.uiField('加载失败', historyState.message)));
     }
     final combined =
         <({int ts, w8.ReadingHistory? novel, AllComicHistoryEntry? comic})>[
@@ -768,7 +768,7 @@ class _HistoryItem extends StatelessWidget {
                 (dialogContext) => AlertDialog.adaptive(
                   title: Text(context.ui('删除历史记录')),
                   content: Text(
-                    context.uiFormat(context.ui('确定要删除《{0}》的阅读历史吗？'), [
+                    context.uiFormat('确定要删除《{0}》的阅读历史吗？', [
                       history.novelName,
                     ]),
                   ),
@@ -794,7 +794,7 @@ class _HistoryItem extends StatelessWidget {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('删除失败: $e'),
+                                content: Text(context.uiField('删除失败', e)),
                                 duration: const Duration(seconds: 2),
                               ),
                             );
@@ -916,7 +916,7 @@ class _HistoryItem extends StatelessWidget {
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('加载失败: $e'),
+                                content: Text(context.uiField('加载失败', e)),
                                 duration: const Duration(seconds: 2),
                                 behavior: SnackBarBehavior.floating,
                                 margin: const EdgeInsets.only(bottom: 16),
@@ -942,7 +942,7 @@ class _HistoryItem extends StatelessWidget {
                                 horizontal: 14,
                                 vertical: 8,
                               ),
-                              semanticsLabel: '继续阅读：$chapterLabel',
+                              semanticsLabel: context.uiField('继续阅读', chapterLabel),
                               onPressed: resumeChapter,
                             ),
                           );

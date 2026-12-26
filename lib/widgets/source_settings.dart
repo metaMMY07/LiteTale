@@ -436,7 +436,7 @@ class SourceSettings extends StatelessWidget {
       useRootNavigator: false,
       builder:
           (dialogContext) => AlertDialog.adaptive(
-            title: Text('${source.label}账号'),
+            title: Text(context.uiFormat('{0}账号', [source.label])),
             actions: [
               AppButton.text(
                 onPressed:

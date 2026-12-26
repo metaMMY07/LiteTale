@@ -70,7 +70,7 @@ Future<BookshelfDestination?> showBookshelfMoveSheet(
   showDragHandle: true,
   builder:
       (sheetContext) => _ShelfSheet(
-        title: context.uiFormat(context.ui('移动 {0} 本书'), [bookCount]),
+        title: context.uiFormat('移动 {0} 本书', [bookCount]),
         body: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -304,7 +304,12 @@ class ComicChapterCommentsPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '$chapterName · 评论${state.total == null ? '' : ' ${state.total}'}',
+                    state.total == null
+                        ? context.uiFormat('{0} · 评论', [chapterName])
+                        : context.uiFormat('{0} · 评论 {1}', [
+                          chapterName,
+                          state.total,
+                        ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium,

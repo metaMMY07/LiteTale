@@ -243,7 +243,7 @@ class _ListeningVoicePanelState extends State<_ListeningVoicePanel> {
             size: 16,
           ),
         AppIconButton(
-          tooltip: '试听 ${voice.name}',
+          tooltip: context.uiFormat('试听 {0}', [voice.name]),
           onPressed:
               _previewing || configure != null ? null : () => _preview(voice),
           icon: Icon(usesAppleGlass ? CupertinoIcons.play : Icons.play_arrow),

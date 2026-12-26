@@ -274,7 +274,11 @@ class _NovelDownloadInfoContent extends StatelessWidget {
                               readingHistory!.novelName,
                             ),
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text('继续阅读 - ${readingHistory!.chapterTitle}'),
+                        label: Text(
+                          context.uiFormat('继续阅读 - {0}', [
+                            readingHistory!.chapterTitle,
+                          ]),
+                        ),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(double.infinity, 52),
                         ),
@@ -288,7 +292,11 @@ class _NovelDownloadInfoContent extends StatelessWidget {
                               readingHistory!.novelName,
                             ),
                         icon: const Icon(Icons.book),
-                        label: Text('继续阅读 - ${readingHistory!.chapterTitle}'),
+                        label: Text(
+                          context.uiFormat('继续阅读 - {0}', [
+                            readingHistory!.chapterTitle,
+                          ]),
+                        ),
                         style: ElevatedButton.styleFrom(
                           minimumSize: const Size(double.infinity, 48),
                         ),
@@ -356,12 +364,12 @@ class _NovelHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '作者：${download.author}',
+                  context.uiField('作者', download.author),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '状态：${download.status}',
+                  context.uiField('状态', download.status),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 if (download.isAnimated)

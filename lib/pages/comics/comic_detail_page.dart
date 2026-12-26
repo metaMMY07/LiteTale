@@ -919,7 +919,11 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                       title:
                           resume == null
                               ? null
-                              : '${resume.chapterName} · 第 ${resume.safePageIndex + 1} / ${resume.pageCount > 0 ? resume.pageCount : 1} 页',
+                              : context.uiFormat('{0} · 第 {1} / {2} 页', [
+                                resume.chapterName,
+                                resume.safePageIndex + 1,
+                                resume.pageCount > 0 ? resume.pageCount : 1,
+                              ]),
                       maxLines: apple ? 1 : 2,
                       style: captionStyle,
                       strutStyle:
@@ -989,7 +993,10 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                         state.downloadStatus.paused
                             ? (state.downloadStatus.pauseMessage ??
                                 context.ui('缓存已暂停'))
-                            : '正在缓存：${state.downloadStatus.completedChapters}/${state.downloadStatus.totalChapters} 话',
+                            : context.uiFormat('正在缓存：{0}/{1} 话', [
+                              state.downloadStatus.completedChapters,
+                              state.downloadStatus.totalChapters,
+                            ]),
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -1035,7 +1042,7 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                       ),
                     ),
                     Text(
-                      '共 $totalCount 话',
+                      context.uiFormat('共 {0} 话', [totalCount]),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -1055,7 +1062,11 @@ class _ComicDetailPageState extends State<ComicDetailPage>
                                 ? null
                                 : () =>
                                     unawaited(_cubit.cacheSelectedChapters()),
-                        child: Text('预加载(${state.selectedChapterIds.length})'),
+                        child: Text(
+                          context.uiFormat('预加载({0})', [
+                            state.selectedChapterIds.length,
+                          ]),
+                        ),
                       ),
                     ] else
                       AppButton.textIcon(
@@ -1529,7 +1540,9 @@ class _ComicDetailsHeader extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  '更新 ${summary.updatedAt}',
+                                  context.uiFormat('更新 {0}', [
+                                    summary.updatedAt,
+                                  ]),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),
@@ -1539,7 +1552,9 @@ class _ComicDetailsHeader extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  '最新 ${summary.lastChapterName}',
+                                  context.uiFormat('最新 {0}', [
+                                    summary.lastChapterName,
+                                  ]),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodySmall?.copyWith(

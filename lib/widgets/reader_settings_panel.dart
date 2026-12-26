@@ -901,7 +901,7 @@ class ReaderSettingRow extends StatelessWidget {
                     if (onValueTap != null)
                       Semantics(
                         button: true,
-                        label: '$title数值，轻点精确输入',
+                        label: context.uiFormat('{0}数值，轻点精确输入', [title]),
                         child: GestureDetector(
                           onTap: onValueTap,
                           behavior: HitTestBehavior.opaque,

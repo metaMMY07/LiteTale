@@ -230,9 +230,9 @@ class _ComicAccountPageState extends State<ComicAccountPage> {
                         controller: _userController,
                         enabled: !_busy,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: '用户名 / 账号',
-                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        decoration: InputDecoration(
+                          labelText: context.ui('用户名 / 账号'),
+                          prefixIcon: const Icon(Icons.person_outline_rounded),
                         ),
                       ),
                       const SizedBox(height: 12),

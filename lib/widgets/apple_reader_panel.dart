@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/theme/ios_page_arrival.dart';
 
 typedef AppleReaderChange =
@@ -204,7 +205,7 @@ class _AppleReaderRouteHostState extends State<_AppleReaderRouteHost> {
         if (!mounted) return;
         ScaffoldMessenger.maybeOf(
           context,
-        )?.showSnackBar(SnackBar(content: Text('无法打开面板：$error')));
+        )?.showSnackBar(SnackBar(content: Text(context.uiField('无法打开面板', error))));
         widget.route.finish(null);
       }
     });

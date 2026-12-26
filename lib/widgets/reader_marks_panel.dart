@@ -796,7 +796,7 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
 
   Widget _markRow(ReaderMark mark) {
     final location = mark.location;
-    final chapter = location.title.isEmpty ? '未命名章节' : location.title;
+    final chapter = location.title.isEmpty ? context.ui('未命名章节') : location.title;
     final pageNumber = widget.pageNumberForMark?.call(mark);
     final savedPage =
         mark.pageNumber ??
@@ -806,9 +806,9 @@ class _ReaderMarksPanelState extends State<_ReaderMarksPanel> {
       if (!mark.isBookmark)
         Text(chapter, maxLines: 2, overflow: TextOverflow.ellipsis),
       if (pageNumber != null)
-        Text('第 $pageNumber 页')
+        Text(context.uiFormat('第 {0} 页', [pageNumber]))
       else if (savedPage != null)
-        Text('保存时第 $savedPage 页'),
+        Text(context.uiFormat('保存时第 {0} 页', [savedPage])),
       if (mark.isBookmark && excerpt.isNotEmpty)
         Text(excerpt, maxLines: 2, overflow: TextOverflow.ellipsis),
       if (mark.note.isNotEmpty)

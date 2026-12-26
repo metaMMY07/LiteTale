@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/widgets/apple_glass_chrome.dart';
 import 'package:wild/widgets/book_card_ink.dart';
@@ -215,7 +216,7 @@ class BookshelfUnreadBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Semantics(
-      label: '未读 $count 章',
+      label: context.uiFormat('未读 {0} 章', [count]),
       excludeSemantics: true,
       child: IgnorePointer(
         child: ClipPath(

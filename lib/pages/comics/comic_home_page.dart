@@ -331,8 +331,9 @@ class _ComicHomePageState extends State<ComicHomePage>
                             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                             child: Semantics(
                               button: true,
-                              label:
-                                  '搜索${widget.repository.config.site.displayName}',
+                              label: context.uiFormat('搜索{0}', [
+                                widget.repository.config.site.displayName,
+                              ]),
                               child: InkWell(
                                 key: const ValueKey(
                                   'comic-discovery-search-bar',
@@ -345,8 +346,9 @@ class _ComicHomePageState extends State<ComicHomePage>
                                     ),
                                 child: IgnorePointer(
                                   child: SearchBar(
-                                    hintText:
-                                        '搜索${widget.repository.config.site.displayName}',
+                                    hintText: context.uiFormat('搜索{0}', [
+                                      widget.repository.config.site.displayName,
+                                    ]),
                                     leading: Icon(
                                       Icons.search_rounded,
                                       color: colors.primary,

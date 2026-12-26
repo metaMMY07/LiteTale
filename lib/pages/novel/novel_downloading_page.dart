@@ -99,7 +99,7 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('下载失败: $e')));
+      ).showSnackBar(SnackBar(content: Text(context.uiField('下载失败', e))));
     }
   }
 
@@ -146,7 +146,9 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            '已选择 ${_selectedChapters.length} 章',
+                            context.uiFormat('已选择 {0} 章', [
+                              _selectedChapters.length,
+                            ]),
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
                         ),
@@ -194,18 +196,21 @@ class _NovelDownloadingPageState extends State<NovelDownloadingPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '作者：${widget.novelInfo.author}',
+                          context.uiField('作者', widget.novelInfo.author),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '状态：${widget.novelInfo.status}',
+                          context.uiField('状态', widget.novelInfo.status),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         if (widget.existsDownload != null) ...[
                           const SizedBox(height: 8),
                           Text(
-                            '已下载：${widget.existsDownload!.novelDownload.downloadChapterCount}/${widget.existsDownload!.novelDownload.chooseChapterCount}章',
+                            context.uiFormat('已下载：{0}/{1}章', [
+                              widget.existsDownload!.novelDownload.downloadChapterCount,
+                              widget.existsDownload!.novelDownload.chooseChapterCount,
+                            ]),
                             style: Theme.of(
                               context,
                             ).textTheme.bodyMedium?.copyWith(

@@ -112,7 +112,7 @@ class NovelInfoPage extends StatelessWidget {
         if (!context.mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('获取下载信息失败: $e')));
+        ).showSnackBar(SnackBar(content: Text(context.uiField('获取下载信息失败', e))));
       }
     }
 
@@ -215,7 +215,7 @@ class _IosNovelInfoScaffold extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '加载失败: ${state.message}',
+                        context.uiField('加载失败', state.message),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 16),

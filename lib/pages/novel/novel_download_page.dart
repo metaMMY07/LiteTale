@@ -60,7 +60,7 @@ class _NovelDownloadContent extends StatelessWidget {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('重置失败: $e'),
+                              content: Text(context.uiField('重置失败', e)),
                               duration: const Duration(seconds: 2),
                             ),
                           );
@@ -96,7 +96,7 @@ class _NovelDownloadContent extends StatelessWidget {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('重置失败: $e'),
+                              content: Text(context.uiField('重置失败', e)),
                               duration: const Duration(seconds: 2),
                             ),
                           );
@@ -229,7 +229,10 @@ class _NovelDownloadContent extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  '${download.downloadChapterCount}/${download.chooseChapterCount} 章节',
+                                  context.uiFormat('{0}/{1} 章节', [
+                                    download.downloadChapterCount,
+                                    download.chooseChapterCount,
+                                  ]),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/l10n/app_strings.dart';
+import 'package:wild/l10n/messages.dart';
 import 'package:wild/settings/settings_page.dart';
 import 'package:wild/settings/settings_preferences.dart';
 import 'package:wild/services/epub/epub_parser.dart';
@@ -42,6 +43,46 @@ void main() {
       'system',
     );
     expect(const AppStrings(AppStrings.english).text('夜明け'), '夜明け');
+  });
+
+  test('messages table keeps placeholder parity, non-empty values, and clean English', () {
+    final placeholder = RegExp(r'\{\d+\}');
+    final cjk = RegExp(r'[\u4e00-\u9fff]');
+    expect(messages, isNotEmpty);
+    for (final entry in messages.entries) {
+      final key = entry.key;
+      final (en, hant) = entry.value;
+      expect(en.trim(), isNotEmpty, reason: 'Empty en for "$key"');
+      expect(hant.trim(), isNotEmpty, reason: 'Empty zh-Hant for "$key"');
+      expect(cjk.hasMatch(en), isFalse, reason: 'CJK leaked into en for "$key": "$en"');
+      final keyPh = placeholder.allMatches(key).map((m) => m[0]).toList()..sort();
+      final enPh = placeholder.allMatches(en).map((m) => m[0]).toList()..sort();
+      final hantPh = placeholder.allMatches(hant).map((m) => m[0]).toList()..sort();
+      expect(enPh, keyPh, reason: 'en placeholders mismatch for "$key"');
+      expect(hantPh, keyPh, reason: 'zh-Hant placeholders mismatch for "$key"');
+    }
+  });
+
+  testWidgets('uiFormat handles out-of-range placeholders and literal braces safely', (tester) async {
+    late BuildContext captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppStrings.locales,
+        locale: AppStrings.english,
+        localizationsDelegates: const [
+          AppStrings.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: Builder(
+          builder: (context) {
+            captured = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(captured.uiFormat('{0} 章', ['{0}']), 'Chapters {0}');
+    expect(captured.uiFormat('prefix {0} {5}', ['A']), 'prefix A {5}');
   });
 
   testWidgets(

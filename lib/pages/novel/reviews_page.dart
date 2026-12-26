@@ -276,7 +276,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                       Text(widget.title, style: theme.textTheme.titleLarge),
                       const SizedBox(height: 4),
                       Text(
-                        '${source.label} · 原站评论',
+                        context.uiFormat('{0} · 原站评论', [source.label]),
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -555,11 +555,13 @@ class _CommentTileState extends State<_CommentTile> {
                     if (widget.onReplies != null)
                       AppButton.text(
                         onPressed: widget.onReplies,
-                        child: Text('查看回复（${comment.replyCount}）'),
+                        child: Text(
+                          context.uiFormat('查看回复（{0}）', [comment.replyCount]),
+                        ),
                       )
                     else if (comment.replyCount > 0 && comment.replies.isEmpty)
                       Text(
-                        '${comment.replyCount} 条原站回复',
+                        context.uiFormat('{0} 条原站回复', [comment.replyCount]),
                         style: theme.textTheme.bodySmall,
                       ),
                   ],
@@ -752,7 +754,10 @@ class _CommentTileState extends State<_CommentTile> {
                   else if (comment.replyCount > 0 && comment.replies.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('${comment.replyCount} 条原站回复', style: muted),
+                      child: Text(
+                        context.uiFormat('{0} 条原站回复', [comment.replyCount]),
+                        style: muted,
+                      ),
                     ),
                 ],
               ],

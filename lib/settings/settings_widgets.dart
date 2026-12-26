@@ -978,10 +978,10 @@ class _NumericSettingDialogState extends State<_NumericSettingDialog> {
         '${widget.max.toStringAsFixed(widget.decimals)}$suffix';
     final stepHint =
         widget.step != null && widget.step! >= 100
-            ? '（按 ${widget.step!.round()} 步进）'
+            ? context.uiFormat('（按 {0} 步进）', [widget.step!.round()])
             : '';
     return AlertDialog.adaptive(
-      title: Text('设置${widget.title}'),
+      title: Text(context.uiFormat('设置{0}', [widget.title])),
       content: Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Column(
@@ -989,7 +989,7 @@ class _NumericSettingDialogState extends State<_NumericSettingDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '允许范围：$range$stepHint',
+              context.uiFormat('允许范围：{0}{1}', [range, stepHint]),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 10),

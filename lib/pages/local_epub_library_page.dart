@@ -164,7 +164,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
         target = await chooseEpubCollection(
           context,
           _organization,
-          title: '导入 ${files.length} 本',
+          title: context.uiFormat('导入 {0} 本', [files.length]),
           initial: _organization.selectedCollection,
           allowUnfiled: true,
         );
@@ -290,7 +290,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
     final target = await chooseEpubCollection(
       context,
       _organization,
-      title: '将 ${bookIds.length} 本加入分类',
+      title: context.uiFormat('将 {0} 本加入分类', [bookIds.length]),
     );
     if (target == null || !mounted) return;
     await _organize(
@@ -339,7 +339,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
       builder:
           (ctx) => AlertDialog.adaptive(
             title: Text(context.ui('移除本地书籍')),
-            content: Text('移除《${book.title}》及其本机阅读记录？原文件会保留。'),
+            content: Text(context.uiFormat('移除《{0}》及其本机阅读记录？原文件会保留。', [book.title])),
             actions: [
               AppButton.text(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -595,12 +595,18 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                           items: [
                             DropdownMenuItem(
                               value: allEpubs,
-                              child: Text('全部 (${all.length})'),
+                              child: Text(
+                                context.uiFormat('全部 ({0})', [all.length]),
+                              ),
                             ),
                             DropdownMenuItem(
                               value: unfiledEpubs,
                               child: Text(
-                                '未分类 (${all.where((b) => _organization.isUnfiled(b.id)).length})',
+                                context.uiFormat('未分类 ({0})', [
+                                  all
+                                      .where((b) => _organization.isUnfiled(b.id))
+                                      .length,
+                                ]),
                               ),
                             ),
                             for (final c in _organization.collections)
@@ -916,7 +922,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
       builder:
           (ctx) => AlertDialog.adaptive(
             title: Text(
-              context.uiFormat(context.ui('移除选中的 {0} 项？'), [ids.length]),
+              context.uiFormat('移除选中的 {0} 项？', [ids.length]),
             ),
             content: Text(context.ui('删除文件夹会保留其中的书。移除书籍会删除本地副本和阅读记录，原文件会保留。')),
             actions: [
@@ -1393,7 +1399,7 @@ class _LocalEpubLibraryPageState extends State<LocalEpubLibraryPage> {
                     ),
                     if (!_selecting)
                       AppPopupMenuButton<String>(
-                        tooltip: '${book.title}的操作',
+                        tooltip: context.uiFormat('{0}的操作', [book.title]),
                         enabled: _canEdit,
                         onSelected: (action) {
                           if (action == 'remove') {

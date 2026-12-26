@@ -306,8 +306,8 @@ class _SearchPageState extends State<SearchPage> {
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                '已查找目录第 ${_results!.currentPage} 页 · ${_results!.records.length} 本匹配\n'
-                '${_results!.currentPage < _results!.maxPage ? '可继续查找后续目录' : '已到目录末页'}',
+                '${context.uiFormat('已查找目录第 {0} 页 · {1} 本匹配', [_results!.currentPage, _results!.records.length])}\n'
+                '${_results!.currentPage < _results!.maxPage ? context.ui('可继续查找后续目录') : context.ui('已到目录末页')}',
                 textAlign: TextAlign.center,
               ),
             ),

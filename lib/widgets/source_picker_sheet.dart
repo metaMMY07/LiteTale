@@ -140,7 +140,9 @@ class _SourceChoices extends StatelessWidget {
                               ),
                               if (uri != null)
                                 AppIconButton(
-                                  tooltip: '${source.label}原站验证',
+                                  tooltip: context.uiFormat('{0}原站验证', [
+                                    source.label,
+                                  ]),
                                   onPressed:
                                       () => openSourceVerification(
                                         context,

@@ -245,7 +245,9 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
                                     child: Text(context.ui('加载更多')),
                                   )
                                   : Text(
-                                    '已显示全部 ${state.items.length} 条结果',
+                                    context.uiFormat('已显示全部 {0} 条结果', [
+                                      state.items.length,
+                                    ]),
                                     style:
                                         Theme.of(context).textTheme.bodySmall,
                                   ),
@@ -262,7 +264,7 @@ class _ComicSearchPageState extends State<ComicSearchPage> {
                   textInputAction: TextInputAction.search,
                   autofocus: true,
                   decoration: InputDecoration(
-                    hintText: context.uiFormat(context.ui('搜索{0}'), [
+                    hintText: context.uiFormat('搜索{0}', [
                       widget.repository.config.site.displayName,
                     ]),
                     prefixIcon: AppIconButton(

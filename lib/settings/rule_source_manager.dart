@@ -440,9 +440,13 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
         previewedSources: previewedSources,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已导入 ${definitions.length} 个书源')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.uiFormat('已导入 {0} 个书源', [definitions.length]),
+          ),
+        ),
+      );
       Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -461,7 +465,10 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              '共 ${widget.items.length} 项，已选 ${selected.length} 项。请选择要保存的书源。',
+              context.uiFormat('共 {0} 项，已选 {1} 项。请选择要保存的书源。', [
+                widget.items.length,
+                selected.length,
+              ]),
             ),
           ),
           for (var index = 0; index < widget.items.length; index++)
@@ -571,7 +578,9 @@ class _RuleImportPreviewPageState extends State<RuleImportPreviewPage> {
                 value: copies.contains(index),
                 isExpanded: true,
                 decoration: InputDecoration(
-                  labelText: '已有版本 ${existing.definition.version}',
+                  labelText: context.uiFormat('已有版本 {0}', [
+                    existing.definition.version,
+                  ]),
                 ),
                 items: [
                   DropdownMenuItem(

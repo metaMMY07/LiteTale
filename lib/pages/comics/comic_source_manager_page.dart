@@ -324,9 +324,13 @@ void installComicSourceIntegration() {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('漫画源打开失败：$e')));
+        ).showSnackBar(
+          SnackBar(content: Text(context.uiField('漫画源打开失败', e))),
+        );
       } else {
-        messenger?.showSnackBar(SnackBar(content: Text('漫画源打开失败：$e')));
+        messenger?.showSnackBar(
+          SnackBar(content: Text(context.uiField('漫画源打开失败', e))),
+        );
       }
       return true;
     }
@@ -1307,11 +1311,15 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
       _clearRemovedComicSourceSelection(source.identity);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已移除「${source.name}」，书架与阅读历史已保留')),
+          SnackBar(
+            content: Text(
+              context.uiFormat('已移除「{0}」，书架与阅读历史已保留', [source.name]),
+            ),
+          ),
         );
       }
     } catch (e) {
-      if (mounted) setState(() => error = '移除失败：$e');
+      if (mounted) setState(() => error = context.uiField('移除失败', e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1484,7 +1492,9 @@ class _ComicSourceManagerPageState extends State<ComicSourceManagerPage> {
 }
 
 Future<bool?> _showConfirmRemoveDialog(BuildContext context, String name) {
-  final content = Text('移除「$name」后，仍保留此漫画源的书架收藏与阅读历史；重新导入后可继续使用。');
+  final content = Text(
+    context.uiFormat('移除「{0}」后，仍保留此漫画源的书架收藏与阅读历史；重新导入后可继续使用。', [name]),
+  );
   if (usesAppleGlass) {
     return showCupertinoDialog<bool>(
       context: context,
@@ -1737,7 +1747,11 @@ class _ImportedComicSourceSettingsPageState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('已移除「${widget.source.entry.name}」，书架与阅读历史已保留'),
+            content: Text(
+              context.uiFormat('已移除「{0}」，书架与阅读历史已保留', [
+                widget.source.entry.name,
+              ]),
+            ),
           ),
         );
         Navigator.maybePop(context);

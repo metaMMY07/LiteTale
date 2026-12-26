@@ -189,7 +189,11 @@ class _LocalEpubCollectionsPageState extends State<LocalEpubCollectionsPage> {
         builder:
             (ctx) => AlertDialog.adaptive(
               title: Text(context.ui('移除分类')),
-              content: Text('移除「${collection.name}」？书籍仍保留在「全部」和其他分类中。'),
+              content: Text(
+                context.uiFormat('移除「{0}」？书籍仍保留在「全部」和其他分类中。', [
+                  collection.name,
+                ]),
+              ),
               actions: [
                 AppButton.text(
                   onPressed: () => Navigator.pop(ctx, false),
@@ -258,10 +262,19 @@ class _LocalEpubCollectionsPageState extends State<LocalEpubCollectionsPage> {
                     leading: const Icon(Icons.folder_outlined),
                     title: Text(store.collections[i].name),
                     subtitle: Text(
-                      '${widget.library.books.where((b) => store.contains(store.collections[i].id, b.id)).length} 本',
+                      context.uiFormat('{0} 本', [
+                        widget.library.books
+                            .where(
+                              (b) =>
+                                  store.contains(store.collections[i].id, b.id),
+                            )
+                            .length,
+                      ]),
                     ),
                     trailing: AppPopupMenuButton<String>(
-                      tooltip: '${store.collections[i].name}的分类操作',
+                      tooltip: context.uiFormat('{0}的分类操作', [
+                        store.collections[i].name,
+                      ]),
                       enabled: enabled,
                       onSelected:
                           (action) => _action(store.collections[i], action),
@@ -375,7 +388,11 @@ class EpubImportPanel extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   if (queue.classificationFailures > 0)
-                    Text('${queue.classificationFailures} 本分类未保存'),
+                    Text(
+                      context.uiFormat('{0} 本分类未保存', [
+                        queue.classificationFailures,
+                      ]),
+                    ),
                 ],
               ),
             ),

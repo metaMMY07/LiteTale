@@ -250,7 +250,7 @@ class AboutPage extends StatelessWidget {
                 const SizedBox(height: 6),
                 Center(
                   child: Text(
-                    '版本 ${AppInfo.version}',
+                    context.uiFormat('版本 {0}', [AppInfo.version]),
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w400,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -273,7 +273,7 @@ class AboutPage extends StatelessWidget {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              '发现新版本 ${info.version}',
+                              context.uiFormat('发现新版本 {0}', [info.version]),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -287,7 +287,7 @@ class AboutPage extends StatelessWidget {
                       child: AppButton.filledIcon(
                         onPressed: () => showUpdatePrompt(context, info),
                         icon: const Icon(Icons.system_update),
-                        label: Text('发现新版本 ${info.version}'),
+                        label: Text(context.uiFormat('发现新版本 {0}', [info.version])),
                       ),
                     ),
                   const SizedBox(height: 10),

@@ -190,7 +190,7 @@ class _StatisticsOverview extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
             child: Text(
-              '统计书源：$sourceName',
+              context.uiField('统计书源', sourceName),
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
@@ -306,7 +306,7 @@ class _StatisticsActivityAndHourlyState
             const SizedBox(height: 14),
             _SectionCard(
               title: context.ui('按书籍查看趋势'),
-              subtitle: '选中日期：${_dateLabel(selectedDate)}',
+              subtitle: context.uiField('选中日期', _dateLabel(selectedDate)),
               child:
                   usesAppleGlass
                       ? IosAccentPillButton(
@@ -483,8 +483,13 @@ class _ActivityHeatmap extends StatelessWidget {
         final monthMarkers = _monthMarkers(startDate, offset, columns);
         final gridWidget = Semantics(
           label:
-              '阅读活动热力图，当前选中 ${_dateLabel(selectedDate)}，阅读 ${_formatDuration(selectedSeconds)}',
-          hint: metrics.scrollable ? '点按日期格切换明细，左右滑动查看近一年记录' : '点按日期格切换明细',
+              context.uiFormat('阅读活动热力图，当前选中 {0}，阅读 {1}', [
+                _dateLabel(selectedDate),
+                _formatDuration(selectedSeconds),
+              ]),
+          hint: context.ui(
+            metrics.scrollable ? '点按日期格切换明细，左右滑动查看近一年记录' : '点按日期格切换明细',
+          ),
           child: SizedBox(
             height: metrics.totalHeight,
             child: SingleChildScrollView(
@@ -799,7 +804,7 @@ class _ReadingStatisticsDetailPageState
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                   child: Text(
-                    '统计书源：$sourceLabel',
+                    context.uiField('统计书源', sourceLabel),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -844,13 +849,15 @@ class _ReadingStatisticsDetailPageState
                 const SizedBox(height: 14),
                 _SectionCard(
                   title: context.ui('时间分布'),
-                  subtitle: '选中日期 · ${_dateLabel(widget.date)}',
+                  subtitle: context.uiFormat('选中日期 · {0}', [
+                    _dateLabel(widget.date),
+                  ]),
                   child: _HourlyChart(values: dayHours),
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
                   title: context.ui('统计摘要'),
-                  subtitle: '$sourceLabel · 本地累积',
+                  subtitle: context.uiFormat('{0} · 本地累积', [sourceLabel]),
                   child: LayoutBuilder(
                     builder:
                         (context, constraints) => _MetricsGrid(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/services/epub/local_epub_comic.dart';
 import 'package:wild/services/epub/local_epub_library.dart';
 import 'package:wild/services/reading_progress.dart';
@@ -62,7 +63,7 @@ Future<bool> tryOpenLocalComic(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('无法打开本地漫画：$error')));
+      ).showSnackBar(SnackBar(content: Text(context.uiField('无法打开本地漫画', error))));
     }
     return true;
   }

@@ -80,7 +80,12 @@ extension InterfaceLanguage on BuildContext {
   // Substitute in a single pass: a title containing "{0}" is literal data.
   String uiFormat(String key, List<Object?> values) => ui(key).replaceAllMapped(
     RegExp(r'\{(\d+)\}'),
-    (match) => values[int.parse(match[1]!)].toString(),
+    (match) {
+      final index = int.parse(match[1]!);
+      return index >= 0 && index < values.length
+          ? values[index].toString()
+          : match[0]!;
+    },
   );
 
   String ui(String key) => AppStrings.of(this).text(key);

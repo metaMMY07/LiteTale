@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:wild/l10n/app_strings.dart';
 import 'package:wild/widgets/book_grid_delegate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wild/src/rust/wenku8/models.dart' as w8;
@@ -26,7 +27,11 @@ class RecommendPage extends StatelessWidget {
               children: [
                 SizedBox(
                   height: MediaQuery.of(context).size.height - 100,
-                  child: Center(child: Text('加载失败 (下拉刷新): ${state.message}')),
+                  child: Center(
+                    child: Text(
+                      context.uiFormat('加载失败 (下拉刷新): {0}', [state.message]),
+                    ),
+                  ),
                 ),
               ],
             ),

@@ -884,7 +884,7 @@ class _BookDetailsViewState extends State<BookDetailsView>
                 ),
                 if (widget.volumes.isNotEmpty)
                   Text(
-                    context.uiFormat(context.ui('{0} 卷 · {1} 章'), [
+                    context.uiFormat('{0} 卷 · {1} 章', [
                       widget.volumes.length,
                       _chapterCount,
                     ]),
@@ -964,7 +964,7 @@ class _BookDetailsViewState extends State<BookDetailsView>
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          context.uiFormat(context.ui('{0} 章'), [
+                          context.uiFormat('{0} 章', [
                             volume.chapters.length,
                           ]),
                           style: Theme.of(context).textTheme.bodySmall
@@ -1719,7 +1719,9 @@ class _BookDetailsHeaderState extends State<BookDetailsHeader> {
                                       Padding(
                                         padding: const EdgeInsets.only(top: 8),
                                         child: Text(
-                                          '更新 ${info!.finUpdate}',
+                                          context.uiFormat('更新 {0}', [
+                                            info!.finUpdate,
+                                          ]),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 color: colors.onSurfaceVariant,
