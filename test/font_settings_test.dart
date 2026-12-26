@@ -381,4 +381,19 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
+
+  test('ImportedFontStore.bytesFor throws FontImportException when file is missing', () async {
+    final dir = Directory.systemTemp.createTempSync('font-missing-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = ImportedFontStore()..initialize(dir.path);
+    final missing = ImportedFont(
+      name: 'missing.ttf',
+      digest: 'b' * 64,
+      extension: 'ttf',
+    );
+    await expectLater(
+      store.bytesFor(missing),
+      throwsA(isA<FontImportException>()),
+    );
+  });
 }

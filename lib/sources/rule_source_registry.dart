@@ -260,13 +260,16 @@ class RuleSourceRegistry extends ChangeNotifier {
   final _origins = <String, String>{};
   Future<void> _writes = Future.value();
   Future<void>? _loading;
+  bool _loaded = false;
   String? warning;
   List<InstalledRuleSource> get entries => List.unmodifiable(_entries.values);
   InstalledRuleSource? operator [](String id) => _entries[id];
   int revision(String id) => _revisions[id] ?? 0;
 
-  Future<void> load({List<Map<String, dynamic>>? builtIns}) =>
-      _loading ??= _load(builtIns);
+  Future<void> load({List<Map<String, dynamic>>? builtIns}) {
+    if (_loaded) return Future<void>.value();
+    return _loading ??= _load(builtIns).whenComplete(() => _loading = null);
+  }
   Future<void> _load(List<Map<String, dynamic>>? builtIns) async {
     final defaults =
         builtIns ??
@@ -343,6 +346,7 @@ class RuleSourceRegistry extends ChangeNotifier {
         () => entry.definition.baseUrl.origin,
       );
     }
+    _loaded = true;
     notifyListeners();
   }
 

@@ -518,6 +518,25 @@ void main() {
         hasLength(3),
       );
     });
+
+    test('load can be retried after an initial failure', () async {
+      final registry = RuleSourceRegistry(
+        read: () async => '',
+        write: (_) async {},
+      );
+      addTearDown(registry.dispose);
+
+      await expectLater(
+        registry.load(builtIns: [{'schema': 'bad-schema'}]),
+        throwsA(isA<RuleSourceException>()),
+      );
+      expect(registry.entries, isEmpty);
+
+      await registry.load(builtIns: [_sourceJson(id: 'recovered-source')]);
+      expect(registry.entries.map((e) => e.definition.id), [
+        'recovered-source',
+      ]);
+    });
   });
 }
 

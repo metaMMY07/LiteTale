@@ -80,6 +80,7 @@ class RecommendCubit extends Cubit<RecommendState> {
   final Future<List<LightNovelShelfBook>> Function(bool forceRefresh)
   _loadShelf;
   int _loadGeneration = 0;
+  int _pagingToken = 0;
   ReadRequest? _readRequest, _moreRequest;
   bool _paging = false;
   final Future<w8.PageStatsNovelCover> Function(SourceId, int) _loadMore;
@@ -118,6 +119,7 @@ class RecommendCubit extends Cubit<RecommendState> {
         source == activeSource.value &&
         revision == sourceRevision.value;
     _paging = true;
+    final token = ++_pagingToken;
     emit(before.more(loading: true));
     try {
       final result = await _loadMore(source, before.page + 1);
@@ -146,7 +148,7 @@ class RecommendCubit extends Cubit<RecommendState> {
     } catch (e) {
       if (current()) emit(before.more(error: '更多书籍加载失败，点击重试', cause: e));
     } finally {
-      if (current()) _paging = false;
+      if (_pagingToken == token) _paging = false;
     }
   }
 
@@ -161,6 +163,8 @@ class RecommendCubit extends Cubit<RecommendState> {
       return false;
     }
     ++_loadGeneration;
+    ++_pagingToken;
+    _paging = false;
     emit(
       RecommendLoaded(List.unmodifiable(blocks), isWenku8WebViewFallback: true),
     );
@@ -176,6 +180,7 @@ class RecommendCubit extends Cubit<RecommendState> {
 
   Future<void> _load({bool forceRefresh = false}) async {
     final generation = ++_loadGeneration;
+    ++_pagingToken;
     _paging = false;
     final source = activeSource.value;
     final revision = sourceRevision.value;
@@ -218,16 +223,17 @@ class RecommendCubit extends Cubit<RecommendState> {
       final books = await shelfBooks;
       if (!current() || books.isEmpty) return;
       final currentState = state;
+      final loaded = currentState is RecommendLoaded ? currentState : null;
       emit(
         RecommendLoaded(
           blocks,
           lightNovelShelfBooks: books,
-          moreBooks:
-              currentState is RecommendLoaded
-                  ? currentState.moreBooks
-                  : const [],
-          page: currentState is RecommendLoaded ? currentState.page : 0,
-          hasMore: currentState is RecommendLoaded && currentState.hasMore,
+          moreBooks: loaded?.moreBooks ?? const [],
+          page: loaded?.page ?? 0,
+          hasMore: loaded?.hasMore ?? false,
+          loadingMore: loaded?.loadingMore ?? false,
+          moreError: loaded?.moreError,
+          moreCause: loaded?.moreCause,
         ),
       );
     } catch (e) {

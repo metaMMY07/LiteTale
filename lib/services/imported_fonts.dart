@@ -189,6 +189,9 @@ class ImportedFontStore {
 
   Future<Uint8List> bytesFor(ImportedFont font) async {
     final file = _file(font);
+    if (!await file.exists()) {
+      throw const FontImportException('已导入的字体文件不可用，请重新导入');
+    }
     if (await file.length() > maxImportedFontBytes) {
       throw const FontImportException('字体文件过大');
     }

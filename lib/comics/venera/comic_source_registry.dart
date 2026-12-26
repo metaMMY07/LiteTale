@@ -97,6 +97,7 @@ class ComicSourceRegistry extends ChangeNotifier {
   final _entries = <ImportedComicSource>[];
   Future<void>? _loading;
   bool _loaded = false;
+  int _tmpSequence = 0;
   Future<void> _writes = Future.value();
   List<ImportedComicSource> get entries => List.unmodifiable(_entries);
   Future<Directory> get directory async =>
@@ -114,15 +115,19 @@ class ComicSourceRegistry extends ChangeNotifier {
       if (await file.exists()) {
         final values = jsonDecode(await file.readAsString());
         if (values is! List) throw const FormatException('漫画源索引格式错误');
+        final parsed = <ImportedComicSource>[];
         for (final value in values.whereType<Map>()) {
           final entry = ImportedComicSource.fromJson(value);
           if (_validKey(entry.key) &&
               {'venera', 'pixiv'}.contains(entry.kind) &&
-              !_entries.any((e) => e.identity == entry.identity)) {
-            _entries.add(entry);
+              !parsed.any((e) => e.identity == entry.identity)) {
+            parsed.add(entry);
           }
         }
-        notifyListeners();
+        _entries
+          ..clear()
+          ..addAll(parsed);
+        if (parsed.isNotEmpty) notifyListeners();
       }
       _loaded = true;
     } finally {
@@ -205,9 +210,9 @@ class ComicSourceRegistry extends ChangeNotifier {
       throw const FormatException('漫画源文件超过 2 MiB');
     }
     final parsed = <ImportedComicSource>[];
-    final trimmed = content.trimLeft();
+    final trimmed = content.trimLeft().replaceFirst('\uFEFF', '');
     if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
-      final value = jsonDecode(content);
+      final value = jsonDecode(trimmed);
       final rules = value is List ? value : [value];
       for (final raw in rules.whereType<Map>()) {
         // This attachment is a Legado bundle, not a Venera JS source. Its
@@ -292,13 +297,32 @@ class ComicSourceRegistry extends ChangeNotifier {
 
   Future<void> _atomic(File target, String text) async {
     final temp = File(
-      '${target.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+      '${target.path}.${DateTime.now().microsecondsSinceEpoch}-${++_tmpSequence}.tmp',
     );
-    await temp.writeAsString(text, flush: true);
-    await temp.rename(target.path);
+    var deletedExisting = false;
+    try {
+      await temp.writeAsString(text, flush: true);
+      try {
+        await temp.rename(target.path);
+      } on FileSystemException {
+        if (await target.exists()) {
+          await target.delete();
+          deletedExisting = true;
+        }
+        await temp.rename(target.path);
+      }
+    } catch (_) {
+      if (!deletedExisting) {
+        try {
+          if (await temp.exists()) await temp.delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   Future<void> remove(ImportedComicSource entry) async {
+    await ensureLoaded();
     final next = _writes.catchError((Object _) {}).then((_) async {
       final revised =
           _entries.where((e) => e.identity != entry.identity).toList();
