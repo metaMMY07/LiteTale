@@ -40,10 +40,9 @@ class EpubPublicationBuilder {
         _resourceSize + bytes.length > 40 * 1024 * 1024) {
       return _urls[target] = null;
     }
-    final extension = target.split('.').last.toLowerCase();
-    if (const {'ttf', 'otf'}.contains(extension)) {
-      bytes = epubBrowserFontBytes(bytes);
-    }
+    final dot = target.lastIndexOf('.');
+    final slash = target.lastIndexOf('/');
+    final extension = dot > slash ? target.substring(dot + 1).toLowerCase() : '';
     if (!const {
       'png',
       'jpg',
@@ -58,6 +57,13 @@ class EpubPublicationBuilder {
       'woff2',
     }.contains(extension)) {
       return _urls[target] = null;
+    }
+    if (const {'ttf', 'otf'}.contains(extension)) {
+      bytes = epubBrowserFontBytes(bytes);
+      if (bytes.length > 20 * 1024 * 1024 ||
+          _resourceSize + bytes.length > 40 * 1024 * 1024) {
+        return _urls[target] = null;
+      }
     }
     final name = '${sha256.convert(bytes)}.$extension';
     if (!resources.containsKey(name)) {
@@ -194,11 +200,14 @@ class EpubPublicationBuilder {
               .firstOrNull
               ?.value;
       if (tag == 'img' || tag == 'image') {
-        final src =
-            node.attributes['src'] ??
-            node.attributes['href'] ??
-            attribute('xlink:href') ??
-            '';
+        final candidates = [
+          node.attributes['src'],
+          node.attributes['href'],
+          attribute('xlink:href'),
+        ];
+        final src = candidates
+            .map((value) => (value ?? '').trim())
+            .firstWhere((value) => value.isNotEmpty, orElse: () => '');
         final url = resource(path, src);
         if (url != null) result.attributes[tag == 'img' ? 'src' : 'href'] = url;
       } else if (tag == 'use') {
@@ -228,7 +237,13 @@ class EpubPublicationBuilder {
         }),
     );
     for (final meta in input.querySelectorAll('meta[name="viewport"]')) {
-      doc.head!.append(meta.clone(true));
+      final content = (meta.attributes['content'] ?? '').trim();
+      if (content.isNotEmpty && content.length <= 512) {
+        doc.head!.append(
+          dom.Element.tag('meta')
+            ..attributes.addAll({'name': 'viewport', 'content': content}),
+        );
+      }
     }
     for (final element in input.querySelectorAll('style, link')) {
       var css = '';

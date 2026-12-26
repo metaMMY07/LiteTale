@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/src/rust/api/wenku8.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
+import 'package:wild/utils/bili_site_dom.dart';
 import 'package:wild/utils/wenku8_read_dom.dart';
 
 const _apiHost = 'https://www.wenku8.net';
@@ -815,4 +816,31 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH);
             ? 'Playwright and Chromium/Edge are optional; configure PLAYWRIGHT_MODULE_PATH and PLAYWRIGHT_EXECUTABLE_PATH to run fixture DOM integration.'
             : null,
   );
+
+  test('chapter extraction script escapes forged markers and trims lazy image attrs', () {
+    final script = wenku8ReadDomExtractionScript(
+      _apiHost,
+      kind: 'chapter',
+      aid: _aid,
+    );
+    expect(script, contains(r".replace(/<!--/g, '＜!--')"));
+    expect(
+      script,
+      contains("(child.getAttribute('src') || '').trim() || (child.getAttribute('data-src') || '').trim()"),
+    );
+
+    final detailScript = wenku8ReadDomExtractionScript(
+      _apiHost,
+      kind: 'detail',
+      aid: _aid,
+    );
+    expect(
+      detailScript,
+      contains("(images[0].getAttribute('src') || '').trim() || (images[0].getAttribute('data-src') || '').trim()"),
+    );
+
+    expect(biliHomeReadyScript, contains("form.getAttribute('action') || ''"));
+    expect(biliDocumentProbeScript, contains('catch (_) {}'));
+    expect(biliSearchProbeScript, contains('catch (_) {\n        continue;\n      }'));
+  });
 }

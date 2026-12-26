@@ -207,7 +207,7 @@ String wenku8ReadDomExtractionScript(
       var cells = rows[2] ? Array.from(rows[2].querySelectorAll('td')) : [];
       var images = Array.from(content.querySelectorAll('img'));
       var image = images.length ? safePageImage(
-        images[0].getAttribute('src') || images[0].getAttribute('data-src') || ''
+        (images[0].getAttribute('src') || '').trim() || (images[0].getAttribute('data-src') || '').trim()
       ) : '';
       var infoCells = tables[2] ? Array.from(tables[2].querySelectorAll('td')) : [];
       var info = infoCells[1] || null;
@@ -265,7 +265,7 @@ String wenku8ReadDomExtractionScript(
     function extractChapter(node, output) {
       Array.from(node.childNodes).forEach(function(child) {
         if (child.nodeType === 3) {
-          output.push((child.nodeValue || '').replace(/\u00a0/g, ' '));
+          output.push((child.nodeValue || '').replace(/\u00a0/g, ' ').replace(/<!--/g, '＜!--'));
           return;
         }
         if (child.nodeType !== 1) return;
@@ -277,8 +277,8 @@ String wenku8ReadDomExtractionScript(
             /(^|[\s_-])(ad|ads|advert|watermark|error|login|navigation)([\s_-]|$)/.test(markers)) return;
         if (tag === 'br') { output.push('\n'); return; }
         if (tag === 'img') {
-          var src = child.getAttribute('src') || child.getAttribute('data-src') || '';
-          var image = chapterImage(src.trim());
+          var src = (child.getAttribute('src') || '').trim() || (child.getAttribute('data-src') || '').trim();
+          var image = chapterImage(src);
           if (image) output.push('\n<!--image-->' + image + '<!--image-->\n');
           return;
         }

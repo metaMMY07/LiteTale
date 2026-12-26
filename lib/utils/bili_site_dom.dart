@@ -12,9 +12,13 @@ const _biliFindSearchField = r'''
     const form = field && field.form;
     if (!form || field.disabled || !['post','get'].includes(form.method.toLowerCase()) ||
         form.querySelector('input[type="password"]')) return null;
-    const action = new URL(form.action, location.href);
-    if (action.origin !== location.origin || action.username || action.password ||
-        action.hash || !['/S6/','/search.html'].includes(action.pathname)) return null;
+    try {
+      const action = new URL(form.getAttribute('action') || '', location.href);
+      if (action.origin !== location.origin || action.username || action.password ||
+          action.hash || !['/S6/','/search.html'].includes(action.pathname)) return null;
+    } catch (_) {
+      return null;
+    }
     return field;
   }
 ''';
@@ -50,8 +54,12 @@ const _biliSearchVerificationGuard = r'''
     const visible = node => node.getClientRects().length > 0 &&
       getComputedStyle(node).visibility === 'visible';
     const form = [...document.forms].find(form => {
-      const action = new URL(form.action, location.href);
-      if (action.origin !== location.origin || form.querySelector('input[type="password"]')) return false;
+      try {
+        const action = new URL(form.getAttribute('action') || '', location.href);
+        if (action.origin !== location.origin || form.querySelector('input[type="password"]')) return false;
+      } catch (_) {
+        return false;
+      }
       const fields = [...form.querySelectorAll('input')].filter(input =>
         !input.disabled && ['text','number','tel','search'].includes(input.type) && visible(input));
       if (!fields.length) return false;
@@ -138,7 +146,9 @@ const biliDocumentProbeScript =
       if (document.readyState==='loading' && nodes.length<100) return JSON.stringify(out);
     }
     if (document.querySelector('.index_tpic_info')) for(const a of document.querySelectorAll('a[href]')) {
-      if (a.querySelector('img') && /\/novel\/[1-9]\d*\.html$/.test(new URL(a.getAttribute('href'),location.href).pathname)) nodes.push(a);
+      try {
+        if (a.querySelector('img') && /\/novel\/[1-9]\d*\.html$/.test(new URL(a.getAttribute('href'),location.href).pathname)) nodes.push(a);
+      } catch (_) {}
     }
   } else if (/\/catalog$/.test(path)) {
     if (document.readyState==='loading') return JSON.stringify(out);
@@ -226,7 +236,12 @@ const biliSearchProbeScript =
   }
   for (const root of (scopes.length ? scopes : [document.body])) {
     for (const a of root.querySelectorAll('a[href]')) {
-      const url = new URL(a.getAttribute('href'),location.href);
+      let url;
+      try {
+        url = new URL(a.getAttribute('href'),location.href);
+      } catch (_) {
+        continue;
+      }
       const m = url.origin === location.origin && url.pathname.match(/^\/novel\/([1-9]\d*)\.html$/);
       if (!m || seen.has(m[1]) || a.closest('#searchHotHistory,#searchPopularWords')) continue;
       const card = a.closest('.bookbox,.rank_d_list,.book-li,.book-item,.module-search-item,tr,li') || a;

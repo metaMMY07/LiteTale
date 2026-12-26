@@ -306,6 +306,7 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
           novelInfo: current.novelInfo,
           volumes: current.volumes,
           readingHistory: history,
+          refreshing: current.refreshing,
         ),
       );
     }
@@ -349,6 +350,7 @@ class NovelInfoCubit extends Cubit<NovelInfoState> {
           novelInfo: currentState.novelInfo,
           volumes: currentState.volumes,
           readingHistory: readingHistory,
+          refreshing: currentState.refreshing,
         ),
       );
     }

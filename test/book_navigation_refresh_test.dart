@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/pages/home/history_cubit.dart';
 import 'package:wild/pages/novel/novel_info_cubit.dart';
+import 'package:wild/services/reading_progress.dart';
 import 'package:wild/sources/book_source.dart';
 import 'package:wild/src/rust/api/wenku8.dart';
 import 'package:wild/src/rust/frb_generated.dart';
@@ -125,6 +126,69 @@ void main() {
       expect(updated.readingHistory?.progressPage, 2);
       expect(updated.novelInfo, same(original.novelInfo));
       expect(updated.volumes, same(original.volumes));
+    },
+  );
+
+  test(
+    'loadHistory and acceptListeningPosition preserve refreshing state',
+    () async {
+      final refreshCompleter = Completer<SourceBookDetail>();
+      var loads = 0;
+      var history = _record('first', page: 0);
+      final detail = const SourceBookDetail(
+        NovelInfo(
+          title: '样本',
+          author: '',
+          status: '',
+          finUpdate: '',
+          imgUrl: '',
+          introduce: '',
+          tags: [],
+          heat: '',
+          trending: '',
+          isAnimated: false,
+        ),
+        [],
+      );
+      final cubit = NovelInfoCubit(
+        '42',
+        loadDetail: ({required aid}) {
+          loads++;
+          return loads == 1 ? Future.value(detail) : refreshCompleter.future;
+        },
+        loadHistory: ({required novelId}) async => history,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      final refreshingFuture = cubit.refreshDetail();
+      expect((cubit.state as NovelInfoLoaded).refreshing, isTrue);
+
+      history = _record('first', page: 3);
+      await cubit.loadHistory();
+      expect((cubit.state as NovelInfoLoaded).refreshing, isTrue);
+      expect((cubit.state as NovelInfoLoaded).readingHistory?.progressPage, 3);
+
+      cubit.acceptListeningPosition(
+        const ReadingProgress(
+          bookId: '42',
+          title: '样本',
+          volumeId: 'v',
+          volumeTitle: '卷',
+          chapterId: 'second',
+          chapterTitle: '第二章',
+          characters: 12,
+          page: 4,
+          cover: '',
+          author: '',
+        ),
+      );
+      expect((cubit.state as NovelInfoLoaded).refreshing, isTrue);
+      expect((cubit.state as NovelInfoLoaded).readingHistory?.chapterId, 'second');
+
+      refreshCompleter.complete(detail);
+      await refreshingFuture;
+      expect((cubit.state as NovelInfoLoaded).refreshing, isFalse);
     },
   );
 }

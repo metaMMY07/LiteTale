@@ -257,4 +257,46 @@ void main() {
       );
     },
   );
+
+  test(
+    'builder rejects dotless extension, falls back past blank img src, and sanitizes viewport meta',
+    () {
+      final files = <String, Uint8List>{
+        'png': epubFixturePng(),
+        'OPS/cover.png': epubFixturePng(),
+      };
+      final builder = EpubPublicationBuilder(
+        resolve: (base, href) {
+          if (href == 'png') return 'png';
+          return Uri.parse(base).resolve(href).path;
+        },
+        read: (path) => files[path],
+      );
+      final result = builder.build(
+        html.parse(
+          '''<html><head>
+            <meta name="viewport" http-equiv="refresh" content="width=device-width, initial-scale=1">
+            <style>.dotless{background:url(png)}</style>
+          </head><body>
+            <img src="   " href="cover.png">
+          </body></html>''',
+        ),
+        'OPS/chapter.xhtml',
+        fixedLayout: false,
+      );
+
+      final doc = html.parse(result.html);
+      final viewport = doc.querySelector('meta[name="viewport"]');
+      expect(viewport, isNotNull);
+      expect(viewport!.attributes['http-equiv'], isNull);
+      expect(viewport.attributes['content'], 'width=device-width, initial-scale=1');
+
+      expect(result.html, contains('url("data:,")'));
+      expect(result.resources, hasLength(1));
+      expect(
+        doc.querySelector('img')!.attributes['src'],
+        startsWith('https://litetale-epub.invalid/resource/'),
+      );
+    },
+  );
 }

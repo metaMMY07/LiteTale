@@ -731,7 +731,13 @@ void main() {
         nextChapterPrefetchPages: 2,
       );
       await cubit.loadChapter();
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      for (var i = 0; i < 100; i++) {
+        if (repo.hasCachedChapter('book-1', 'ch-2') &&
+            requestedUrls.contains('/ch2-1.png')) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
 
       expect(repo.hasCachedChapter('book-1', 'ch-2'), isTrue);
       expect(requestedUrls, contains('/ch2-0.png'));

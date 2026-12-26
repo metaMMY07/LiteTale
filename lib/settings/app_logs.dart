@@ -49,7 +49,9 @@ class AppLogs extends ChangeNotifier {
 
   Future<void> record(String severity, String message) {
     const levels = ['off', 'error', 'info', 'debug'];
-    if (level == 'off' || levels.indexOf(severity) > levels.indexOf(level)) {
+    final severityIndex = levels.indexOf(severity);
+    final levelIndex = levels.indexOf(level);
+    if (levelIndex <= 0 || severityIndex <= 0 || severityIndex > levelIndex) {
       return Future.value();
     }
     if (message.length > 256) return Future.value();
