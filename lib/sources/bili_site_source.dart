@@ -502,7 +502,11 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
         if (redirectCount >= budget.maxRedirects) {
           throw const BiliSiteException('哔哩轻小说重定向次数超限');
         }
-        final target = uri.resolve(location);
+        final parsedLocation = Uri.tryParse(location.trim());
+        if (parsedLocation == null) {
+          throw const BiliSiteException('哔哩轻小说重定向地址无效');
+        }
+        final target = uri.resolveUri(parsedLocation);
         if (!_isSiteUri(target) || !_sameOrigin(uri, target)) {
           throw const BiliSiteException('哔哩轻小说重定向超出本站');
         }
@@ -546,8 +550,8 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
       for (final candidate in card.querySelectorAll('a[href*="/novel/"]')) {
         final rawHref = candidate.attributes['href'];
         if (rawHref == null) continue;
-        final resolved = _resolveSiteHref(rawHref);
-        if (!_isSiteUri(resolved)) continue;
+        final resolved = _tryResolveSiteHref(rawHref);
+        if (resolved == null || !_isSiteUri(resolved)) continue;
         final detailMatch = RegExp(
           r'^/novel/([1-9]\d*)\.html$',
         ).firstMatch(resolved.path);
@@ -569,8 +573,9 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
           card.querySelector('img.book-cover') ?? card.querySelector('img');
       if (image == null) {
         for (final link in document.querySelectorAll('a[href]')) {
-          final linked = _resolveSiteHref(link.attributes['href']!);
-          if (_isSiteUri(linked) &&
+          final linked = _tryResolveSiteHref(link.attributes['href']!);
+          if (linked != null &&
+              _isSiteUri(linked) &&
               linked.path == target.path &&
               link.querySelector('img') != null) {
             image = link.querySelector('img');
@@ -607,8 +612,9 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
     for (final anchor in links) {
       final href = anchor.attributes['href'];
       if (href == null) continue;
-      final uri = Uri.tryParse(href);
-      if (uri == null || !_isSiteUri(_resolveSiteHref(href))) continue;
+      final uri = Uri.tryParse(href.trim());
+      final resolved = _tryResolveSiteHref(href);
+      if (uri == null || resolved == null || !_isSiteUri(resolved)) continue;
       final pageFromHref =
           mode == 'all'
               ? RegExp(_libraryPagePattern).firstMatch(uri.path)
@@ -669,8 +675,8 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
       )) {
         final href = anchor.attributes['href'];
         if (href == null) continue;
-        final uri = Uri.parse(_siteOrigin).resolve(href);
-        if (!_isSiteUri(uri)) continue;
+        final uri = _tryResolveSiteHref(href);
+        if (uri == null || !_isSiteUri(uri)) continue;
         final foreign = RegExp(
           r'^/novel/([1-9]\d*)/(\d+)\.html$',
         ).firstMatch(uri.path);
@@ -707,8 +713,8 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
     for (final anchor in container.querySelectorAll('a[href]')) {
       final href = anchor.attributes['href'];
       if (href == null) continue;
-      final uri = Uri.parse(_siteOrigin).resolve(href);
-      if (!_isSiteUri(uri)) continue;
+      final uri = _tryResolveSiteHref(href);
+      if (uri == null || !_isSiteUri(uri)) continue;
       final match = pattern.firstMatch(uri.path);
       if (match == null) continue;
       if (int.parse(match.group(1)!) != nid) {
@@ -757,8 +763,13 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
     image?.attributes['src'],
   ];
 
-  static Uri _resolveSiteHref(String raw) =>
-      Uri.parse(_siteOrigin).resolve(raw);
+  static Uri? _tryResolveSiteHref(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null) return null;
+    return Uri.parse(_siteOrigin).resolveUri(parsed);
+  }
 
   static String _mobileBookStatus(dom.Element layout) {
     for (final node in layout.querySelectorAll('p.book-meta')) {

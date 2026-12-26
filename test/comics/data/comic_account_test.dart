@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -214,4 +215,71 @@ void main() {
       );
     },
   );
+
+  test('ensureLoaded retries after read failure and logout beats in-flight read', () async {
+    var attempts = 0;
+    final store = _ControlledAccountStore(() async {
+      attempts++;
+      if (attempts == 1) throw StateError('keychain busy');
+      return const ComicAccount(
+        site: ComicSite.copy,
+        token: 'restored-token',
+        userId: '7',
+        username: 'reader',
+      );
+    });
+    final service = ComicAccountService(
+      config: _config,
+      transport: ComicHttpTransport(
+        clientFactory: () => MockClient((_) async => http.Response('', 404)),
+      ),
+      store: store,
+    );
+    await expectLater(service.ensureLoaded(), throwsStateError);
+    final loaded = await service.ensureLoaded();
+    expect(loaded?.token, 'restored-token');
+    expect(attempts, 2);
+
+    // Logout while ensureLoaded() is suspended must not resurrect the old account.
+    final readGate = Completer<ComicAccount?>();
+    final racingStore = _ControlledAccountStore(() => readGate.future);
+    final racing = ComicAccountService(
+      config: _config,
+      transport: ComicHttpTransport(
+        clientFactory: () => MockClient((_) async => http.Response('', 404)),
+      ),
+      store: racingStore,
+    );
+    final loadFuture = racing.ensureLoaded();
+    await racing.logout();
+    readGate.complete(
+      const ComicAccount(
+        site: ComicSite.copy,
+        token: 'stale-token',
+        userId: '9',
+        username: 'old',
+      ),
+    );
+    expect(await loadFuture, isNull);
+    expect(racing.isLoggedIn, isFalse);
+  });
+}
+
+class _ControlledAccountStore implements ComicAccountStore {
+  _ControlledAccountStore(this._onRead);
+  final Future<ComicAccount?> Function() _onRead;
+  ComicAccount? value;
+
+  @override
+  Future<ComicAccount?> read() => _onRead();
+
+  @override
+  Future<void> write(ComicAccount account) async {
+    value = account;
+  }
+
+  @override
+  Future<void> clear() async {
+    value = null;
+  }
 }

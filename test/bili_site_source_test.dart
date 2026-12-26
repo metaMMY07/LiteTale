@@ -600,6 +600,69 @@ void main() {
       expect(requests, 1);
     });
 
+    test('rejects malformed redirect Location header as BiliSiteException', () async {
+      final source = _source(
+        client: MockClient(
+          (_) async => http.Response(
+            '',
+            302,
+            headers: {'location': 'http://[::bad'},
+          ),
+        ),
+      );
+      await expectLater(
+        source.listPage(1),
+        throwsA(
+          isA<BiliSiteException>().having(
+            (e) => e.message,
+            'message',
+            contains('重定向地址无效'),
+          ),
+        ),
+      );
+    });
+
+    test('skips unrelated malformed hrefs when parsing home cards and catalog', () async {
+      final source = _source(
+        client: MockClient((request) async {
+          if (request.url.path == '/') {
+            return _html('''
+              <div class="index_tpic_info">
+                <a href="http://[::bad">坏链接</a>
+                <a href="/novel/2844.html">SeaBed</a>
+                <img src="/cover.jpg">
+              </div>
+            ''');
+          }
+          if (request.url.path == '/novel/2844.html') {
+            return _html('''
+              <div class="book-html-box"><h1 class="book-name">SeaBed</h1></div>
+            ''');
+          }
+          return _html('''
+            <h1 class="book-title">SeaBed</h1>
+            <div id="volume-list">
+              <div class="volume">
+                <h2 class="v-line">第一卷</h2>
+                <a href="http://[::bad">损坏外链</a>
+                <a href="/novel/2844/vol_1.html">卷链</a>
+                <ul class="chapter-list">
+                  <li><a href="http://[::bad">坏章节</a></li>
+                  <li><a href="/novel/2844/101.html">第一章</a></li>
+                </ul>
+              </div>
+            </div>
+          ''');
+        }),
+      );
+      final blocks = await source.discover();
+      expect(blocks.single.list.single.aid, 'bili:2844');
+      final detail = await source.detail('bili:2844');
+      expect(detail.volumes.single.chapters.map((c) => c.cid), [
+        'bili:2844:101',
+      ]);
+    });
+
     test('enforces byte caps even when content-length is absent', () async {
       final source = _source(
         client: MockClient(

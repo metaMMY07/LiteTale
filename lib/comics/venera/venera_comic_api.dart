@@ -346,6 +346,7 @@ class VeneraComicApi extends ComicApi {
       );
     }
     _catalogs[comicId] = chapters;
+    if (_catalogs.length > 24) _catalogs.remove(_catalogs.keys.first);
     final groups = <String, ComicGroup>{};
     for (final c in chapters) {
       groups[c.groupId] = ComicGroup(
@@ -364,11 +365,11 @@ class VeneraComicApi extends ComicApi {
         title: '${info['title'] ?? ''}',
         coverUrl: '${info['cover'] ?? ''}',
         authors: [
-          for (final a in authors as List)
+          for (final a in _asList(authors))
             if ('$a'.isNotEmpty) ComicAuthor(name: '$a'),
         ],
         themes: [
-          for (final t in labels as List)
+          for (final t in _asList(labels))
             ComicTheme(name: '$t', pathWord: '$t'),
         ],
         updatedAt: '${info['updateTime'] ?? ''}',
@@ -378,6 +379,9 @@ class VeneraComicApi extends ComicApi {
     );
   }
 
+  List<dynamic> _asList(dynamic value) =>
+      value is List ? value : (value == null ? const [] : [value]);
+
   @override
   Future<ComicChapterPage> loadChapters(
     String comicId, {
@@ -386,7 +390,14 @@ class VeneraComicApi extends ComicApi {
     int pageSize = 100,
   }) async {
     if (!_catalogs.containsKey(comicId)) await loadDetail(comicId);
-    final all = _catalogs[comicId]!.where((e) => e.groupId == group).toList();
+    final cached = _catalogs[comicId];
+    if (cached == null) {
+      throw const ComicException(
+        '漫画源状态已变化，请重新加载',
+        kind: ComicFailureKind.cancelled,
+      );
+    }
+    final all = cached.where((e) => e.groupId == group).toList();
     return ComicChapterPage(
       items: all.skip(page * pageSize).take(pageSize).toList(),
       total: all.length,
@@ -402,8 +413,19 @@ class VeneraComicApi extends ComicApi {
     String chapterId, {
     bool refresh = false,
   }) async {
-    if (!_catalogs.containsKey(comicId)) await loadDetail(comicId);
-    final chapters = _catalogs[comicId]!;
+    var chapters = _catalogs[comicId];
+    if (refresh ||
+        chapters == null ||
+        !chapters.any((e) => e.id == chapterId)) {
+      await loadDetail(comicId, refresh: refresh);
+      chapters = _catalogs[comicId];
+    }
+    if (chapters == null) {
+      throw const ComicException(
+        '漫画源状态已变化，请重新加载',
+        kind: ComicFailureKind.cancelled,
+      );
+    }
     final index = chapters.indexWhere((e) => e.id == chapterId);
     if (index < 0) throw const ComicException('此漫画源目录中未找到该话');
     final result = await runtime.call('comic.loadEp', [comicId, chapterId]);
@@ -411,19 +433,26 @@ class VeneraComicApi extends ComicApi {
     if (urls is! List || urls.isEmpty) {
       throw const ComicException('此漫画源未返回本话图页');
     }
+    final pages = <ComicImage>[];
+    for (var i = 0; i < urls.length; i++) {
+      final rawUrl = urls[i]?.toString().trim() ?? '';
+      if (rawUrl.isEmpty) {
+        throw const ComicException('此漫画源未返回有效图页地址');
+      }
+      pages.add(
+        ComicImage(
+          site: config.site,
+          comicId: comicId,
+          chapterId: chapterId,
+          index: i,
+          url: rawUrl,
+          headers: {'Referer': '${runtime.baseUrl}/'},
+        ),
+      );
+    }
     return ComicChapterContent(
       chapter: chapters[index],
-      pages: [
-        for (var i = 0; i < urls.length; i++)
-          ComicImage(
-            site: config.site,
-            comicId: comicId,
-            chapterId: chapterId,
-            index: i,
-            url: '${urls[i]}',
-            headers: {'Referer': '${runtime.baseUrl}/'},
-          ),
-      ],
+      pages: pages,
       prevId: index > 0 ? chapters[index - 1].id : '',
       nextId: index + 1 < chapters.length ? chapters[index + 1].id : '',
     );
@@ -437,7 +466,8 @@ class VeneraComicApi extends ComicApi {
     int pageSize = 10,
   }) async {
     if (!supportsChapterComments) throw const ComicException('此漫画源未提供按话评论');
-    final page = offset ~/ pageSize;
+    final safePageSize = pageSize < 1 ? 10 : pageSize;
+    final page = offset < 0 ? 0 : offset ~/ safePageSize;
     final result =
         await runtime.call('comic.loadChapterComments', [
               comicId,

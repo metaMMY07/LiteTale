@@ -24,6 +24,7 @@ class ComicAccountService {
 
   ComicAccount? _account;
   Future<void>? _loaded;
+  bool _isLoaded = false;
   int _generation = 0;
 
   List<Uri> get _allowedOrigins => [config.accountApiUri, config.webUri];
@@ -34,12 +35,16 @@ class ComicAccountService {
   SourceVerificationBroker? get verification => _verification;
 
   Future<ComicAccount?> ensureLoaded() async {
-    await (_loaded ??= _load());
+    if (_isLoaded) return _account;
+    await (_loaded ??= _load().whenComplete(() => _loaded = null));
     return _account;
   }
 
   Future<void> _load() async {
+    final generation = _generation;
     final stored = await _store.read();
+    if (generation != _generation) return;
+    _isLoaded = true;
     if (stored == null || stored.token.trim().isEmpty) return;
     _account = stored;
   }
@@ -203,11 +208,13 @@ class ComicAccountService {
   Future<void> _commit(ComicAccount account) async {
     await _store.write(account);
     _account = account;
+    _isLoaded = true;
     _generation++;
   }
 
   Future<void> logout() async {
     _account = null;
+    _isLoaded = true;
     _generation++;
     await _store.clear();
     _verification?.cancelAll();
