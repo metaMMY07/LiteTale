@@ -64,12 +64,18 @@ class NovelDownloadInfoCubit extends Cubit<NovelDownloadInfoState> {
       }
 
       // 从下载数据构建卷和章节列表
+      final sortedVolumes = [...download.novelDownloadVolume]
+        ..sort((a, b) => a.volumeIdx.compareTo(b.volumeIdx));
       final volumes =
-          download.novelDownloadVolume
+          sortedVolumes
               .map((volume) {
-                final chapters =
+                final rawChapters =
                     download.novelDownloadChapter
                         .where((chapter) => chapter.volumeId == volume.id)
+                        .toList()
+                      ..sort((a, b) => a.chapterIdx.compareTo(b.chapterIdx));
+                final chapters =
+                    rawChapters
                         .map(
                           (chapter) => Chapter(
                             aid: chapter.aid,
@@ -113,7 +119,12 @@ class NovelDownloadInfoCubit extends Cubit<NovelDownloadInfoState> {
     if (isClosed) return;
     final loadGen = _loadGen;
     final histGen = ++_historyGen;
-    final readingHistory = await _loadHistoryById(novelId: novelId);
+    final w8.ReadingHistory? readingHistory;
+    try {
+      readingHistory = await _loadHistoryById(novelId: novelId);
+    } catch (_) {
+      return;
+    }
     if (isClosed || loadGen != _loadGen || histGen != _historyGen) return;
     if (state is NovelDownloadInfoLoaded) {
       final currentState = state as NovelDownloadInfoLoaded;

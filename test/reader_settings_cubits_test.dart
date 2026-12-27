@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/cubits/app_accent_cubit.dart';
 import 'package:wild/cubits/font_settings_cubit.dart';
+import 'package:wild/pages/home/bookshelf_cubit.dart';
 import 'package:wild/pages/novel/auto_scroll_config_cubit.dart';
 import 'package:wild/pages/novel/bottom_bar_height_cubit.dart';
 import 'package:wild/pages/novel/font_size_cubit.dart';
@@ -335,5 +336,112 @@ void main() {
     await cubit.close();
     await cubit.loadDownloads();
     expect(cubit.isClosed, isTrue);
+  });
+
+  test(
+    'NovelDownloadInfoCubit sorts volumes/chapters by index and tolerates loadHistory failure',
+    () async {
+      final download = w8.ExistsDownload(
+        novelDownload: const w8.NovelDownload(
+          novelId: '99',
+          novelName: '排序书',
+          downloadStatus: 1,
+          coverUrl: '',
+          coverDownloadStatus: 1,
+          author: '作者',
+          tags: '',
+          chooseChapterCount: 2,
+          downloadChapterCount: 2,
+          createTime: 0,
+          downloadTime: 0,
+          introduce: '',
+          trending: '',
+          isAnimated: false,
+          finUpdate: '',
+          status: '',
+        ),
+        novelDownloadVolume: const [
+          w8.NovelDownloadVolume(
+            id: 'v2',
+            novelId: '99',
+            volumeIdx: 2,
+            title: '第二卷',
+            downloadStatus: 1,
+            createTime: 0,
+          ),
+          w8.NovelDownloadVolume(
+            id: 'v1',
+            novelId: '99',
+            volumeIdx: 1,
+            title: '第一卷',
+            downloadStatus: 1,
+            createTime: 0,
+          ),
+        ],
+        novelDownloadChapter: const [
+          w8.NovelDownloadChapter(
+            id: 'c2',
+            title: '第二章',
+            url: '',
+            aid: '99',
+            volumeId: 'v1',
+            downloadStatus: 1,
+            totalPicture: 0,
+            chapterIdx: 2,
+          ),
+          w8.NovelDownloadChapter(
+            id: 'c1',
+            title: '第一章',
+            url: '',
+            aid: '99',
+            volumeId: 'v1',
+            downloadStatus: 1,
+            totalPicture: 0,
+            chapterIdx: 1,
+          ),
+          w8.NovelDownloadChapter(
+            id: 'c3',
+            title: '第三章',
+            url: '',
+            aid: '99',
+            volumeId: 'v2',
+            downloadStatus: 1,
+            totalPicture: 0,
+            chapterIdx: 0,
+          ),
+        ],
+      );
+      var failHistory = false;
+      final cubit = NovelDownloadInfoCubit(
+        '99',
+        loadDownload: ({required novelId}) async => download,
+        loadHistoryById: ({required novelId}) async {
+          if (failHistory) throw StateError('db error');
+          return null;
+        },
+        removeDownload: ({required novelId}) async {},
+      );
+      await cubit.load();
+      expect(cubit.volumes.map((v) => v.id), ['v1', 'v2']);
+      expect(cubit.volumes.first.chapters.map((c) => c.cid), ['c1', 'c2']);
+
+      failHistory = true;
+      await cubit.loadHistory();
+      expect(cubit.state, isA<NovelDownloadInfoLoaded>());
+      await cubit.close();
+    },
+  );
+
+  test('closed BookshelfCubit ignores selection and mutation calls safely', () async {
+    final cubit = BookshelfCubit(
+      loadCases: () async => const [],
+      loadLocal: (_) async => const [],
+      loadUnread: (_) async => const {},
+    );
+    await cubit.close();
+    expect(cubit.toggleSelectMode, returnsNormally);
+    expect(() => cubit.toggleBookSelection('b1'), returnsNormally);
+    expect(await cubit.moveWenku8Books({'1'}, from: '0', to: '1'), isEmpty);
+    expect(await cubit.removeShelfBooks({'1'}), isEmpty);
   });
 }

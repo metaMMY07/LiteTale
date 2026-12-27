@@ -482,6 +482,7 @@ class BookshelfCubit extends Cubit<BookshelfState> {
   }
 
   void toggleSelectMode() {
+    if (isClosed) return;
     emit(
       state.copyWith(
         isSelecting: !state.isSelecting,
@@ -492,6 +493,7 @@ class BookshelfCubit extends Cubit<BookshelfState> {
   }
 
   void toggleBookSelection(String bid) {
+    if (isClosed) return;
     final bids = {...state.selectedBids};
     if (!bids.remove(bid)) bids.add(bid);
     emit(state.copyWith(selectedBids: bids, errorMessage: state.errorMessage));
@@ -576,6 +578,7 @@ class BookshelfCubit extends Cubit<BookshelfState> {
     required String to,
     ConfirmWenku8ShelfAction? confirm,
   }) async {
+    if (isClosed) return const {};
     if (from == to || !state.bookcases.any((group) => group.id == to)) {
       return const {};
     }
@@ -610,6 +613,7 @@ class BookshelfCubit extends Cubit<BookshelfState> {
     Set<String> ids, {
     ConfirmWenku8ShelfAction? confirm,
   }) async {
+    if (isClosed) return const {};
     final request = _request, scope = _scope();
     final revision = sourceRevision.value;
     final local = <SourceId, Set<String>>{};
@@ -684,6 +688,7 @@ class BookshelfCubit extends Cubit<BookshelfState> {
   }
 
   void _acceptWenku8Write(Map<String, List<BookcaseItem>> contents) {
+    if (isClosed) return;
     _request++;
     _refresh = null;
     _caseLoads.clear();
@@ -708,8 +713,10 @@ class BookshelfCubit extends Cubit<BookshelfState> {
   }
 
   Future<void> addToBookshelf(String aid) async {
+    if (isClosed) return;
     if (sourceOf(aid) != SourceId.wenku8) {
       await addBookshelf(aid: aid);
+      if (isClosed) return;
       await _reloadLocalBooks();
       return;
     }
@@ -810,6 +817,8 @@ class BookshelfCubit extends Cubit<BookshelfState> {
 
   @override
   Future<void> close() {
+    _request++;
+    _localRequest++;
     organization.dispose();
     return super.close();
   }

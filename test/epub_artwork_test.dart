@@ -360,4 +360,49 @@ void main() {
       }
     },
   );
+
+  test(
+    'renderEpubArtwork preserves format/pdfPages, validates IHDR, and allows deduplicated PNGs',
+    () async {
+      final badPng = Uint8List.fromList(image);
+      badPng[12] = 0x58; // Corrupt 'IHDR' -> 'XHDR'
+
+      final bookWithMeta = ParsedEpubBook(
+        digest: digest,
+        title: '测试',
+        author: '作者',
+        description: '',
+        language: 'zh',
+        subjects: const [],
+        format: 'custom',
+        pdfPages: 7,
+        assets: {name: image},
+        chapters: const [
+          EpubChapterData(
+            title: '封面',
+            href: 'cover.xhtml',
+            content: '标题',
+            artwork: EpubArtworkPage('<html><body>标题</body></html>'),
+          ),
+        ],
+      );
+
+      final badResult = await renderEpubArtwork(
+        bookWithMeta,
+        (_) async => badPng,
+      );
+      expect(badResult.format, 'custom');
+      expect(badResult.pdfPages, 7);
+      expect(badResult.artworkNeedsRetry, isTrue);
+
+      final dupResult = await renderEpubArtwork(
+        bookWithMeta,
+        (_) async => image,
+      );
+      expect(dupResult.format, 'custom');
+      expect(dupResult.pdfPages, 7);
+      expect(dupResult.artworkNeedsRetry, isFalse);
+      expect(dupResult.chapters.single.document?.blocks.single.artworkUrl, url);
+    },
+  );
 }
