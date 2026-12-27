@@ -36,11 +36,18 @@ class VeneraHostPrimitives {
   Object? handleHtmlCallback(Map<String, dynamic> data) {
     switch (data["function"]) {
       case "parse":
-        final size = (data['data'] as String).length * 2;
+        final raw = data['data'];
+        final docKey = data['key'];
+        if (raw is! String) {
+          throw const FormatException('HTML 文档内容必须是字符串');
+        }
+        if (docKey is! int) {
+          throw const FormatException('HTML 文档句柄必须是整数');
+        }
+        final size = raw.length * 2;
         if (size > 32 * 1024 * 1024) {
           throw const FormatException('HTML 文档超过大小上限');
         }
-        final docKey = data['key'];
         _documents.remove(docKey);
         _documentSizes.remove(docKey);
         // Upstream keeps only nine documents. Keep a much larger bounded LRU
@@ -56,7 +63,7 @@ class VeneraHostPrimitives {
           _documentSizes.remove(oldest);
         }
         _documentSizes[docKey] = size;
-        _documents[docKey] = DocumentWrapper.parse(data["data"]);
+        _documents[docKey] = DocumentWrapper.parse(raw);
         return null;
       case "querySelector":
         var key = data["key"];
@@ -157,46 +164,36 @@ class VeneraHostPrimitives {
           var key = data["key"];
           var cipher = ECBBlockCipher(AESEngine());
           cipher.init(isEncode, KeyParameter(key));
-          var offset = 0;
-          var result = Uint8List(value.length);
-          while (offset < value.length) {
-            offset += cipher.processBlock(value, offset, result, offset);
-          }
-          return result;
+          return _processBlockCipher(cipher, value);
         case "aes-cbc":
           var key = data["key"];
           var iv = data["iv"];
           var cipher = CBCBlockCipher(AESEngine());
           cipher.init(isEncode, ParametersWithIV(KeyParameter(key), iv));
-          var offset = 0;
-          var result = Uint8List(value.length);
-          while (offset < value.length) {
-            offset += cipher.processBlock(value, offset, result, offset);
-          }
-          return result;
+          return _processBlockCipher(cipher, value);
         case "aes-cfb":
           var key = data["key"];
           var iv = data["iv"];
           var blockSize = data["blockSize"];
+          if (blockSize is! int || blockSize <= 0 || blockSize > 16) {
+            throw const FormatException('Invalid AES-CFB blockSize');
+          }
           var cipher = CFBBlockCipher(AESEngine(), blockSize);
           cipher.init(isEncode, ParametersWithIV(KeyParameter(key), iv));
-          var offset = 0;
-          var result = Uint8List(value.length);
-          while (offset < value.length) {
-            offset += cipher.processBlock(value, offset, result, offset);
-          }
-          return result;
+          return _processBlockCipher(cipher, value);
         case "aes-ofb":
           var key = data["key"];
+          var iv = data["iv"];
           var blockSize = data["blockSize"];
-          var cipher = OFBBlockCipher(AESEngine(), blockSize);
-          cipher.init(isEncode, KeyParameter(key));
-          var offset = 0;
-          var result = Uint8List(value.length);
-          while (offset < value.length) {
-            offset += cipher.processBlock(value, offset, result, offset);
+          if (blockSize is! int || blockSize <= 0 || blockSize > 16) {
+            throw const FormatException('Invalid AES-OFB blockSize');
           }
-          return result;
+          var cipher = OFBBlockCipher(AESEngine(), blockSize);
+          cipher.init(
+            isEncode,
+            iv != null ? ParametersWithIV(KeyParameter(key), iv) : KeyParameter(key),
+          );
+          return _processBlockCipher(cipher, value);
         case "rsa":
           if (!isEncode) {
             var key = data["key"];
@@ -238,7 +235,29 @@ class VeneraHostPrimitives {
     );
   }
 
+  Uint8List _processBlockCipher(BlockCipher cipher, Uint8List value) {
+    final blockSize = cipher.blockSize;
+    if (blockSize <= 0 || value.length % blockSize != 0) {
+      throw FormatException(
+        'Input length (${value.length}) must be a multiple of block size $blockSize',
+      );
+    }
+    var offset = 0;
+    final result = Uint8List(value.length);
+    while (offset < value.length) {
+      final processed = cipher.processBlock(value, offset, result, offset);
+      if (processed <= 0) {
+        throw const FormatException('Block cipher made no progress');
+      }
+      offset += processed;
+    }
+    return result;
+  }
+
   Uint8List _processInBlocks(AsymmetricBlockCipher engine, Uint8List input) {
+    if (engine.inputBlockSize <= 0 || engine.outputBlockSize <= 0) {
+      throw const FormatException('Invalid RSA block size');
+    }
     final numBlocks =
         input.length ~/ engine.inputBlockSize +
         ((input.length % engine.inputBlockSize != 0) ? 1 : 0);
@@ -275,9 +294,27 @@ class DocumentWrapper {
 
   DocumentWrapper.parse(String doc) : doc = html.parse(doc);
 
+  static const int _maxHandles = 200000;
+
   var elements = <dom.Element>[];
 
   var nodes = <dom.Node>[];
+
+  int _addElement(dom.Element element) {
+    if (elements.length >= _maxHandles) {
+      throw const FormatException('HTML 元素句柄数量超过上限');
+    }
+    elements.add(element);
+    return elements.length - 1;
+  }
+
+  int _addNode(dom.Node node) {
+    if (nodes.length >= _maxHandles) {
+      throw const FormatException('HTML 节点句柄数量超过上限');
+    }
+    nodes.add(node);
+    return nodes.length - 1;
+  }
 
   dom.Element _element(int key) {
     if (key < 0 || key >= elements.length) {
@@ -296,16 +333,14 @@ class DocumentWrapper {
   int? querySelector(String query) {
     var element = doc.querySelector(query);
     if (element == null) return null;
-    elements.add(element);
-    return elements.length - 1;
+    return _addElement(element);
   }
 
   List<int> querySelectorAll(String query) {
     var res = doc.querySelectorAll(query);
     var keys = <int>[];
     for (var element in res) {
-      elements.add(element);
-      keys.add(elements.length - 1);
+      keys.add(_addElement(element));
     }
     return keys;
   }
@@ -327,23 +362,20 @@ class DocumentWrapper {
   int? elementGetParent(int key) {
     var res = _element(key).parent;
     if (res == null) return null;
-    elements.add(res);
-    return elements.length - 1;
+    return _addElement(res);
   }
 
   int? elementQuerySelector(int key, String query) {
     var res = _element(key).querySelector(query);
     if (res == null) return null;
-    elements.add(res);
-    return elements.length - 1;
+    return _addElement(res);
   }
 
   List<int> elementQuerySelectorAll(int key, String query) {
     var res = _element(key).querySelectorAll(query);
     var keys = <int>[];
     for (var element in res) {
-      elements.add(element);
-      keys.add(elements.length - 1);
+      keys.add(_addElement(element));
     }
     return keys;
   }
@@ -352,8 +384,7 @@ class DocumentWrapper {
     var res = _element(key).children;
     var keys = <int>[];
     for (var element in res) {
-      elements.add(element);
-      keys.add(elements.length - 1);
+      keys.add(_addElement(element));
     }
     return keys;
   }
@@ -362,8 +393,7 @@ class DocumentWrapper {
     var res = _element(key).nodes;
     var keys = <int>[];
     for (var node in res) {
-      nodes.add(node);
-      keys.add(nodes.length - 1);
+      keys.add(_addNode(node));
     }
     return keys;
   }
@@ -385,8 +415,7 @@ class DocumentWrapper {
   int? nodeToElement(int key) {
     final node = _node(key);
     if (node is dom.Element) {
-      elements.add(node);
-      return elements.length - 1;
+      return _addElement(node);
     }
     return null;
   }
@@ -406,21 +435,18 @@ class DocumentWrapper {
   int? getElementById(String id) {
     var element = doc.getElementById(id);
     if (element == null) return null;
-    elements.add(element);
-    return elements.length - 1;
+    return _addElement(element);
   }
 
   int? getPreviousSibling(int key) {
     var res = _element(key).previousElementSibling;
     if (res == null) return null;
-    elements.add(res);
-    return elements.length - 1;
+    return _addElement(res);
   }
 
   int? getNextSibling(int key) {
     var res = _element(key).nextElementSibling;
     if (res == null) return null;
-    elements.add(res);
-    return elements.length - 1;
+    return _addElement(res);
   }
 }

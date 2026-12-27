@@ -1139,4 +1139,112 @@ void main() {
       store.dispose();
     },
   );
+
+  test(
+    'account switch mid-load keeps valid disk cache intact and skips stale RAM/disk writes',
+    () async {
+      final readGate = Completer<Uint8List?>();
+      var reads = 0;
+      var writes = 0;
+      var removals = 0;
+      final store = _GatedComicImageStore(
+        onRead: () => readGate.future,
+        onWrite: () => writes++,
+        onRemove: () => removals++,
+      );
+      addTearDown(store.dispose);
+
+      var generation = 0;
+      final netGate = Completer<void>();
+      final client = MockClient((request) async {
+        await netGate.future;
+        return http.Response.bytes(
+          _pngBytes,
+          200,
+          headers: const {'content-type': 'image/png'},
+        );
+      });
+      final images = ComicImageRepository(
+        config: ComicSourceConfig.copy,
+        transport: ComicHttpTransport(clientFactory: () => client),
+        accountGeneration: () => generation,
+        diskCache: store,
+        diskScope: () => 'scope-$generation',
+      );
+      final page = const ComicImage(
+        site: ComicSite.copy,
+        comicId: 'c1',
+        chapterId: 'ch1',
+        index: 0,
+        url: 'https://img.example/0.png',
+      );
+
+      // 1) Disk hit completed after accountGeneration changed: must NOT delete disk entry or populate RAM.
+      final diskLoad = images.load(page);
+      generation = 1;
+      reads++;
+      readGate.complete(_pngBytes);
+      final diskResult = await diskLoad;
+      expect(diskResult.fromCache, isTrue);
+      expect(reads, 1);
+      expect(removals, 0);
+      expect(images.peek(page), isNull);
+
+      // 2) Network load completed after accountGeneration changed: must NOT write disk or RAM.
+      final netLoad = images.load(page);
+      generation = 2;
+      netGate.complete();
+      await netLoad;
+      expect(writes, 0);
+      expect(images.peek(page), isNull);
+    },
+  );
+}
+
+class _GatedComicImageStore extends SourceCacheStore {
+  _GatedComicImageStore({
+    required this.onRead,
+    required this.onWrite,
+    required this.onRemove,
+  });
+
+  final Future<Uint8List?> Function() onRead;
+  final VoidCallback onWrite;
+  final VoidCallback onRemove;
+  var _firstRead = true;
+
+  @override
+  bool get isInitialized => true;
+
+  @override
+  Future<Uint8List?> readComicImage({
+    required String siteId,
+    required String scope,
+    required String imageKey,
+  }) async {
+    if (_firstRead) {
+      _firstRead = false;
+      return onRead();
+    }
+    return null;
+  }
+
+  @override
+  Future<void> writeComicImage({
+    required String siteId,
+    required String scope,
+    required String imageKey,
+    required Uint8List bytes,
+  }) async {
+    onWrite();
+  }
+
+  @override
+  Future<void> removeComicImage({
+    required String siteId,
+    required String scope,
+    required String imageKey,
+  }) async {
+    onRemove();
+  }
 }

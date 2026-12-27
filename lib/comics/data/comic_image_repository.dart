@@ -129,11 +129,13 @@ class ComicImageRepository {
       _cache.invalidate(key);
       if (store != null && store.isInitialized) {
         unawaited(
-          store.removeComicImage(
-            siteId: config.site.id,
-            scope: scope,
-            imageKey: diskKey,
-          ),
+          store
+              .removeComicImage(
+                siteId: config.site.id,
+                scope: scope,
+                imageKey: diskKey,
+              )
+              .catchError((_) {}),
         );
       }
     }
@@ -171,14 +173,16 @@ class ComicImageRepository {
         if (diskBytes != null) {
           final mime =
               diskBytes.length <= maxBytes ? imageMime(diskBytes) : null;
-          if (mime != null && _accountGeneration == gen) {
+          if (mime != null) {
             final value = ComicImageBytes(
               page: page,
               bytes: diskBytes,
               mimeType: mime,
               fromCache: true,
             );
-            if (isCacheStillValid()) _cache.put(key, value);
+            if (_accountGeneration == gen && isCacheStillValid()) {
+              _cache.put(key, value);
+            }
             return value;
           }
           await store.removeComicImage(
@@ -212,7 +216,9 @@ class ComicImageRepository {
           bytes: result.bytes,
         );
       }
-      if (isCacheStillValid()) _cache.put(key, result);
+      if (_accountGeneration == gen && isCacheStillValid()) {
+        _cache.put(key, result);
+      }
       return result;
     });
   }
@@ -339,13 +345,15 @@ class ComicImageRepository {
       headers: response.headers,
       resource: SourceAccessResource.image,
       target: response.finalUri,
-      verificationUri: Uri.parse(
-        config.site == ComicSite.copy
-            ? '${config.webBase}/h5/details/comic/${Uri.encodeComponent(page.comicId)}'
-            : config.site.id == 'pixiv_manga'
-            ? 'https://www.pixiv.net/artworks/${Uri.encodeComponent(page.comicId)}'
-            : config.webBase,
-      ),
+      verificationUri:
+          Uri.tryParse(
+            config.site == ComicSite.copy
+                ? '${config.webBase}/h5/details/comic/${Uri.encodeComponent(page.comicId)}'
+                : config.site.id == 'pixiv_manga'
+                ? 'https://www.pixiv.net/artworks/${Uri.encodeComponent(page.comicId)}'
+                : config.webBase,
+          ) ??
+          response.finalUri,
       body: response.bytes,
       sourceId: config.site.id,
       sourceRevision: config.sourceRevision,
@@ -402,11 +410,13 @@ class ComicImageRepository {
     final store = diskCache;
     if (store != null && store.isInitialized) {
       unawaited(
-        store.removeComicImage(
-          siteId: config.site.id,
-          scope: _resolvedDiskScope,
-          imageKey: _diskImageKey(page),
-        ),
+        store
+            .removeComicImage(
+              siteId: config.site.id,
+              scope: _resolvedDiskScope,
+              imageKey: _diskImageKey(page),
+            )
+            .catchError((_) {}),
       );
     }
   }

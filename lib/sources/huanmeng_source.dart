@@ -720,6 +720,7 @@ bool _privateHost(String raw) {
       .replaceAll('[', '')
       .replaceAll(']', '');
   if (host == 'localhost' ||
+      host.contains('%') ||
       const [
         '.localhost',
         '.local',

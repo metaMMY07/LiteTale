@@ -536,6 +536,7 @@ void main() {
           'http://[::1]/a',
           'http://[::ffff:127.0.0.1]/a',
           'http://[fc00::1]/a',
+          'https://[fe80::1%25eth0.1]/cover.jpg',
           'http://2130706433/a',
           'http://0x7f000001/a',
           'https://user:pass@cdn.example/a',

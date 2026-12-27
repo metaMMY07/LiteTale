@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/comics/domain/comic_models.dart';
@@ -230,6 +231,98 @@ void main() {
         'function': 'node_text',
         'doc': 1,
         'key': 99,
+      }),
+      throwsFormatException,
+    );
+  });
+
+  test('VeneraHostPrimitives validates parse inputs, block ciphers, and aes-ofb IV', () {
+    final host = VeneraHostPrimitives();
+    expect(
+      () => host.handleHtmlCallback({'function': 'parse', 'key': 'bad', 'data': '<p/>'}),
+      throwsFormatException,
+    );
+    expect(
+      () => host.handleHtmlCallback({'function': 'parse', 'key': 1, 'data': 123}),
+      throwsFormatException,
+    );
+
+    final key = Uint8List.fromList(List.generate(16, (i) => i + 1));
+    final iv1 = Uint8List.fromList(List.generate(16, (i) => i + 10));
+    final iv2 = Uint8List.fromList(List.generate(16, (i) => i + 20));
+    final plain = Uint8List.fromList(List.generate(16, (i) => i * 3));
+
+    final enc1 =
+        host.convert({
+              'type': 'aes-ofb',
+              'isEncode': true,
+              'key': key,
+              'iv': iv1,
+              'blockSize': 16,
+              'value': plain,
+            })
+            as Uint8List;
+    final enc2 =
+        host.convert({
+              'type': 'aes-ofb',
+              'isEncode': true,
+              'key': key,
+              'iv': iv2,
+              'blockSize': 16,
+              'value': plain,
+            })
+            as Uint8List;
+    expect(enc1, isNot(equals(enc2)));
+    final dec1 =
+        host.convert({
+              'type': 'aes-ofb',
+              'isEncode': false,
+              'key': key,
+              'iv': iv1,
+              'blockSize': 16,
+              'value': enc1,
+            })
+            as Uint8List;
+    expect(dec1, equals(plain));
+
+    expect(
+      () => host.convert({
+        'type': 'aes-ecb',
+        'isEncode': true,
+        'key': key,
+        'value': Uint8List(10),
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => host.convert({
+        'type': 'aes-cbc',
+        'isEncode': true,
+        'key': key,
+        'iv': iv1,
+        'value': Uint8List(10),
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => host.convert({
+        'type': 'aes-cfb',
+        'isEncode': true,
+        'key': key,
+        'iv': iv1,
+        'blockSize': 0,
+        'value': plain,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => host.convert({
+        'type': 'aes-ofb',
+        'isEncode': true,
+        'key': key,
+        'iv': iv1,
+        'blockSize': 0,
+        'value': plain,
       }),
       throwsFormatException,
     );

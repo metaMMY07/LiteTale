@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/services/epub/epub_import_queue.dart';
@@ -406,5 +407,71 @@ void main() {
       expect(restarted.book(id), isNotNull);
     },
     timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'rejects malformed organization snapshots and no-ops removeBooks when absent',
+    () async {
+      final col = await store.createCollection('系列');
+      final firstSlot = await slot(0).exists() ? 0 : 1;
+      final otherSlot = firstSlot == 0 ? 1 : 0;
+      final snapshotBefore = await slot(firstSlot).readAsString();
+      final decodedBefore = jsonDecode(snapshotBefore) as Map<String, dynamic>;
+      final genBefore = decodedBefore['generation'] as int;
+
+      // Removing a book that is not in the collection should not bump generation.
+      await store.removeBooks(col.id, [bookId(1)]);
+      final afterNoop = jsonDecode(await slot(firstSlot).readAsString()) as Map<String, dynamic>;
+      expect(afterNoop['generation'], genBefore);
+
+      // Write a newer snapshot with whitespace-colliding collection names.
+      String envelope(int gen, Map<String, Object?> payload) {
+        final text = jsonEncode(payload);
+        final digest = sha256.convert(utf8.encode('$gen:$text')).toString();
+        return jsonEncode({
+          'schema': 1,
+          'generation': gen,
+          'payload': text,
+          'sha256': digest,
+        });
+      }
+
+      final basePayload = jsonDecode(decodedBefore['payload'] as String) as Map<String, Object?>;
+      final dupId = 'c_${'f' * 32}';
+      final badNamePayload = {
+        ...basePayload,
+        'collections': [
+          ...(basePayload['collections'] as List),
+          {'id': dupId, 'name': ' 系列 ', 'createdAt': 1, 'updatedAt': 1},
+        ],
+      };
+      await slot(otherSlot).writeAsString(envelope(genBefore + 1, badNamePayload));
+      await store.retryInitialization();
+      expect(store.isReady, isTrue);
+      expect(store.warning, isNotNull);
+      expect(store.collections.map((c) => c.name), ['系列']);
+
+      // Non-bool comicTypes in newer snapshot is rejected and falls back.
+      final badTypesPayload = {
+        ...basePayload,
+        'comicTypes': {bookId(1): 'yes'},
+      };
+      await slot(otherSlot).writeAsString(envelope(genBefore + 2, badTypesPayload));
+      await store.retryInitialization();
+      expect(store.isReady, isTrue);
+      expect(store.warning, isNotNull);
+
+      // Malformed comicMarks key in newer snapshot is rejected and falls back.
+      final badMarksPayload = {
+        ...basePayload,
+        'comicMarks': {
+          bookId(1): {'01': 10},
+        },
+      };
+      await slot(otherSlot).writeAsString(envelope(genBefore + 3, badMarksPayload));
+      await store.retryInitialization();
+      expect(store.isReady, isTrue);
+      expect(store.warning, isNotNull);
+    },
   );
 }

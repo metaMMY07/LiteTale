@@ -276,6 +276,7 @@ class LocalEpubOrganizationStore extends ChangeNotifier {
     final ids = _checkedIds(books);
     return _serial(() async {
       _requireCollection(id);
+      if (ids.every((book) => !contains(id, book))) return;
       await _commit(
         _data.copy(
           members: {
@@ -478,7 +479,7 @@ class _Data {
     required List<EpubCollection> collections,
     required Map<String, Set<String>> members,
     required Map<String, int> opened,
-    this.orders = const {},
+    Map<String, List<String>> orders = const {},
     Map<String, bool> comicTypes = const {},
     Map<String, Map<int, int>> comicMarks = const {},
     required this.selected,
@@ -486,6 +487,9 @@ class _Data {
   }) : collections = List.unmodifiable(collections),
        members = Map.unmodifiable(
          members.map((k, v) => MapEntry(k, Set<String>.unmodifiable(v))),
+       ),
+       orders = Map.unmodifiable(
+         orders.map((k, v) => MapEntry(k, List<String>.unmodifiable(v))),
        ),
        comicTypes = Map.unmodifiable(comicTypes),
        comicMarks = Map.unmodifiable(
@@ -560,11 +564,20 @@ class _Data {
           c['name'] is! String ||
           c['createdAt'] is! int ||
           c['updatedAt'] is! int ||
-          !ids.add(c['id'] as String) ||
-          !names.add((c['name'] as String).toLowerCase())) {
+          !ids.add(c['id'] as String)) {
         throw const FormatException('collection');
       }
-      final name = LocalEpubOrganizationStore._name(c['name'] as String);
+      final String name;
+      try {
+        name = LocalEpubOrganizationStore._name(c['name'] as String);
+      } on EpubOrganizationException {
+        throw const FormatException('collection');
+      }
+      if (name == '全部' ||
+          name == '未分类' ||
+          !names.add(name.toLowerCase())) {
+        throw const FormatException('collection');
+      }
       collections.add(
         EpubCollection(
           id: c['id'] as String,
@@ -601,28 +614,54 @@ class _Data {
       }
       opened[entry.key as String] = entry.value as int;
     }
-    final types = Map<String, bool>.from(raw['comicTypes'] ?? const {});
-    if (!types.keys.every(_bookId.hasMatch)) {
+    final rawTypes = raw['comicTypes'];
+    if (rawTypes != null && rawTypes is! Map) {
       throw const FormatException('comicTypes');
     }
-    final comicMarks = <String, Map<int, int>>{};
-    for (final entry in ((raw['comicMarks'] ?? const {}) as Map).entries) {
-      if (!_bookId.hasMatch(entry.key as String)) {
-        throw const FormatException('comicMarks');
-      }
-      final pages = <int, int>{};
-      for (final mark in (entry.value as Map).entries) {
-        final page = int.parse(mark.key as String);
-        final timestamp = mark.value as int;
-        if (page < 0 ||
-            page >= 100000 ||
-            timestamp < 0 ||
-            timestamp > 8640000000000000) {
-          throw const FormatException('comic mark');
+    final types = <String, bool>{};
+    if (rawTypes is Map) {
+      for (final entry in rawTypes.entries) {
+        if (entry.key is! String ||
+            !_bookId.hasMatch(entry.key as String) ||
+            entry.value is! bool) {
+          throw const FormatException('comicTypes');
         }
-        pages[page] = timestamp;
+        types[entry.key as String] = entry.value as bool;
       }
-      comicMarks[entry.key as String] = pages;
+    }
+    final rawMarks = raw['comicMarks'];
+    if (rawMarks != null && rawMarks is! Map) {
+      throw const FormatException('comicMarks');
+    }
+    final comicMarks = <String, Map<int, int>>{};
+    var markCount = 0;
+    if (rawMarks is Map) {
+      for (final entry in rawMarks.entries) {
+        if (entry.key is! String ||
+            !_bookId.hasMatch(entry.key as String) ||
+            entry.value is! Map) {
+          throw const FormatException('comicMarks');
+        }
+        final pages = <int, int>{};
+        for (final mark in (entry.value as Map).entries) {
+          if (mark.key is! String ||
+              !RegExp(r'^(?:0|[1-9][0-9]{0,4})$')
+                  .hasMatch(mark.key as String) ||
+              mark.value is! int) {
+            throw const FormatException('comic mark');
+          }
+          if (++markCount > 100000) {
+            throw const FormatException('comic mark count');
+          }
+          final page = int.parse(mark.key as String);
+          final timestamp = mark.value as int;
+          if (timestamp < 0 || timestamp > 8640000000000000) {
+            throw const FormatException('comic mark');
+          }
+          pages[page] = timestamp;
+        }
+        comicMarks[entry.key as String] = pages;
+      }
     }
     final selected = raw['selected'] as String;
     if (selected != allEpubs &&
