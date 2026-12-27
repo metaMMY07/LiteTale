@@ -148,4 +148,95 @@ void main() {
     await ft;
     expect(closeCubit.isClosed, isTrue);
   });
+
+  test('Articlelist, Toplist, and Category stop hasMore when currentPage >= maxPage', () async {
+    PageStatsNovelCover finalPage(String aid) => PageStatsNovelCover(
+      currentPage: 2,
+      maxPage: 2,
+      records: [NovelCover(aid: aid, title: '末页', img: '', detailUrl: '')],
+    );
+
+    final article = ArticlelistCubit(
+      loadArticlelist: ({required fullflag, required page}) async => finalPage('1'),
+    );
+    await article.loadNovels();
+    expect((article.state as ArticlelistLoaded).hasMore, isFalse);
+    await article.close();
+
+    final toplist = ToplistCubit(
+      loadToplist: ({required sort, required page}) async => finalPage('2'),
+    );
+    await toplist.loadNovels();
+    expect((toplist.state as ToplistLoaded).hasMore, isFalse);
+    await toplist.close();
+
+    final category = CategoryCubit(
+      loadTagGroups: () async => const [TagGroup(title: '题材', tags: ['校园'])],
+      loadTagPage: ({required tag, required v, required pageNumber}) async => finalPage('3'),
+    );
+    await category.loadTags();
+    category.selectTag('校园');
+    await Future<void>.delayed(Duration.zero);
+    expect((category.state as CategoryLoaded).hasMore, isFalse);
+    await category.close();
+  });
+
+  test('concurrent non-refresh loadNovels deduplicate while refresh supersedes', () async {
+    final gate = Completer<PageStatsNovelCover>();
+    var calls = 0;
+
+    final article = ArticlelistCubit(
+      loadArticlelist: ({required fullflag, required page}) {
+        calls++;
+        return calls == 1 ? gate.future : Future.value(_page('2', '刷新'));
+      },
+    );
+    final a1 = article.loadNovels();
+    final a2 = article.loadNovels();
+    expect(calls, 1);
+    final a3 = article.loadNovels(refresh: true);
+    gate.complete(_page('1', '旧'));
+    await Future.wait([a1, a2, a3]);
+    expect(calls, 2);
+    expect((article.state as ArticlelistLoaded).novels.map((n) => n.id), ['2']);
+    await article.close();
+
+    final tGate = Completer<PageStatsNovelCover>();
+    var tCalls = 0;
+    final toplist = ToplistCubit(
+      loadToplist: ({required sort, required page}) {
+        tCalls++;
+        return tCalls == 1 ? tGate.future : Future.value(_page('2', '刷新'));
+      },
+    );
+    final t1 = toplist.loadNovels();
+    final t2 = toplist.loadNovels();
+    expect(tCalls, 1);
+    final t3 = toplist.loadNovels(refresh: true);
+    tGate.complete(_page('1', '旧'));
+    await Future.wait([t1, t2, t3]);
+    expect(tCalls, 2);
+    expect((toplist.state as ToplistLoaded).novels.map((n) => n.id), ['2']);
+    await toplist.close();
+
+    final cGate = Completer<PageStatsNovelCover>();
+    var cCalls = 0;
+    final category = CategoryCubit(
+      loadTagGroups: () async => const [TagGroup(title: '题材', tags: ['校园'])],
+      loadTagPage: ({required tag, required v, required pageNumber}) {
+        cCalls++;
+        return cCalls == 1 ? cGate.future : Future.value(_page('2', '刷新'));
+      },
+    );
+    await category.loadTags();
+    category.selectTag('校园');
+    final c1 = category.loadNovels();
+    expect(cCalls, 1);
+    final c2 = category.loadNovels(refresh: true);
+    cGate.complete(_page('1', '旧'));
+    await Future.wait([c1, c2]);
+    expect(cCalls, 2);
+    expect((category.state as CategoryLoaded).novels.map((n) => n.id), ['2']);
+    await category.close();
+  });
 }

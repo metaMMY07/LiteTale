@@ -16,6 +16,8 @@ class ApiHostCubit extends Cubit<String> {
   final Future<String> Function() _read;
   final Future<void> Function(String) _write;
   late final Future<void> initialized;
+  Future<void> _pendingWrite = Future.value();
+  int _revision = 0;
 
   Future<void> _loadApiHost() async {
     try {
@@ -28,20 +30,28 @@ class ApiHostCubit extends Cubit<String> {
 
   Future<void> updateApiHost(String apiHost) async {
     final normalized = normalizeWenku8Host(apiHost);
-    await initialized;
-    try {
-      if ((normalized.isEmpty ? defaultWenku8Host : normalized) != state) {
-        invalidateWenku8ReadingCache();
+    final revision = ++_revision;
+    final next = _pendingWrite.then((_) async {
+      await initialized;
+      if (isClosed || revision != _revision) return;
+      final target = normalized.isEmpty ? defaultWenku8Host : normalized;
+      try {
+        if (target != state) {
+          invalidateWenku8ReadingCache();
+        }
+        await _write(normalized);
+        if (!isClosed && revision == _revision) {
+          emit(target);
+        }
+      } catch (_) {
+        if (!isClosed && revision == _revision) {
+          await _loadApiHost();
+        }
+        rethrow;
       }
-      await _write(normalized);
-      if (!isClosed) {
-        emit(normalized.isEmpty ? defaultWenku8Host : normalized);
-      }
-    } catch (_) {
-      // 如果设置失败，重新加载当前值
-      await _loadApiHost();
-      rethrow;
-    }
+    });
+    _pendingWrite = next.catchError((Object _) {});
+    await next;
   }
 
   Future<void> resetToDefault() async {

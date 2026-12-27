@@ -86,6 +86,7 @@ class CategoryCubit extends Cubit<CategoryState> {
   _loadTagPage;
   int _tagsRequestId = 0;
   int _novelsRequestId = 0;
+  bool _loadingNovels = false;
 
   Future<void> loadTags() async {
     if (isClosed) return;
@@ -121,7 +122,9 @@ class CategoryCubit extends Cubit<CategoryState> {
   }
 
   Future<void> loadNovels({bool refresh = false}) async {
-    if (isClosed || state is! CategoryLoaded) return;
+    if (isClosed || state is! CategoryLoaded || (!refresh && _loadingNovels)) {
+      return;
+    }
     final currentState = state as CategoryLoaded;
 
     if (refresh) {
@@ -131,6 +134,7 @@ class CategoryCubit extends Cubit<CategoryState> {
     if (!currentState.hasMore && !refresh) return;
 
     final requestId = ++_novelsRequestId;
+    _loadingNovels = true;
     try {
       final page = refresh ? 1 : currentState.currentPage;
       final selectedTag = currentState.selectedTag;
@@ -155,7 +159,9 @@ class CategoryCubit extends Cubit<CategoryState> {
         lastChapter: '',
         tags: [],
       )).toList();
-      final hasMore = novels.isNotEmpty;
+      final hasMore =
+          novels.isNotEmpty &&
+          (result.maxPage <= 0 || result.currentPage < result.maxPage);
 
       if (state is CategoryLoaded) {
         final currentState = state as CategoryLoaded;
@@ -170,6 +176,7 @@ class CategoryCubit extends Cubit<CategoryState> {
           novels: novels,
           tagGroups: currentState.tagGroups,
           selectedTag: selectedTag,
+          viewMode: currentState.viewMode,
           currentPage: page + 1,
           hasMore: hasMore,
         ));
@@ -177,6 +184,8 @@ class CategoryCubit extends Cubit<CategoryState> {
     } catch (e) {
       if (isClosed || requestId != _novelsRequestId) return;
       emit(CategoryError(e.toString()));
+    } finally {
+      if (requestId == _novelsRequestId) _loadingNovels = false;
     }
   }
 

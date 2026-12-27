@@ -88,4 +88,43 @@ void main() {
       expect(cubit.state, defaultWenku8Host);
     },
   );
+
+  test(
+    'concurrent updateApiHost calls serialize and close before init skips write',
+    () async {
+      final firstWrite = Completer<void>();
+      final writes = <String>[];
+      final cubit = ApiHostCubit(
+        read: () async => defaultWenku8Host,
+        write: (value) async {
+          writes.add(value);
+          if (writes.length == 1) await firstWrite.future;
+        },
+      );
+      addTearDown(cubit.close);
+      await cubit.initialized;
+
+      final f1 = cubit.updateApiHost('https://a.wenku8.net/');
+      await Future<void>.delayed(Duration.zero);
+      final f2 = cubit.updateApiHost('https://b.wenku8.net/');
+      expect(writes, ['https://a.wenku8.net']);
+
+      firstWrite.complete();
+      await Future.wait([f1, f2]);
+      expect(writes, ['https://a.wenku8.net', 'https://b.wenku8.net']);
+      expect(cubit.state, 'https://b.wenku8.net');
+
+      final initGate = Completer<String>();
+      var closedWrites = 0;
+      final closing = ApiHostCubit(
+        read: () => initGate.future,
+        write: (_) async => closedWrites++,
+      );
+      final pending = closing.updateApiHost('https://c.wenku8.net/');
+      await closing.close();
+      initGate.complete(defaultWenku8Host);
+      await pending;
+      expect(closedWrites, 0);
+    },
+  );
 }

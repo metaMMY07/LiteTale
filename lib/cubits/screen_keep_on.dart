@@ -14,8 +14,8 @@ Future _setKeepScreenOn(bool keepScreenOn) async {
   if (_screenKeepOn == keepScreenOn) {
     return;
   }
+  await setKeepScreenOn(keepScreenOn);
   _screenKeepOn = keepScreenOn;
-  return setKeepScreenOn(keepScreenOn);
 }
 
 bool _keepScreenUpOnReading = false;

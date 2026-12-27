@@ -68,9 +68,10 @@ class ArticlelistCubit extends Cubit<ArticlelistState> {
   })
   _loadArticlelist;
   int _requestId = 0;
+  bool _loading = false;
 
   Future<void> loadNovels({bool refresh = false}) async {
-    if (isClosed) return;
+    if (isClosed || (!refresh && _loading)) return;
     if (state is! ArticlelistLoaded) {
       emit(ArticlelistLoaded(novels: []));
     } else if (refresh) {
@@ -87,6 +88,7 @@ class ArticlelistCubit extends Cubit<ArticlelistState> {
     if (!currentState.hasMore && !refresh) return;
 
     final requestId = ++_requestId;
+    _loading = true;
     try {
       final page = refresh ? 1 : currentState.currentPage;
       final result = await _loadArticlelist(
@@ -102,7 +104,9 @@ class ArticlelistCubit extends Cubit<ArticlelistState> {
         lastChapter: '', // 需要从 novelInfo 获取
         tags: [], // 需要从 novelInfo 获取
       )).toList();
-      final hasMore = novels.isNotEmpty;
+      final hasMore =
+          novels.isNotEmpty &&
+          (result.maxPage <= 0 || result.currentPage < result.maxPage);
 
       if (state is ArticlelistLoaded) {
         final currentState = state as ArticlelistLoaded;
@@ -122,6 +126,8 @@ class ArticlelistCubit extends Cubit<ArticlelistState> {
     } catch (e) {
       if (isClosed || requestId != _requestId) return;
       emit(ArticlelistError(e.toString()));
+    } finally {
+      if (requestId == _requestId) _loading = false;
     }
   }
 } 

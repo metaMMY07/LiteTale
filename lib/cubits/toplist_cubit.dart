@@ -72,6 +72,7 @@ class ToplistCubit extends Cubit<ToplistState> {
   })
   _loadToplist;
   int _requestId = 0;
+  bool _loading = false;
 
   void setSort(String sort) {
     if (isClosed) return;
@@ -90,7 +91,7 @@ class ToplistCubit extends Cubit<ToplistState> {
   }
 
   Future<void> loadNovels({bool refresh = false}) async {
-    if (isClosed) return;
+    if (isClosed || (!refresh && _loading)) return;
     if (state is! ToplistLoaded) {
       emit(ToplistLoaded(novels: []));
     } else if (refresh) {
@@ -107,6 +108,7 @@ class ToplistCubit extends Cubit<ToplistState> {
     if (!currentState.hasMore && !refresh) return;
 
     final requestId = ++_requestId;
+    _loading = true;
     try {
       final page = refresh ? 1 : currentState.currentPage;
       final result = await _loadToplist(
@@ -122,7 +124,9 @@ class ToplistCubit extends Cubit<ToplistState> {
         lastChapter: '', // 需要从 novelInfo 获取
         tags: [], // 需要从 novelInfo 获取
       )).toList();
-      final hasMore = novels.isNotEmpty;
+      final hasMore =
+          novels.isNotEmpty &&
+          (result.maxPage <= 0 || result.currentPage < result.maxPage);
 
       if (state is ToplistLoaded) {
         final currentState = state as ToplistLoaded;
@@ -135,6 +139,7 @@ class ToplistCubit extends Cubit<ToplistState> {
       } else {
         emit(ToplistLoaded(
           novels: novels,
+          sort: currentState.sort,
           currentPage: page + 1,
           hasMore: hasMore,
         ));
@@ -142,6 +147,8 @@ class ToplistCubit extends Cubit<ToplistState> {
     } catch (e) {
       if (isClosed || requestId != _requestId) return;
       emit(ToplistError(e.toString()));
+    } finally {
+      if (requestId == _requestId) _loading = false;
     }
   }
 } 
