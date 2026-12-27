@@ -238,11 +238,12 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
       case 'getPlatform':
         return Platform.operatingSystem;
       case 'delay':
-        return Future<void>.delayed(
-          Duration(
-            milliseconds: ((m['time'] as num?)?.toInt() ?? 0).clamp(0, 60000),
-          ),
-        );
+        final rawTime = m['time'];
+        final ms =
+            rawTime is num && rawTime.isFinite
+                ? rawTime.toInt().clamp(0, 60000)
+                : 0;
+        return Future<void>.delayed(Duration(milliseconds: ms));
       case 'random':
         final min = (m['min'] as num?) ?? 0, max = (m['max'] as num?) ?? 1;
         return randomInRange(min, max, isDouble: m['type'] == 'double', rng: _random);
@@ -388,18 +389,24 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
         _persistCookies();
         return null;
       case 'set':
+        final rawCookies = m['cookies'];
+        if (rawCookies is! List) return null;
         _remember(uri, [
-          for (final c in m['cookies'] as List)
-            Cookie('${c['name']}', '${c['value']}')
-              ..domain = c['domain']?.toString()
-              ..path = c['path']?.toString() ?? '/'
-              ..secure = c['secure'] == true
-              ..httpOnly = c['httpOnly'] == true
-              ..expires =
-                  c['expires'] is String
-                      ? DateTime.tryParse(c['expires'])
-                      : null
-              ..maxAge = (c['max-age'] as num?)?.toInt(),
+          for (final c in rawCookies.whereType<Map>())
+            if (c['name'] != null && '${c['name']}'.trim().isNotEmpty)
+              Cookie('${c['name']}', '${c['value']}')
+                ..domain = c['domain']?.toString()
+                ..path = c['path']?.toString() ?? '/'
+                ..secure = c['secure'] == true
+                ..httpOnly = c['httpOnly'] == true
+                ..expires =
+                    c['expires'] is String
+                        ? DateTime.tryParse(c['expires'])
+                        : null
+                ..maxAge =
+                    c['max-age'] is num && (c['max-age'] as num).isFinite
+                        ? (c['max-age'] as num).toInt()
+                        : null,
         ]);
         return null;
     }
@@ -467,6 +474,7 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
     required bool isDouble,
     Random? rng,
   }) {
+    if (!min.isFinite || !max.isFinite) return isDouble ? 0.0 : 0;
     if (max <= min) return isDouble ? min.toDouble() : min.toInt();
     final n = min + (rng ?? Random()).nextDouble() * (max - min);
     return isDouble ? n : n.toInt();
@@ -592,13 +600,12 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
             request.write(body);
           } else if (body is Uint8List) {
             request.add(body);
-          } else if ((h['Content-Type'] ?? h['content-type'] ?? '').contains(
-            'x-www-form-urlencoded',
-          )) {
+          } else if (body is Map &&
+              (h['content-type'] ?? '').contains('x-www-form-urlencoded')) {
             request.write(
               Uri(
                 queryParameters: {
-                  for (final e in (body as Map).entries)
+                  for (final e in body.entries)
                     '${e.key}': '${e.value}',
                 },
               ).query,
@@ -612,12 +619,18 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
         if (const {301, 302, 303, 307, 308}.contains(response.statusCode) &&
             method == 'GET') {
           final location = response.headers.value('location');
-          await response.listen(null).cancel();
-          if (location == null || redirects == 5) {
+          await response.listen(null).cancel().catchError((Object _) {});
+          final parsedLocation =
+              location == null ? null : Uri.tryParse(location.trim());
+          if (parsedLocation == null || redirects == 5) {
             throw const HttpException('漫画源重定向无效或次数过多');
           }
-          uri = _uri(uri.resolve(location));
+          uri = _uri(uri.resolveUri(parsedLocation));
           continue;
+        }
+        if (response.headers.contentLength > 24 * 1024 * 1024) {
+          await response.listen(null).cancel().catchError((Object _) {});
+          throw const FormatException('漫画源响应超过大小上限');
         }
         final bytes = BytesBuilder(copy: false);
         await for (final chunk in response) {
@@ -719,7 +732,11 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
     var result = bytes;
     final onResponse = config['onResponse'];
     if (onResponse is JSInvokable) {
-      result = await Future<dynamic>.value(onResponse([result])) as Uint8List;
+      final out = await Future<dynamic>.value(onResponse([result]));
+      if (out is! Uint8List) {
+        throw const FormatException('漫画图片处理返回了无效数据');
+      }
+      result = out;
     }
     final code = config['modifyImage'];
     if (code is! String || code.trim().isEmpty) return result;
@@ -746,7 +763,10 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
     final value = evaluate(
       'Promise.resolve(__source.comic?.$method?.(${jsonEncode(url)},${jsonEncode(comicId)},${jsonEncode(chapterId)}) ?? {})',
     );
-    return Map<String, dynamic>.from(await Future<dynamic>.value(value) as Map);
+    final resolved = await Future<dynamic>.value(value);
+    return resolved is Map
+        ? Map<String, dynamic>.from(resolved)
+        : <String, dynamic>{};
   }
 
   void releaseConfig(Map<String, dynamic> config) {
@@ -777,7 +797,8 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
             'headers': {
               if (Uri.tryParse(baseUrl)?.hasScheme == true)
                 'Referer': '${baseUrl.replaceFirst(RegExp(r'/+$'), '')}/',
-              ...Map<String, dynamic>.from((config['headers'] as Map?) ?? {}),
+              if (config['headers'] is Map)
+                ...Map<String, dynamic>.from(config['headers'] as Map),
             },
             'bytes': true,
             'expectImage': true,
@@ -816,9 +837,11 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
     }
     try {
       for (final id in _loadingDialogs.toList()) {
-        await Future<Object?>.value(
-          onUi?.call({'method': 'UI', 'function': 'cancelLoading', 'id': id}),
-        );
+        try {
+          await Future<Object?>.value(
+            onUi?.call({'method': 'UI', 'function': 'cancelLoading', 'id': id}),
+          );
+        } catch (_) {}
       }
       _loadingDialogs.clear();
       await Future.wait(
@@ -826,7 +849,9 @@ return __plain(await f.apply(owner,${jsonEncode(args)}));
           (f) => f.then<void>((_) {}, onError: (Object _, StackTrace __) {}),
         ),
       ).timeout(const Duration(seconds: 2), onTimeout: () => []);
-      await _saving;
+      try {
+        await _saving;
+      } catch (_) {}
     } finally {
       _host.clear();
       _activeImagePlan = null;

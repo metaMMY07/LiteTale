@@ -89,6 +89,7 @@ class SourceCacheStore extends ChangeNotifier {
   int _detailsClearEpoch = 0;
   int _chaptersClearEpoch = 0;
   int _imagesClearEpoch = 0;
+  int _writeSeq = 0;
   String Function(SourceId source) scopeFor = defaultScopeFor;
 
   int get detailsClearEpoch => _detailsClearEpoch;
@@ -501,6 +502,9 @@ class SourceCacheStore extends ChangeNotifier {
         await _purgeDetail(key, expected: meta);
         return null;
       }
+      if (await file.length() > 16 * 1024 * 1024) {
+        throw const FormatException('cache file too large');
+      }
       final raw = jsonDecode(await file.readAsString());
       if (raw is! Map) throw const FormatException('invalid detail cache');
       final detail = _decodeDetail(Map<String, dynamic>.from(raw));
@@ -572,6 +576,9 @@ class SourceCacheStore extends ChangeNotifier {
       if (!await file.exists()) {
         await _purgeDetail(key, expected: meta);
         return null;
+      }
+      if (await file.length() > 16 * 1024 * 1024) {
+        throw const FormatException('cache file too large');
       }
       final raw = jsonDecode(await file.readAsString());
       if (raw is! Map) {
@@ -796,6 +803,9 @@ class SourceCacheStore extends ChangeNotifier {
         await _purgeChapter(key, expected: meta);
         return null;
       }
+      if (await file.length() > 16 * 1024 * 1024) {
+        throw const FormatException('cache file too large');
+      }
       final raw = jsonDecode(await file.readAsString());
       if (raw is! Map || raw['v'] != 1 || raw['content'] is! String) {
         throw const FormatException('invalid chapter cache');
@@ -879,6 +889,9 @@ class SourceCacheStore extends ChangeNotifier {
       if (!await file.exists()) {
         await _purgeChapter(key, expected: meta);
         return null;
+      }
+      if (await file.length() > 16 * 1024 * 1024) {
+        throw const FormatException('cache file too large');
       }
       final raw = jsonDecode(await file.readAsString());
       if (raw is! Map) {
@@ -1020,6 +1033,10 @@ class SourceCacheStore extends ChangeNotifier {
       if (!await file.exists()) {
         await _purgeImage(key, expected: meta);
         return null;
+      }
+      final fileLength = await file.length();
+      if (fileLength <= 0 || fileLength > 20 * 1024 * 1024) {
+        throw const FormatException('invalid cached image size');
       }
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
@@ -1613,7 +1630,7 @@ class SourceCacheStore extends ChangeNotifier {
   }
 
   Future<void> _writeFileAtomically(File target, List<int> bytes) async {
-    final temp = File('${target.path}.tmp');
+    final temp = File('${target.path}.${++_writeSeq}.tmp');
     try {
       await temp.writeAsBytes(bytes, flush: true);
       try {
@@ -1637,15 +1654,21 @@ class SourceCacheStore extends ChangeNotifier {
       if (decoded is! Map || decoded['schema'] != 1) return;
       final maxImg = decoded['maxImageBytes'];
       if (maxImg is int && maxImg > 0) _maxImageBytes = maxImg;
-      for (final item in (decoded['pinnedShelfBooks'] as List? ?? const [])) {
-        if (item is String && item.isNotEmpty) _pinnedShelfBooks.add(item);
+      final pinned = decoded['pinnedShelfBooks'];
+      if (pinned is List) {
+        for (final item in pinned) {
+          if (item is String && item.isNotEmpty) _pinnedShelfBooks.add(item);
+        }
       }
-      for (final item in (decoded['recentBooks'] as List? ?? const [])) {
-        if (item is String &&
-            item.isNotEmpty &&
-            !_recentBooks.contains(item) &&
-            _recentBooks.length < maxRecentBooks) {
-          _recentBooks.add(item);
+      final recent = decoded['recentBooks'];
+      if (recent is List) {
+        for (final item in recent) {
+          if (item is String &&
+              item.isNotEmpty &&
+              !_recentBooks.contains(item) &&
+              _recentBooks.length < maxRecentBooks) {
+            _recentBooks.add(item);
+          }
         }
       }
       final windows = decoded['windows'];
@@ -1655,7 +1678,7 @@ class SourceCacheStore extends ChangeNotifier {
             _windows[entry.key as String] = [
               for (final cid in entry.value as List)
                 if (cid is String && cid.isNotEmpty) cid,
-            ];
+            ].take(12).toList();
           }
         }
       }
@@ -1817,7 +1840,9 @@ bool _isSafeCacheFileName(String name) =>
     name != '..' &&
     !name.contains('/') &&
     !name.contains('\\') &&
-    !name.contains('..');
+    !name.contains(':') &&
+    !name.contains('..') &&
+    !RegExp(r'[\x00-\x1f\x7f]').hasMatch(name);
 
 class _DetailMeta {
   _DetailMeta({
@@ -1875,7 +1900,7 @@ class _DetailMeta {
       source: source,
       scope: scope,
       bookId: bookId,
-      coverUrl: map['coverUrl'] as String? ?? '',
+      coverUrl: map['coverUrl'] is String ? map['coverUrl'] as String : '',
       bytes: bytes,
       cachedAtMs: cachedAtMs,
       lastAccessedAtMs: lastAccessedAtMs,
@@ -1949,8 +1974,9 @@ class _ChapterMeta {
       cachedAtMs: cachedAtMs,
       lastAccessedAtMs: lastAccessedAtMs,
       imageUrls: [
-        for (final url in (map['imageUrls'] as List? ?? const []))
-          if (url is String && url.isNotEmpty) url,
+        if (map['imageUrls'] is List)
+          for (final url in map['imageUrls'] as List)
+            if (url is String && url.isNotEmpty) url,
       ],
     );
   }

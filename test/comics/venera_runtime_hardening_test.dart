@@ -408,6 +408,20 @@ void main() {
     expect(comments.offset, 0);
     expect(comments.total, 10);
   });
+
+  test('VeneraRuntime.randomInRange guards non-finite bounds and close survives failed save', () async {
+    for (final bad in [double.nan, double.infinity, double.negativeInfinity]) {
+      expect(VeneraRuntime.randomInRange(bad, 10, isDouble: false), 0);
+      expect(VeneraRuntime.randomInRange(1, bad, isDouble: true), 0.0);
+    }
+
+    final runtime = VeneraRuntime(
+      transport: ComicHttpTransport(),
+      onSave: (_) async => throw StateError('disk full'),
+    );
+    await expectLater(runtime.setLoggedIn(true), throwsStateError);
+    await runtime.close();
+  });
 }
 
 class _FakeVeneraRuntime extends VeneraRuntime {

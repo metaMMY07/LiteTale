@@ -1124,6 +1124,94 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+      'loadIndex survives malformed fields, caps windows, and rejects colon/control filenames',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('litetale_idx_res_');
+        addTearDown(() => dir.delete(recursive: true));
+        final cacheRoot = Directory('${dir.path}/source_cache');
+        final detailsDir = Directory('${cacheRoot.path}/details');
+        await detailsDir.create(recursive: true);
+        final validBytes = utf8.encode(
+          jsonEncode({
+            'v': 1,
+            'info': {'title': 'Valid'},
+            'volumes': const [],
+          }),
+        );
+        await File('${detailsDir.path}/ok.json').writeAsBytes(validBytes);
+        final nowMs = DateTime(2026, 12, 1).millisecondsSinceEpoch;
+        await File('${cacheRoot.path}/index.json').writeAsString(
+          jsonEncode({
+            'schema': 1,
+            'pinnedShelfBooks': 'not-a-list',
+            'recentBooks': 42,
+            'windows': {
+              'bili:1': [for (var i = 0; i < 20; i++) 'c$i'],
+            },
+            'details': {
+              'bili|public|bili:badcolon': {
+                'file': 'C:evil.json',
+                'source': 'bili',
+                'scope': 'public',
+                'bookId': 'bili:badcolon',
+                'coverUrl': 123,
+                'bytes': 10,
+                'cachedAtMs': nowMs,
+                'lastAccessedAtMs': nowMs,
+              },
+              'bili|public|bili:badctl': {
+                'file': 'bad\nname.json',
+                'source': 'bili',
+                'scope': 'public',
+                'bookId': 'bili:badctl',
+                'coverUrl': '',
+                'bytes': 10,
+                'cachedAtMs': nowMs,
+                'lastAccessedAtMs': nowMs,
+              },
+              'bili|public|bili:ok': {
+                'file': 'ok.json',
+                'source': 'bili',
+                'scope': 'public',
+                'bookId': 'bili:ok',
+                'coverUrl': 999,
+                'bytes': validBytes.length,
+                'cachedAtMs': nowMs,
+                'lastAccessedAtMs': nowMs,
+              },
+            },
+            'chapters': {
+              'bili|public|bili:ok|c1': {
+                'file': 'ch.json',
+                'source': 'bili',
+                'scope': 'public',
+                'bookId': 'bili:ok',
+                'chapterId': 'c1',
+                'bytes': 10,
+                'cachedAtMs': nowMs,
+                'lastAccessedAtMs': nowMs,
+                'imageUrls': 'not-a-list',
+              },
+            },
+          }),
+        );
+        final store = SourceCacheStore(now: () => DateTime(2026, 12, 1));
+        addTearDown(store.dispose);
+        await store.initialize(dir.path);
+        expect(store.stats().detailCount, 1);
+        expect(store.stats().chapterCount, 1);
+        expect(
+          (await store.readDetail(
+            source: SourceId.bili,
+            scope: 'public',
+            bookId: 'bili:ok',
+          ))?.info.title,
+          'Valid',
+        );
+      },
+    );
   });
 }
 
