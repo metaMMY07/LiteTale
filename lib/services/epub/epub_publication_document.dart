@@ -35,9 +35,7 @@ class EpubPublicationBuilder {
     if (target == null) return null;
     if (_urls.containsKey(target)) return _urls[target];
     var bytes = read(target);
-    if (bytes == null ||
-        bytes.length > 20 * 1024 * 1024 ||
-        _resourceSize + bytes.length > 40 * 1024 * 1024) {
+    if (bytes == null || bytes.length > 20 * 1024 * 1024) {
       return _urls[target] = null;
     }
     final dot = target.lastIndexOf('.');
@@ -60,13 +58,15 @@ class EpubPublicationBuilder {
     }
     if (const {'ttf', 'otf'}.contains(extension)) {
       bytes = epubBrowserFontBytes(bytes);
-      if (bytes.length > 20 * 1024 * 1024 ||
-          _resourceSize + bytes.length > 40 * 1024 * 1024) {
+      if (bytes.length > 20 * 1024 * 1024) {
         return _urls[target] = null;
       }
     }
     final name = '${sha256.convert(bytes)}.$extension';
     if (!resources.containsKey(name)) {
+      if (_resourceSize + bytes.length > 40 * 1024 * 1024) {
+        return _urls[target] = null;
+      }
       resources[name] = bytes;
       _resourceSize += bytes.length;
     }
@@ -117,13 +117,17 @@ class EpubPublicationBuilder {
     String startFragment = '',
     String endFragment = '',
   }) {
+    const maxDomDepth = 256;
     final body = input.body;
     if (body == null) throw const EpubImportException('本章正文结构无效');
     final order = <dom.Node, int>{};
-    void index(dom.Node node) {
+    void index(dom.Node node, [int depth = 0]) {
+      if (depth > maxDomDepth) {
+        throw const EpubImportException('本章页面嵌套层级过深');
+      }
       order[node] = order.length;
       for (final child in node.nodes) {
-        index(child);
+        index(child, depth + 1);
       }
     }
 
@@ -143,6 +147,8 @@ class EpubPublicationBuilder {
         high = boundary(endFragment, order.length);
     const drop = {
       'script',
+      'noscript',
+      'template',
       'iframe',
       'frame',
       'frameset',
@@ -165,7 +171,8 @@ class EpubPublicationBuilder {
       'animatemotion',
       'set',
     };
-    dom.Node? clean(dom.Node node) {
+    dom.Node? clean(dom.Node node, [int depth = 0]) {
+      if (depth > maxDomDepth) return null;
       final n = order[node]!;
       if (n >= high) return null;
       if (node is dom.Text) return n < low ? null : dom.Text(node.data);
@@ -215,7 +222,7 @@ class EpubPublicationBuilder {
         if (href.startsWith('#')) result.attributes['href'] = href;
       }
       for (final child in node.nodes) {
-        final copy = clean(child);
+        final copy = clean(child, depth + 1);
         if (copy != null) result.append(copy);
       }
       if (n < low && result.nodes.isEmpty) return null;

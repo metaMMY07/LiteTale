@@ -299,4 +299,58 @@ void main() {
       );
     },
   );
+
+  test(
+    'builder drops noscript/template, caps DOM depth, and checks dedup before total budget',
+    () {
+      final imageA = Uint8List(15 * 1024 * 1024)..[0] = 1;
+      final imageACopy = Uint8List.fromList(imageA);
+      final imageB = Uint8List(15 * 1024 * 1024)..[0] = 2;
+      final imageC = Uint8List(15 * 1024 * 1024)..[0] = 3;
+      final files = <String, Uint8List>{
+        'OPS/a.png': imageA,
+        'OPS/a_copy.png': imageACopy,
+        'OPS/b.png': imageB,
+        'OPS/c.png': imageC,
+      };
+      final builder = EpubPublicationBuilder(
+        resolve: (base, href) => Uri.parse(base).resolve(href).path,
+        read: (path) => files[path],
+      );
+      final result = builder.build(
+        html.parse(
+          '''<html><body>
+            <noscript><p>hidden-noscript</p></noscript>
+            <template><p>hidden-template</p></template>
+            <img src="a.png">
+            <img src="b.png">
+            <img src="a_copy.png">
+            <img src="c.png">
+          </body></html>''',
+        ),
+        'OPS/chapter.xhtml',
+        fixedLayout: false,
+      );
+      expect(result.html, isNot(contains('hidden-noscript')));
+      expect(result.html, isNot(contains('hidden-template')));
+      final doc = html.parse(result.html);
+      final imgs = doc.querySelectorAll('img');
+      expect(imgs[0].attributes['src'], startsWith('https://litetale-epub.invalid/resource/'));
+      expect(imgs[1].attributes['src'], startsWith('https://litetale-epub.invalid/resource/'));
+      expect(imgs[2].attributes['src'], imgs[0].attributes['src']);
+      expect(imgs[3].attributes['src'], isNull);
+      expect(result.resources, hasLength(2));
+
+      final deepOpen = '<div>' * 270;
+      final deepClose = '</div>' * 270;
+      expect(
+        () => builder.build(
+          html.parse('<html><body>$deepOpen<p>x</p>$deepClose</body></html>'),
+          'OPS/deep.xhtml',
+          fixedLayout: false,
+        ),
+        throwsA(isA<EpubImportException>()),
+      );
+    },
+  );
 }

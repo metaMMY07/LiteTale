@@ -4,8 +4,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'dart:typed_data';
 import 'package:wild/models/reader_document.dart';
 import 'package:wild/services/epub/epub_models.dart';
 import 'package:wild/services/epub/local_epub_library.dart';
@@ -13,6 +13,7 @@ import 'package:wild/services/epub/local_epub_library.dart';
 import 'support/epub_fixture.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
   final image = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
   final imageName = '${sha256.convert(image)}.png';
@@ -930,6 +931,53 @@ void main() {
       expect(store.initializationError, isNull);
       await store.importFile(input());
       expect(store.books, hasLength(1));
+    },
+  );
+
+  test(
+    'dispose during in-flight import suppresses post-dispose notifications',
+    () async {
+      final store = library();
+      await store.initialize(root.path);
+      final gate = Completer<Uint8List>();
+      final importFuture = store.importFile(_DeferredXFile(gate.future));
+      store.dispose();
+      gate.complete(Uint8List.fromList([1, 2, 3]));
+      final result = await importFuture;
+      expect(result.alreadyImported, isFalse);
+    },
+  );
+
+  test(
+    'failed PDF import cleans up temporary probe file and throws EpubImportException',
+    () async {
+      const channel = MethodChannel('methods');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'localPdf') {
+          throw PlatformException(code: 'pdf_error', message: 'corrupt');
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final store = library();
+      await store.initialize(root.path);
+      await expectLater(
+        store.importFile(
+          XFile.fromData(
+            Uint8List.fromList(utf8.encode('%PDF-1.4\n')),
+            path: 'broken.pdf',
+          ),
+        ),
+        isImportError,
+      );
+      final localDir = Directory('${root.path}${Platform.pathSeparator}local_epub');
+      final probes = localDir
+          .listSync(followLinks: false)
+          .where((e) => e.path.contains('.probe_'));
+      expect(probes, isEmpty);
     },
   );
 }

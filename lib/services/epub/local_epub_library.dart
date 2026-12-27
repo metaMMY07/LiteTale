@@ -107,6 +107,11 @@ class LocalEpubLibrary extends ChangeNotifier {
   String? _initializationError;
   List<String> _loadWarnings = const [];
   var _unique = 0;
+  var _disposed = false;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
 
   String? get initializationError => _initializationError;
   List<String> get loadWarnings => List.unmodifiable(_loadWarnings);
@@ -143,7 +148,7 @@ class LocalEpubLibrary extends ChangeNotifier {
     ));
     _assertCurrent(record, revision);
     record.comicIndex = result;
-    notifyListeners();
+    _notify();
     return result;
   }
 
@@ -181,10 +186,10 @@ class LocalEpubLibrary extends ChangeNotifier {
       _initializationError = null;
       // A damaged organization record must not prevent reading valid books.
       await organization.initialize(privateRoot);
-      notifyListeners();
+      _notify();
     } catch (_) {
       _initializationError = '本地书库初始化失败，请检查存储空间后重试';
-      notifyListeners();
+      _notify();
       rethrow;
     }
   });
@@ -273,7 +278,7 @@ class LocalEpubLibrary extends ChangeNotifier {
       _publicationCache.clear();
       _documentCache.clear();
       _deleteJournal(journal);
-      notifyListeners();
+      _notify();
       return EpubImportResult(
         prepared.book,
         alreadyImported: false,
@@ -311,10 +316,12 @@ class LocalEpubLibrary extends ChangeNotifier {
 
   Future<({int count, Uint8List image})> _pdf(String file, [int? page]) async {
     try {
-      final data = await _native.invokeMapMethod<String, Object>('localPdf', {
-        'file': file,
-        if (page != null) 'page': page,
-      });
+      final data = await _native
+          .invokeMapMethod<String, Object>('localPdf', {
+            'file': file,
+            if (page != null) 'page': page,
+          })
+          .timeout(const Duration(seconds: 30));
       final count = data?['count'], image = data?['image'];
       if (count is int &&
           count > 0 &&
@@ -323,6 +330,8 @@ class LocalEpubLibrary extends ChangeNotifier {
           image.isNotEmpty) {
         return (count: count, image: image);
       }
+    } on TimeoutException {
+      throw const EpubImportException('读取 PDF 超时，请确认文件完整、未加密且不超过 10000 页');
     } on PlatformException {
       throw const EpubImportException('无法读取 PDF，请确认文件完整、未加密且不超过 10000 页');
     }
@@ -363,7 +372,11 @@ class LocalEpubLibrary extends ChangeNotifier {
         ],
       );
     } finally {
-      await file.delete();
+      try {
+        if (await file.exists()) await file.delete();
+      } on FileSystemException {
+        // Best-effort cleanup of temporary PDF probe file.
+      }
     }
   }
 
@@ -523,7 +536,7 @@ class LocalEpubLibrary extends ChangeNotifier {
         _loadWarnings = [..._loadWarnings, '书籍已移除，但分类记录未能清理。'];
       }
     }
-    notifyListeners();
+    _notify();
     if (type != FileSystemEntityType.directory) return;
 
     try {
@@ -624,6 +637,7 @@ class LocalEpubLibrary extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _imports?.dispose();
     organization.dispose();
     super.dispose();

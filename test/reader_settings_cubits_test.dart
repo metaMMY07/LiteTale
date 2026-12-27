@@ -14,6 +14,7 @@ import 'package:wild/pages/novel/line_height_cubit.dart';
 import 'package:wild/pages/novel/novel_download_cubit.dart';
 import 'package:wild/pages/novel/novel_download_info_cubit.dart';
 import 'package:wild/pages/novel/paragraph_spacing_cubit.dart';
+import 'package:wild/pages/novel/reader_type_cubit.dart';
 import 'package:wild/pages/novel/right_padding_cubit.dart';
 import 'package:wild/pages/novel/theme_cubit.dart';
 import 'package:wild/pages/novel/top_bar_height_cubit.dart';
@@ -443,5 +444,77 @@ void main() {
     expect(() => cubit.toggleBookSelection('b1'), returnsNormally);
     expect(await cubit.moveWenku8Books({'1'}, from: '0', to: '1'), isEmpty);
     expect(await cubit.removeShelfBooks({'1'}), isEmpty);
+  });
+
+  test('ReaderTypeCubit prevents stale loads, serializes writes, and guards close', () async {
+    final loaded = Completer<String>();
+    final written = <String>[];
+    final cubit = ReaderTypeCubit(
+      read: ({required key}) => loaded.future,
+      write: ({required key, required value}) async {
+        written.add(value);
+      },
+    );
+
+    final loadFuture = cubit.loadType();
+    await cubit.updateType(ReaderType.html);
+    expect(cubit.state, ReaderType.html);
+    loaded.complete(ReaderType.normal.toString());
+    await loadFuture;
+    expect(cubit.state, ReaderType.html);
+    expect(written, [ReaderType.html.toString()]);
+
+    // Invalid persisted value falls back to default when no newer update exists.
+    final fallbackCubit = ReaderTypeCubit(
+      read: ({required key}) async => 'invalid',
+      write: ({required key, required value}) async {},
+    );
+    await fallbackCubit.loadType();
+    expect(fallbackCubit.state, ReaderType.normal);
+    await fallbackCubit.close();
+
+    // Error on load falls back to default.
+    final errorCubit = ReaderTypeCubit(
+      read: ({required key}) async => throw StateError('boom'),
+      write: ({required key, required value}) async {},
+    );
+    await errorCubit.loadType();
+    expect(errorCubit.state, ReaderType.normal);
+    await errorCubit.close();
+
+    // Rapid sequential updates persist only the latest revision.
+    final writeGate = Completer<void>();
+    final rapidWrites = <String>[];
+    final rapidCubit = ReaderTypeCubit(
+      read: ({required key}) async => '',
+      write: ({required key, required value}) async {
+        rapidWrites.add(value);
+        if (rapidWrites.length == 1) await writeGate.future;
+      },
+    );
+    final f1 = rapidCubit.updateType(ReaderType.html);
+    final f2 = rapidCubit.updateType(ReaderType.normal);
+    final f3 = rapidCubit.updateType(ReaderType.html);
+    expect(rapidCubit.state, ReaderType.html);
+    writeGate.complete();
+    await Future.wait([f1, f2, f3]);
+    expect(rapidWrites.last, ReaderType.html.toString());
+    await rapidCubit.close();
+
+    // Closing guards late loadType() and ignores subsequent updateType().
+    final closeWrites = <String>[];
+    final closeLoad = Completer<String>();
+    final closingCubit = ReaderTypeCubit(
+      read: ({required key}) => closeLoad.future,
+      write: ({required key, required value}) async {
+        closeWrites.add(value);
+      },
+    );
+    final lateLoad = closingCubit.loadType();
+    await closingCubit.close();
+    closeLoad.complete(ReaderType.html.toString());
+    await lateLoad;
+    await closingCubit.updateType(ReaderType.html);
+    expect(closeWrites, isEmpty);
   });
 }
