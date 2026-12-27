@@ -181,6 +181,7 @@ class FileComicLibraryStore implements ComicLibraryStore {
   FileComicLibraryStore(this.file);
 
   final File file;
+  static int _tempSeq = 0;
 
   static Future<FileComicLibraryStore> open() async {
     final directory = await getApplicationSupportDirectory();
@@ -199,7 +200,7 @@ class FileComicLibraryStore implements ComicLibraryStore {
   Future<void> write(String value) async {
     await file.parent.create(recursive: true);
     final temporary = File(
-      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.${_tempSeq++}.tmp',
     );
     var deletedExisting = false;
     try {
@@ -445,12 +446,11 @@ class ComicLibraryService {
 
   Future<void> removeBookmark(String comicId) => _mutate(() async {
     final previous = _bookmarks.remove(comicId);
+    if (previous == null) return;
     try {
       await _persist();
     } catch (_) {
-      if (previous != null) {
-        _bookmarks[comicId] = previous;
-      }
+      _bookmarks[comicId] = previous;
       rethrow;
     }
   });
@@ -516,12 +516,11 @@ class ComicLibraryService {
 
   Future<void> removeHistory(String comicId) => _mutate(() async {
     final previous = _history.remove(comicId);
+    if (previous == null) return;
     try {
       await _persist();
     } catch (_) {
-      if (previous != null) {
-        _history[comicId] = previous;
-      }
+      _history[comicId] = previous;
       rethrow;
     }
   });
@@ -556,6 +555,6 @@ ComicSite _site(Object? value) {
 
 int _int(Object? value) {
   if (value is int) return value;
-  if (value is num) return value.toInt();
+  if (value is num && value.isFinite) return value.toInt();
   return int.tryParse(value?.toString() ?? '') ?? 0;
 }

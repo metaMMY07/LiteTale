@@ -97,6 +97,10 @@ String sourceDiskScope(SourceId source) {
   return 'public';
 }
 
+void _fireAndForget(Future<void> future) {
+  unawaited(future.catchError((_) {}));
+}
+
 SourceCacheStore get _diskCache {
   final store = SourceCacheStore.instance;
   store.scopeFor = sourceDiskScope;
@@ -463,7 +467,7 @@ bool sourceSupportsComments(String bookId) {
 }
 
 List<CommentFeed> sourceCommentFeeds(String bookId) {
-  final adapter = sourceAdapter(sourceOf(bookId));
+  final adapter = bookSources[sourceOf(bookId)];
   return adapter is BookCommentsSource &&
           (adapter as BookCommentsSource).supportsComments
       ? (adapter as BookCommentsSource).commentFeeds
@@ -564,7 +568,7 @@ void _refreshRuleSources() {
     for (final id in {..._ruleDiskScopes.keys, ...nextScopes.keys}) {
       final previous = _ruleDiskScopes[id];
       if (previous != null && previous != nextScopes[id]) {
-        unawaited(store.clearSource(SourceId.rule(id)));
+        _fireAndForget(store.clearSource(SourceId.rule(id)));
       }
     }
   }
@@ -617,7 +621,7 @@ void invalidateReaderChapter({required String aid, required String cid}) {
   }
   final store = _diskCache;
   if (_usesDiskSourceCache(source) && store.isInitialized) {
-    unawaited(
+    _fireAndForget(
       store.removeChapter(
         source: source,
         scope: sourceDiskScope(source),
@@ -809,7 +813,7 @@ void clearShelfSessionCache() {
   shelfSource.clearSessionCache();
   final store = _diskCache;
   if (store.isInitialized) {
-    unawaited(store.clearSource(SourceId.lightNovelShelf));
+    _fireAndForget(store.clearSource(SourceId.lightNovelShelf));
   }
 }
 
@@ -876,6 +880,7 @@ Future<SourceBookDetail> loadBookDetail({
   }
   final store = _diskCache;
   final usesDisk = _usesDiskSourceCache(source) && store.isInitialized;
+  final detailsEpoch = store.detailsClearEpoch;
   return _detailLoads.run(key, () async {
     if (usesDisk && reuse && !refresh) {
       final cached = await store.readDetail(
@@ -914,14 +919,16 @@ Future<SourceBookDetail> loadBookDetail({
     if (generation != readerSessionGeneration(aid)) {
       throw StateError('书源或账号已变化，请重试。');
     }
-    _detailCache[key] = detail;
-    if (usesDisk) {
-      await store.writeDetail(
-        source: source,
-        scope: sourceDiskScope(source),
-        bookId: aid,
-        detail: detail,
-      );
+    if (store.detailsClearEpoch == detailsEpoch) {
+      _detailCache[key] = detail;
+      if (usesDisk) {
+        await store.writeDetail(
+          source: source,
+          scope: sourceDiskScope(source),
+          bookId: aid,
+          detail: detail,
+        );
+      }
     }
     return detail;
   });
@@ -947,7 +954,17 @@ Future<String> chapterContent({
   required String cid,
 }) async {
   final chapter = await readerChapter(aid: aid, cid: cid);
-  _chapterFonts['$aid/$cid'] = chapter.fontFamily;
+  final fontKey = '$aid/$cid';
+  final font = chapter.fontFamily;
+  if (font == null) {
+    _chapterFonts.remove(fontKey);
+  } else {
+    _chapterFonts.remove(fontKey);
+    _chapterFonts[fontKey] = font;
+    while (_chapterFonts.length > 256) {
+      _chapterFonts.remove(_chapterFonts.keys.first);
+    }
+  }
   return chapter.content;
 }
 
@@ -971,7 +988,7 @@ void updateReaderWindow(String aid, List<String> windowCids) {
   final source = sourceOf(aid);
   final store = _diskCache;
   if (_usesDiskSourceCache(source) && store.isInitialized) {
-    unawaited(store.updateReadingWindow(aid, windowCids));
+    _fireAndForget(store.updateReadingWindow(aid, windowCids));
   }
 }
 
@@ -1005,8 +1022,9 @@ Future<SourceChapter> _readChapter({
   }
   final store = _diskCache;
   final usesDisk = _usesDiskSourceCache(source) && store.isInitialized;
+  final chaptersEpoch = store.chaptersClearEpoch;
   if (!isPrefetch && usesDisk) {
-    unawaited(store.touchRecentBook(aid));
+    _fireAndForget(store.touchRecentBook(aid));
   }
   if (!refresh &&
       ReadDiagnostics.enabled &&
@@ -1101,6 +1119,7 @@ Future<SourceChapter> _readChapter({
                   );
                 }
                 if (usesDisk &&
+                    store.chaptersClearEpoch == chaptersEpoch &&
                     _isValidCachedChapter(aid, value) &&
                     value.fontFamily == null &&
                     value.document == null) {
@@ -1240,16 +1259,15 @@ String _caseId(SourceId source) =>
 
 Future<List<w8.SearchHistory>> searchHistories() async {
   final source = activeSource.value;
-  final history =
-      (await _jsonList(_searchKey(source)))
-          .map(
-            (h) => w8.SearchHistory(
-              searchType: h['type'] as String,
-              searchKey: h['key'] as String,
-              searchTime: h['time'] as int,
-            ),
-          )
-          .toList();
+  final history = <w8.SearchHistory>[
+    for (final h in await _jsonList(_searchKey(source)))
+      if (h['type'] is String && h['key'] is String && h['time'] is int)
+        w8.SearchHistory(
+          searchType: h['type'] as String,
+          searchKey: h['key'] as String,
+          searchTime: h['time'] as int,
+        ),
+  ];
   if (source == SourceId.wenku8) {
     history.addAll(await w8.searchHistories());
     history.sort((a, b) => b.searchTime.compareTo(a.searchTime));
@@ -1271,9 +1289,11 @@ Future<List<w8.ReadingHistory>> listReadingHistory({
   if (!supportsLocalEpub && selectedSource == SourceId.localEpub) {
     return const [];
   }
+  if (limit <= 0) return const [];
+  final safeOffset = offset < 0 ? 0 : offset;
   await ReadingProgressQueue.instance.flushBounded();
   final selected = <w8.ReadingHistory>[];
-  for (var start = 0; selected.length < offset + limit; start += 100) {
+  for (var start = 0; selected.length < safeOffset + limit; start += 100) {
     final chunk = await w8.listReadingHistory(offset: start, limit: 100);
     selected.addAll(
       chunk.where(
@@ -1286,7 +1306,7 @@ Future<List<w8.ReadingHistory>> listReadingHistory({
     );
     if (chunk.length < 100) break;
   }
-  return selected.skip(offset).take(limit).toList();
+  return selected.skip(safeOffset).take(limit).toList();
 }
 
 Future<w8.ReadingHistory?> novelHistoryById({required String novelId}) async {
@@ -1311,11 +1331,13 @@ Future<List<w8.ReadingHistory>> listAllReadingHistory({
   int offset = 0,
   int? limit = 200,
 }) async {
+  if (limit != null && limit <= 0) return const [];
+  final safeOffset = offset < 0 ? 0 : offset;
   await ReadingProgressQueue.instance.flushBounded();
   final selected = <w8.ReadingHistory>[];
   for (
     var start = 0;
-    limit == null || selected.length < offset + limit;
+    limit == null || selected.length < safeOffset + limit;
     start += 100
   ) {
     final chunk = await w8.listReadingHistory(offset: start, limit: 100);
@@ -1329,7 +1351,7 @@ Future<List<w8.ReadingHistory>> listAllReadingHistory({
     );
     if (chunk.length < 100) break;
   }
-  final remaining = selected.skip(offset);
+  final remaining = selected.skip(safeOffset);
   return (limit == null ? remaining : remaining.take(limit)).toList();
 }
 
@@ -1360,9 +1382,16 @@ Future<List<w8.NovelDownload>> allDownloads() async =>
 Future<List<Map<String, dynamic>>> _jsonList(String key) async {
   final raw = await db.loadProperty(key: key);
   if (raw.isEmpty) return [];
-  return (jsonDecode(raw) as List)
-      .map((e) => Map<String, dynamic>.from(e as Map))
-      .toList();
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return [];
+    return [
+      for (final e in decoded)
+        if (e is Map) Map<String, dynamic>.from(e),
+    ];
+  } catch (_) {
+    return [];
+  }
 }
 
 Future<void> _serial(Future<void> Function() work) {
@@ -1421,7 +1450,7 @@ Future<List<LocalShelfEntry>> loadLocalShelf(SourceId source) async {
     ));
   }
   if (_diskCache.isInitialized) {
-    unawaited(
+    _fireAndForget(
       _diskCache.syncShelfBooks(source, books.map((entry) => entry.book.aid)),
     );
   }

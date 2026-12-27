@@ -1045,5 +1045,100 @@ void main() {
       expect(SourceCacheStore.instance.stats().chapterCount, 0);
       expect(SourceCacheStore.instance.stats().detailCount, 1);
     });
+
+    test('source_api handles disabled comment feeds, corrupt JSON, history bounds, and clear epochs', () async {
+      expect(api.sourceCommentFeeds('src:removed_rule:123'), isEmpty);
+
+      addTearDown(() {
+        rustApi.properties.remove('litetale.bili.search_history');
+        rustApi.properties.remove('litetale.bili.local_shelf');
+      });
+      rustApi.properties['litetale.bili.search_history'] = '{bad-json';
+      rustApi.properties['litetale.bili.local_shelf'] = 'not-a-list';
+      final previousSource = activeSource.value;
+      activeSource.value = SourceId.bili;
+      addTearDown(() => activeSource.value = previousSource);
+      expect(await api.searchHistories(), isEmpty);
+      expect(await api.loadLocalShelf(SourceId.bili), isEmpty);
+
+      rustApi.properties['litetale.bili.search_history'] = jsonEncode([
+        {'type': 123, 'key': 'bad', 'time': 1},
+        {'type': 'title', 'key': 'valid', 'time': 42},
+      ]);
+      final history = await api.searchHistories();
+      expect(history.map((h) => h.searchKey), ['valid']);
+
+      expect(
+        await api.listReadingHistory(offset: -5, limit: 0, source: SourceId.bili),
+        isEmpty,
+      );
+
+      final originalBili = api.bookSources[SourceId.bili]!;
+      final detailGate = Completer<void>();
+      final detailStarted = Completer<void>();
+      final chapterGate = Completer<void>();
+      final chapterStarted = Completer<void>();
+      api.bookSources[SourceId.bili] = _AsyncBookSource(
+        SourceId.bili,
+        detailFn: (aid) async {
+          if (!detailStarted.isCompleted) detailStarted.complete();
+          await detailGate.future;
+          return _sampleDetail(aid);
+        },
+        chapterFn: (aid, cid) async {
+          if (!chapterStarted.isCompleted) chapterStarted.complete();
+          await chapterGate.future;
+          return const SourceChapter('late chapter');
+        },
+      );
+      addTearDown(() => api.bookSources[SourceId.bili] = originalBili);
+
+      final detailFuture = api.loadBookDetail(aid: 'bili:777');
+      await detailStarted.future;
+      await api.cleanAllWebCache();
+      detailGate.complete();
+      await detailFuture;
+      await SourceCacheStore.instance.flush();
+      expect(
+        SourceCacheStore.instance.readDetailSync(
+          source: SourceId.bili,
+          scope: api.sourceDiskScope(SourceId.bili),
+          bookId: 'bili:777',
+        ),
+        isNull,
+      );
+
+      final chapterFuture = api.readerChapter(aid: 'bili:777', cid: 'bili:777:1');
+      await chapterStarted.future;
+      await api.clearChapterCache();
+      chapterGate.complete();
+      await chapterFuture;
+      await SourceCacheStore.instance.flush();
+      expect(
+        SourceCacheStore.instance.hasChapterSync(
+          source: SourceId.bili,
+          scope: api.sourceDiskScope(SourceId.bili),
+          bookId: 'bili:777',
+          chapterId: 'bili:777:1',
+        ),
+        isFalse,
+      );
+    });
   });
+}
+
+class _AsyncBookSource extends Fake implements BookSource {
+  _AsyncBookSource(this.id, {required this.detailFn, required this.chapterFn});
+
+  @override
+  final SourceId id;
+  final Future<SourceBookDetail> Function(String aid) detailFn;
+  final Future<SourceChapter> Function(String aid, String cid) chapterFn;
+
+  @override
+  Future<SourceBookDetail> detail(String bookId) => detailFn(bookId);
+
+  @override
+  Future<SourceChapter> chapter(String bookId, String chapterId) =>
+      chapterFn(bookId, chapterId);
 }

@@ -285,4 +285,43 @@ void main() {
             .toList();
     expect(entries, ['library.json']);
   });
+
+  test('ComicProgress.fromJson handles non-finite numbers and absent removals skip writes', () async {
+    final parsed = ComicProgress.fromJson({
+      'site': 'copy',
+      'comic_id': 'c1',
+      'comic_title': 'Title',
+      'cover_url': '',
+      'chapter_id': 'ch1',
+      'chapter_name': 'Ch 1',
+      'group_id': 'default',
+      'page_index': double.nan,
+      'page_count': double.infinity,
+      'updated_at': DateTime.utc(2026, 12, 1).toIso8601String(),
+    });
+    expect(parsed.pageIndex, 0);
+    expect(parsed.pageCount, 0);
+
+    final store = _CountingLibraryStore();
+    final service = ComicLibraryService(store);
+    await service.ensureLoaded();
+    await service.removeBookmark('missing');
+    await service.removeHistory('missing');
+    expect(store.writes, 0);
+    await service.close();
+  });
+}
+
+class _CountingLibraryStore implements ComicLibraryStore {
+  String? _value;
+  int writes = 0;
+
+  @override
+  Future<String?> read() async => _value;
+
+  @override
+  Future<void> write(String value) async {
+    writes++;
+    _value = value;
+  }
 }

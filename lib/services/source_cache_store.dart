@@ -198,6 +198,8 @@ class SourceCacheStore extends ChangeNotifier {
   void debugReset() {
     _touchSaveTimer?.cancel();
     _touchSaveTimer = null;
+    _tail = Future<void>.value();
+    _disposed = false;
     _dirty = false;
     _detailsClearEpoch = 0;
     _chaptersClearEpoch = 0;
