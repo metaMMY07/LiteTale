@@ -1364,7 +1364,7 @@ class ReaderCubit extends Cubit<ReaderState> {
   void pauseLocalBookWarm() {
     _bookWarmTimer?.cancel();
     _bookWarmTimer = null;
-    localPagePreload.value = false;
+    if (!_closing) localPagePreload.value = false;
   }
 
   void setLocalBookTouchActive(bool active) {
@@ -1467,6 +1467,7 @@ class ReaderCubit extends Cubit<ReaderState> {
   }
 
   void toggleControls() {
+    if (_closing || isClosed) return;
     if (state is ReaderLoaded) {
       final currentState = state as ReaderLoaded;
       emit(currentState.copyWith(showControls: !currentState.showControls));

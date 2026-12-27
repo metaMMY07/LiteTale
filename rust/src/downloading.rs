@@ -38,65 +38,82 @@ pub async fn start_downloading() -> Result<()> {
 async fn downloading_loop() -> Result<()> {
     info!("Download manager loop started");
     loop {
-        // Check for restart flag
-        let mut restart_flag = RESTART_FLAG.lock().await;
-        if *restart_flag {
-            info!("Download manager restarting...");
-            *restart_flag = false;
+        if let Err(e) = downloading_iteration().await {
+            error!(error = %e, "Download manager iteration failed");
+            tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
         }
-        drop(restart_flag);
+    }
+}
 
-        // Step 1: Check for novels to delete
-        while let Some(novel) = novel_download::Entity::find_first_deleting().await? {
-            info!(
-                novel_id = %novel.novel_id,
-                novel_name = %novel.novel_name,
-                "Found novel to delete"
-            );
+async fn downloading_iteration() -> Result<()> {
+    // Check for restart flag
+    let mut restart_flag = RESTART_FLAG.lock().await;
+    if *restart_flag {
+        info!("Download manager restarting...");
+        *restart_flag = false;
+    }
+    drop(restart_flag);
 
-            // Delete novel folder
-            let novel_dir = Path::new(DOWNLOAD_FOLDER.get().unwrap()).join(&novel.novel_id);
-            match tokio::fs::remove_dir_all(&novel_dir).await {
-                Ok(_) => info!(path = ?novel_dir, "Successfully deleted novel directory"),
-                Err(e) => warn!(path = ?novel_dir, error = %e, "Failed to delete novel directory"),
-            }
+    // Step 1: Check for novels to delete
+    while let Some(novel) = novel_download::Entity::find_first_deleting().await? {
+        info!(
+            novel_id = %novel.novel_id,
+            novel_name = %novel.novel_name,
+            "Found novel to delete"
+        );
 
-            // Delete from database
-            match active::remove_download_data(&novel.novel_id).await {
-                Ok(_) => info!(novel_id = %novel.novel_id, "Successfully removed download data"),
-                Err(e) => {
-                    error!(novel_id = %novel.novel_id, error = %e, "Failed to remove download data")
-                }
-            }
-            continue;
-        }
+        let download_folder = DOWNLOAD_FOLDER
+            .get()
+            .ok_or_else(|| anyhow::anyhow!("DOWNLOAD_FOLDER not initialized"))?;
 
-        if need_restart().await {
-            debug!("Download manager restarting after deletion check");
-            continue;
+        // Delete novel folder
+        let novel_dir = Path::new(download_folder).join(&novel.novel_id);
+        match tokio::fs::remove_dir_all(&novel_dir).await {
+            Ok(_) => info!(path = ?novel_dir, "Successfully deleted novel directory"),
+            Err(e) => warn!(path = ?novel_dir, error = %e, "Failed to delete novel directory"),
         }
 
-        // Step 2: Find first incomplete novel
-        while let Some(novel) = novel_download::Entity::find_first_not_started().await? {
-            if need_restart().await {
-                warn!(novel_id = %novel.novel_id, "Download interrupted after novel status check");
+        // Delete from database
+        match active::remove_download_data(&novel.novel_id).await {
+            Ok(_) => info!(novel_id = %novel.novel_id, "Successfully removed download data"),
+            Err(e) => {
+                error!(novel_id = %novel.novel_id, error = %e, "Failed to remove download data");
                 break;
             }
+        }
+        continue;
+    }
 
-            info!(
-                novel_id = %novel.novel_id,
-                novel_name = %novel.novel_name,
-                "Processing novel"
-            );
-            let novel_dir = Path::new(DOWNLOAD_FOLDER.get().unwrap()).join(&novel.novel_id);
+    if need_restart().await {
+        debug!("Download manager restarting after deletion check");
+        return Ok(());
+    }
 
-            match tokio::fs::create_dir_all(&novel_dir).await {
-                Ok(_) => debug!(path = ?novel_dir, "Created/verified novel directory"),
-                Err(e) => {
-                    error!(path = ?novel_dir, error = %e, "Failed to create novel directory");
-                    continue;
-                }
+    // Step 2: Find first incomplete novel
+    while let Some(novel) = novel_download::Entity::find_first_not_started().await? {
+        if need_restart().await {
+            warn!(novel_id = %novel.novel_id, "Download interrupted after novel status check");
+            break;
+        }
+
+        info!(
+            novel_id = %novel.novel_id,
+            novel_name = %novel.novel_name,
+            "Processing novel"
+        );
+        let download_folder = DOWNLOAD_FOLDER
+            .get()
+            .ok_or_else(|| anyhow::anyhow!("DOWNLOAD_FOLDER not initialized"))?;
+        let novel_dir = Path::new(download_folder).join(&novel.novel_id);
+
+        match tokio::fs::create_dir_all(&novel_dir).await {
+            Ok(_) => debug!(path = ?novel_dir, "Created/verified novel directory"),
+            Err(e) => {
+                error!(path = ?novel_dir, error = %e, "Failed to create novel directory");
+                let _ = novel_download::Entity::update_status(&novel.novel_id, 2).await;
+                continue;
             }
+        }
 
             if novel.cover_download_status == 0 {
                 match CLIENT.download_image(&novel.cover_url).await {
@@ -448,11 +465,11 @@ async fn downloading_loop() -> Result<()> {
                 i32::try_from(success_chapter_count).unwrap_or(i32::MAX),
             )
             .await;
-            let _ = novel_download::Entity::update_status(&novel.novel_id, 1).await;
-        }
-
-        tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+        let _ = novel_download::Entity::update_status(&novel.novel_id, 1).await;
     }
+
+    tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+    Ok(())
 }
 
 fn resolve_volume_download_status(chapter_statuses: &[i32]) -> Option<i32> {

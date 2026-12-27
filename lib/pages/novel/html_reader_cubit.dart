@@ -310,7 +310,9 @@ class HtmlReaderCubit extends Cubit<HtmlReaderState> {
       final visible = <(ReaderBlock, int)>[];
       var offset = 0;
       for (final block in document.blocks) {
-        if (block.imageUrl != null || block.text.isNotEmpty) {
+        if (block.imageUrl != null ||
+            block.artworkUrl != null ||
+            block.text.isNotEmpty) {
           visible.add((block, offset));
         }
         if (block.imageUrl != null || block.artworkUrl != null) {
@@ -333,7 +335,8 @@ class HtmlReaderCubit extends Cubit<HtmlReaderState> {
               previousStyle: previous,
               endOfTextRun:
                   index == visible.length - 1 ||
-                  visible[index + 1].$1.imageUrl != null,
+                  visible[index + 1].$1.imageUrl != null ||
+                  visible[index + 1].$1.artworkUrl != null,
               offset: offset,
             ),
           );

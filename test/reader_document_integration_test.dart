@@ -145,4 +145,46 @@ void main() {
       await reopened.close();
     },
   );
+
+  test(
+    'scroll reader keeps pure artwork blocks and marks preceding text run end',
+    () async {
+      final doc = ReaderDocument([
+        ReaderBlock(runs: const [ReaderRun('前文')]),
+        ReaderBlock(artworkUrl: 'artwork-1'),
+        ReaderBlock(runs: const [ReaderRun('后文')]),
+      ]);
+      final queue = ReadingProgressQueue(write: (_) async {});
+      final cubit = HtmlReaderCubit(
+        novelInfo: fixture.info,
+        initialAid: 'lns:1',
+        initialCid: 'a',
+        initialVolumes: fixture.volumes,
+        read:
+            ({required aid, required cid}) async =>
+                SourceChapter(doc.content, document: doc),
+        sessionGeneration: (_) => 0,
+        progress: queue,
+      );
+      addTearDown(cubit.close);
+      await cubit.loadChapter();
+      final loaded = cubit.state as HtmlReaderLoaded;
+      expect(loaded.parsedContent, hasLength(3));
+      expect((loaded.parsedContent[0] as ParsedStyledText).endOfTextRun, isTrue);
+      expect(loaded.parsedContent[1], isA<ParsedImage>());
+      expect((loaded.parsedContent[1] as ParsedImage).imageUrl, 'artwork-1');
+      expect((loaded.parsedContent[2] as ParsedStyledText).block.text, '后文');
+    },
+  );
+
+  test('calling pauseLocalBookWarm and toggleControls after close is safe', () async {
+    final queue = ReadingProgressQueue(write: (_) async {});
+    final cubit = fixture.reader(
+      ({required aid, required cid}) async => const SourceChapter('正文'),
+      queue,
+    );
+    await cubit.close();
+    expect(cubit.pauseLocalBookWarm, returnsNormally);
+    expect(cubit.toggleControls, returnsNormally);
+  });
 }
