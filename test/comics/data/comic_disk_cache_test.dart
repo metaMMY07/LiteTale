@@ -1038,6 +1038,52 @@ void main() {
     },
   );
 
+  test('a stale image stays invalid after 129 page invalidations', () async {
+    final store = SourceCacheStore();
+    await store.initialize(tempDir.path);
+    addTearDown(store.dispose);
+    final started = Completer<void>();
+    final gate = Completer<void>();
+    final repo = _makeRepo(
+      store: store,
+      customImageLoader: (page) async {
+        if (!started.isCompleted) {
+          started.complete();
+          await gate.future;
+        }
+        return ComicImageBytes(
+          page: page,
+          bytes: _pngBytes,
+          mimeType: 'image/png',
+          fromCache: false,
+        );
+      },
+      handler: (_) async => http.Response('unused', 404),
+    );
+    addTearDown(repo.close);
+    await repo.ensureReady();
+    ComicImage page(int index) => ComicImage(
+      site: ComicSite.copy,
+      comicId: 'book',
+      chapterId: 'ch',
+      index: index,
+      url: 'https://cdn/$index.png',
+    );
+
+    final old = repo.images.load(page(0));
+    await started.future;
+    await repo.images.load(page(0), forceRefresh: true);
+    for (var i = 0; i < 129; i++) {
+      repo.images.invalidate(page(i));
+    }
+    await store.flush();
+    gate.complete();
+    await old;
+    await store.flush();
+    expect(repo.images.peek(page(0)), isNull);
+    expect(repo.images.hasCached(page(0)), isFalse);
+  });
+
   test(
     'forceRefresh on pageA does not block concurrent pageB from caching, and invalidateChapter blocks stale writes',
     () async {
@@ -1120,6 +1166,9 @@ void main() {
       final futureStale = repo.images.load(stalePage);
       await staleStarted.future;
       await repo.images.invalidateChapter('c1', 'ch-stale');
+      for (var i = 0; i < 128; i++) {
+        await repo.images.invalidateChapter('c1', 'other-$i');
+      }
       staleGate.complete();
       await futureStale;
       await store.flush();
