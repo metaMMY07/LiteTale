@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:io';
 
@@ -10,13 +11,15 @@ var _screenUpOnReadingProperty = false;
 bool get currentScreenUpOnReading => _screenUpOnReadingProperty;
 
 Future initScreenUpOnReading() async {
-  var v = await loadProperty(key: key);
-  if (v != "") {
-    var a = bool.tryParse(v);
-    if (a != null) {
-      _screenUpOnReadingProperty = a;
+  try {
+    var v = await loadProperty(key: key);
+    if (v != "") {
+      var a = bool.tryParse(v);
+      if (a != null) {
+        _screenUpOnReadingProperty = a;
+      }
     }
-  }
+  } catch (_) {}
 }
 
 Widget screenUpOnReadingSetting() {
@@ -30,7 +33,9 @@ Widget screenUpOnReadingSetting() {
             setState(() {
               _screenUpOnReadingProperty = v;
             });
-            saveProperty(key: key, value: "$v");
+            unawaited(
+              saveProperty(key: key, value: "$v").catchError((Object _) {}),
+            );
           },
         );
       },

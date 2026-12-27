@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:crypto/crypto.dart';
 import 'package:file_selector/file_selector.dart';
@@ -146,6 +147,7 @@ class ImportedFontStore {
   final Future<void> Function(String, Uint8List) _register;
   final _registered = <String>{};
   Directory? _directory;
+  int _writeSeq = 0;
 
   void initialize(String root) =>
       _directory = Directory('$root/imported_fonts');
@@ -156,21 +158,46 @@ class ImportedFontStore {
   }
 
   Future<ImportedFont> importFile(XFile input) async {
-    final name = input.name;
+    if (_directory == null) throw const FontImportException('字体设置尚未初始化，请稍后重试');
     if (await input.length() > maxImportedFontBytes) {
       throw const FontImportException('字体文件不能超过 64 MB');
     }
-    final bytes = await input.readAsBytes();
+    final builder = BytesBuilder(copy: false);
+    var length = 0;
+    await for (final chunk in input.openRead()) {
+      length += chunk.length;
+      if (length > maxImportedFontBytes) {
+        throw const FontImportException('字体文件不能超过 64 MB');
+      }
+      builder.add(chunk);
+    }
+    final bytes = builder.takeBytes();
     final digest = await compute(inspectFontBytes, bytes);
     // SAF providers can replace the extension based on an incorrect MIME type.
     // The validated SFNT header is authoritative, rather than the cache name.
     final extension =
         ByteData.sublistView(bytes).getUint32(0) == 0x4f54544f ? 'otf' : 'ttf';
+    final rawName = input.name.trim();
+    final name = rawName.isEmpty ? '自定义字体.$extension' : rawName;
     final font = ImportedFont(name: name, digest: digest, extension: extension);
     final file = _file(font);
     await _directory!.create(recursive: true);
     // Only our immutable, app-private copy is used after the picker returns.
-    await file.writeAsBytes(bytes, flush: true);
+    final temp = File('${file.path}.${++_writeSeq}.tmp');
+    try {
+      await temp.writeAsBytes(bytes, flush: true);
+      try {
+        await temp.rename(file.path);
+      } catch (_) {
+        await file.writeAsBytes(bytes, flush: true);
+        if (await temp.exists()) await temp.delete();
+      }
+    } catch (_) {
+      try {
+        if (await temp.exists()) await temp.delete();
+      } catch (_) {}
+      rethrow;
+    }
     await _load(font, bytes);
     return font;
   }

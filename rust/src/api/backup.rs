@@ -398,9 +398,13 @@ fn validate_media(snapshot: &Value) -> Result<()> {
         .and_then(|v| v.as_object())
     {
         for (name, value) in files {
-            let bytes =
-                base64::engine::general_purpose::STANDARD.decode(text(value, 90 * 1024 * 1024)?)?;
-            if name.ends_with(".ttf") || name.ends_with(".otf") {
+            let encoded = text(value, 90 * 1024 * 1024)?;
+            let is_font = name.ends_with(".ttf") || name.ends_with(".otf");
+            if !is_font {
+                ensure!(encoded.len() <= 28 * 1024 * 1024, "纸张图片过大");
+            }
+            let bytes = base64::engine::general_purpose::STANDARD.decode(encoded)?;
+            if is_font {
                 ensure!(
                     bytes.len() >= 12
                         && bytes.len() <= 64 * 1024 * 1024
@@ -427,7 +431,14 @@ fn validate_media(snapshot: &Value) -> Result<()> {
                         && dimensions.0 as u64 * dimensions.1 as u64 <= 24000000,
                     "纸张分辨率过大"
                 );
-                image::load_from_memory_with_format(&bytes, format)?;
+                let mut reader =
+                    image::io::Reader::with_format(std::io::Cursor::new(&bytes), format);
+                let mut limits = image::io::Limits::default();
+                limits.max_image_width = Some(16384);
+                limits.max_image_height = Some(16384);
+                limits.max_alloc = Some(128 * 1024 * 1024);
+                reader.limits(limits);
+                reader.decode()?;
             }
             media.insert(name.clone(), bytes);
         }
@@ -1422,5 +1433,15 @@ mod tests {
         let mut invalid = sample();
         invalid["settings"]["properties"]["reader_page_curl_v1"] = json!("bounce");
         assert!(validate(&invalid).is_err());
+    }
+
+    #[test]
+    fn rejects_oversized_base64_paper_before_decoding() {
+        let mut data = sample();
+        data["settings"]["media"] = json!({"files": {
+            "light_reader_background.png": "A".repeat(28 * 1024 * 1024 + 1)
+        }});
+        let err = validate_media(&data).unwrap_err();
+        assert!(err.to_string().contains("纸张图片过大"));
     }
 }

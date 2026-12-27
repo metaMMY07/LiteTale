@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:wild/widgets/platform_controls.dart';
 import 'dart:io';
 
@@ -10,13 +11,15 @@ var _screenUpOnScrollProperty = true;
 bool get currentScreenUpOnScroll => _screenUpOnScrollProperty;
 
 Future initScreenUpOnScroll() async {
-  var v = await loadProperty(key: key);
-  if (v != "") {
-    var a = bool.tryParse(v);
-    if (a != null) {
-      _screenUpOnScrollProperty = a;
+  try {
+    var v = await loadProperty(key: key);
+    if (v != "") {
+      var a = bool.tryParse(v);
+      if (a != null) {
+        _screenUpOnScrollProperty = a;
+      }
     }
-  }
+  } catch (_) {}
 }
 
 Widget screenUpOnScrollSetting() {
@@ -30,7 +33,9 @@ Widget screenUpOnScrollSetting() {
             setState(() {
               _screenUpOnScrollProperty = v;
             });
-            saveProperty(key: key, value: "$v");
+            unawaited(
+              saveProperty(key: key, value: "$v").catchError((Object _) {}),
+            );
           },
         );
       },

@@ -22,7 +22,8 @@ pub fn decode_chapter_font(data: Vec<u8>) -> anyhow::Result<Vec<u8>> {
         Ok(decoded)
     } else {
         anyhow::ensure!(
-            &data[..4] == b"\x00\x01\x00\x00" || &data[..4] == b"OTTO",
+            data.len() >= 12
+                && (&data[..4] == b"\x00\x01\x00\x00" || &data[..4] == b"OTTO"),
             "Unsupported chapter font format"
         );
         Ok(data)
@@ -40,5 +41,7 @@ mod tests {
         header[16..20].copy_from_slice(&u32::MAX.to_be_bytes());
         assert!(decode_chapter_font(header).is_err());
         assert!(decode_chapter_font(b"html".to_vec()).is_err());
+        assert!(decode_chapter_font(b"OTTO".to_vec()).is_err());
+        assert!(decode_chapter_font(b"\x00\x01\x00\x00".to_vec()).is_err());
     }
 }

@@ -396,4 +396,31 @@ void main() {
       throwsA(isA<FontImportException>()),
     );
   });
+
+  test(
+    'ImportedFontStore.importFile fails before initialize, normalizes blank names, and leaves no .tmp',
+    () async {
+      final uninitialized = ImportedFontStore(register: (_, _) async {});
+      await expectLater(
+        uninitialized.importFile(XFile.fromData(fontBytes, name: 'a.ttf')),
+        throwsA(isA<FontImportException>()),
+      );
+
+      final dir = Directory.systemTemp.createTempSync('font-atomic-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = ImportedFontStore(register: (_, _) async {})
+        ..initialize(dir.path);
+      final imported = await store.importFile(
+        XFile.fromData(fontBytes, name: '   '),
+      );
+      expect(imported.name, isNotEmpty);
+      expect(
+        ImportedFont.fromJson(imported.toJson())?.toJson(),
+        imported.toJson(),
+      );
+      final fontDir = Directory('${dir.path}/imported_fonts');
+      final entries = fontDir.listSync().map((e) => e.path).toList();
+      expect(entries.any((p) => p.endsWith('.tmp')), isFalse);
+    },
+  );
 }
