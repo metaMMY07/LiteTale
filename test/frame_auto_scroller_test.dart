@@ -71,4 +71,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
   });
+
+  testWidgets(
+    'ignores non-finite or non-positive speed, jumps before onEnd, and disposes active ticker',
+    (tester) async {
+      final controller = ScrollController();
+      var speed = double.nan;
+      var ended = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SingleChildScrollView(
+            controller: controller,
+            child: const SizedBox(height: 1000),
+          ),
+        ),
+      );
+      final scroller = FrameAutoScroller(
+        vsync: tester,
+        controller: controller,
+        pixelsPerSecond: () => speed,
+        onEnd: () {
+          ended = true;
+          expect(controller.offset, controller.position.maxScrollExtent);
+        },
+      );
+      scroller.start();
+      await tester.pump();
+      for (final bad in [double.nan, double.infinity, 0.0, -10.0]) {
+        speed = bad;
+        await tester.pump(const Duration(milliseconds: 32));
+        expect(controller.offset, 0);
+      }
+
+      speed = 100000;
+      controller.jumpTo(controller.position.maxScrollExtent - 1);
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(ended, isTrue);
+      expect(controller.offset, controller.position.maxScrollExtent);
+
+      // Disposing while ticker is active must stop cleanly without assertion.
+      speed = 100;
+      controller.jumpTo(0);
+      scroller.start();
+      await tester.pump();
+      scroller.dispose();
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    },
+  );
 }

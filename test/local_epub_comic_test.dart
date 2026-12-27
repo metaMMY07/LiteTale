@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wild/comics/comics.dart';
 import 'package:wild/cubits/comics/comic_repository_scope.dart';
 import 'package:wild/cubits/comics/comic_reader_cubit.dart';
 import 'package:wild/pages/local_epub_library_page.dart';
@@ -235,6 +236,36 @@ void main() {
       expect(library.books.single.id, id);
     },
   );
+
+  test('saveProgress clamps out-of-range page indexes safely', () async {
+    final book = (await library.importFile(_comic())).book;
+    final index = library.comicIndex(book.id)!;
+    ReadingProgress? saved;
+    final queue = ReadingProgressQueue(
+      write: (value) async {
+        saved = value;
+      },
+    );
+    final source = LocalEpubComic(library, book, index, progress: queue);
+    await source.saveProgress(
+      ComicProgress(
+        site: LocalEpubComic.site,
+        comicId: book.id,
+        comicTitle: book.title,
+        coverUrl: book.coverUrl,
+        chapterId: book.id,
+        chapterName: book.title,
+        groupId: LocalEpubComic.volume,
+        pageIndex: 99,
+        pageCount: 100,
+        updatedAt: DateTime(2026, 12, 1),
+      ),
+    );
+    await queue.flush();
+    expect(saved, isNotNull);
+    expect(saved!.page, source.content.pages.length - 1);
+    expect(saved!.chapterId, book.chapterId(index.chapters.last));
+  });
 
   testWidgets(
     'iOS local shelf keeps folders and covers aligned and shows failures inline',

@@ -124,7 +124,12 @@ ParsedEpubBook parseLocalDocument(Uint8List bytes, String fileName) {
     if (RegExp(r'<!DOCTYPE|<!ENTITY', caseSensitive: false).hasMatch(text)) {
       throw const EpubImportException('不支持含自定义实体的 XML');
     }
-    final xml = XmlDocument.parse(text);
+    final XmlDocument xml;
+    try {
+      xml = XmlDocument.parse(text);
+    } on XmlException {
+      throw const EpubImportException('文档格式无效');
+    }
     final root = xml.rootElement;
     if (root.name.local != (format == 'docx' ? 'document' : 'FictionBook')) {
       throw const EpubImportException('文档格式无效');
@@ -253,7 +258,11 @@ String _decodeLocalText(Uint8List data) {
     final decoded = utf8.decode(data);
     return decoded.startsWith('\uFEFF') ? decoded.substring(1) : decoded;
   } on FormatException {
-    return const GbkCodec().decode(data);
+    try {
+      return const GbkCodec().decode(data);
+    } on FormatException {
+      throw const EpubImportException('文本编码无效或暂不支持');
+    }
   }
 }
 

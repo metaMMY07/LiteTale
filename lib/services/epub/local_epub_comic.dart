@@ -107,7 +107,7 @@ class LocalEpubComic with ComicReaderSource {
   @override
   Future<void> saveProgress(ComicProgress progress) async {
     if (!_current) return;
-    final page = progress.safePageIndex;
+    final page = progress.safePageIndex.clamp(0, content.pages.length - 1);
     _progress.enqueue(
       ReadingProgress(
         bookId: book.id,
@@ -153,7 +153,7 @@ class LocalEpubComic with ComicReaderSource {
     final marks = library.organization.comicBookmarks(book.id);
     return [
       for (final page in marks.keys.toList()..sort())
-        if (page < content.pages.length)
+        if (page >= 0 && page < content.pages.length)
           ComicPageBookmark(
             location: progressFor(
               detail: detail,

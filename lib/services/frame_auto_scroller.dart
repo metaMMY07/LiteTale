@@ -26,22 +26,28 @@ class FrameAutoScroller {
     _last = null;
   }
 
-  void dispose() => _ticker.dispose();
+  void dispose() {
+    stop();
+    _ticker.dispose();
+  }
+
   void _tick(Duration elapsed) {
     final previous = _last;
     _last = elapsed;
-    if (previous == null || !controller.hasClients) return;
+    if (previous == null || controller.positions.length != 1) return;
+    final speed = pixelsPerSecond();
+    if (!speed.isFinite || speed <= 0) return;
     final seconds =
         (elapsed - previous).inMicroseconds.clamp(0, 64000) / 1000000;
     final position = controller.position;
-    final next = (position.pixels + pixelsPerSecond() * seconds).clamp(
+    final next = (position.pixels + speed * seconds).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
     );
+    if (next != position.pixels) controller.jumpTo(next);
     if (next >= position.maxScrollExtent) {
       stop();
       onEnd();
     }
-    if (next != position.pixels) controller.jumpTo(next);
   }
 }

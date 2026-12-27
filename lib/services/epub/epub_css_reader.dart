@@ -305,7 +305,6 @@ class EpubCssReader {
           return images();
         }
       });
-      _check();
       _checkSource(recipe);
       if (raw.length > 256) throw StateError('本页插图区域过多');
       return raw

@@ -273,4 +273,25 @@ void main() {
       restored.dispose();
     },
   );
+
+  test(
+    'malformed fb2/docx XML and invalid non-UTF8/GBK text fail with EpubImportException',
+    () async {
+      await expectLater(
+        add('broken.fb2', utf8.encode('<FictionBook><unclosed>')),
+        throwsA(isA<EpubImportException>()),
+      );
+      await expectLater(
+        add(
+          'broken.docx',
+          zip({'word/document.xml': utf8.encode('<w:document><unclosed>')}),
+        ),
+        throwsA(isA<EpubImportException>()),
+      );
+      await expectLater(
+        add('bad_gbk.txt', [0x81, 0x20]),
+        throwsA(isA<EpubImportException>()),
+      );
+    },
+  );
 }
