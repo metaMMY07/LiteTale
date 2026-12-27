@@ -1211,6 +1211,7 @@ void main() {
       final chapterGate = Completer<void>();
       final detailStarted = Completer<void>();
       final chapterStarted = Completer<void>();
+      var catalogRequests = 0;
 
       final repo = _makeRepo(
         store: store,
@@ -1255,6 +1256,7 @@ void main() {
             });
           }
           if (path.contains('/group/default/chapters')) {
+            catalogRequests++;
             final offset =
                 int.tryParse(request.url.queryParameters['offset'] ?? '0') ?? 0;
             return _json({
@@ -1311,11 +1313,11 @@ void main() {
         isFalse,
       );
 
-      final resumed = await repo.catalogForResume(
-        'c-cap',
-        chapterId: 'never-found',
+      await expectLater(
+        repo.catalogForResume('c-cap', chapterId: 'never-found'),
+        throwsA(isA<ComicException>()),
       );
-      expect(resumed, hasLength(200));
+      expect(catalogRequests, 200);
     },
   );
 }

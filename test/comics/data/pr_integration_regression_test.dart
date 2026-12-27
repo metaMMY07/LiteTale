@@ -72,8 +72,9 @@ ComicRepository _repo(
 }
 
 class _ShortPageApi extends ComicApi {
-  _ShortPageApi()
+  _ShortPageApi({this.total = 30})
     : super(config: ComicSourceConfig.copy, transport: ComicHttpTransport());
+  final int total;
   final requested = <int>[];
   @override
   Future<ComicChapterPage> loadChapters(
@@ -84,10 +85,10 @@ class _ShortPageApi extends ComicApi {
   }) async {
     requested.add(page);
     final start = page == 0 ? 0 : 6 + (page - 1) * 12;
-    final end = (start + (page == 0 ? 6 : 12)).clamp(0, 30);
+    final end = (start + (page == 0 ? 6 : 12)).clamp(0, total);
     return ComicChapterPage(
       items: [for (var i = start; i < end; i++) _chapter(i)],
-      total: 30,
+      total: total,
       offset: start,
       limit: 12,
     );
@@ -174,6 +175,17 @@ void main() {
       await repo.close();
     },
   );
+
+  test('resume crosses 200 short pages and stops after the neighbour', () async {
+    final api = _ShortPageApi(total: 2500);
+    final repo = _repo(store, api: api);
+    addTearDown(repo.close);
+    await repo.ensureReady();
+    final chapters = await repo.catalogForResume('book', chapterId: 'c2394');
+    expect(chapters[2394].id, 'c2394');
+    expect(chapters[2395].id, 'c2395');
+    expect(api.requested, List.generate(201, (i) => i));
+  });
 
   test(
     'one cancelled image consumer does not cancel another consumer',

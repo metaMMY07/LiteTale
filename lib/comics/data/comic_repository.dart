@@ -549,20 +549,34 @@ class ComicRepository with ComicReaderSource {
   }) async {
     final items = <ComicChapter>[];
     final seen = <String>{};
-    for (var page = 0; page < 200 && items.length < 20000; page++) {
+    const maxChapters = 20000;
+    int? total;
+    var contiguous = true;
+    for (var page = 0; ; page++) {
       final batch = await chapters(comicId, group: group, page: page);
       ReadRequest.current?.check();
       if (isStillCurrent?.call() == false) throw const ReadCancelled();
+      total ??= batch.total;
       final before = items.length;
-      items.addAll(batch.items.where((chapter) => seen.add(chapter.id)));
-      final index = items.indexWhere((chapter) => chapter.id == chapterId);
+      contiguous = contiguous && batch.offset == before && batch.total == total;
+      for (final chapter in batch.items) {
+        if (!seen.add(chapter.id)) continue;
+        if (items.length == maxChapters) {
+          throw const ComicException('漫画目录超过续读上限');
+        }
+        items.add(chapter);
+      }
       if (!batch.hasMore ||
-          (index >= 0 && index + 1 < items.length) ||
-          items.length == before) {
+          (seen.contains(chapterId) && items.last.id != chapterId)) {
         return items;
       }
+      // Only extend the request budget for a bounded, advancing short-page feed.
+      if (items.length == before ||
+          items.length == maxChapters ||
+          (page >= 199 && (!contiguous || total > maxChapters))) {
+        throw const ComicException('漫画目录不完整，无法定位续读章节');
+      }
     }
-    return items;
   }
 
   ComicChapterContent? peekChapter(String comicId, String chapterId) {
