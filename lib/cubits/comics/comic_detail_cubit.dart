@@ -422,6 +422,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   }
 
   Future<void> selectGroup(String groupId) async {
+    if (isClosed) return;
     if (state.activeGroupId == groupId && state.activeGroup.page >= 0) return;
     emit(
       state.copyWith(
@@ -449,6 +450,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     bool reset = false,
     bool refresh = false,
   }) async {
+    if (isClosed) return;
     final current = state.groups[groupId] ?? const ComicGroupChaptersState();
     if (!reset &&
         (current.loading || (current.page >= 0 && !current.hasMore))) {
@@ -521,10 +523,12 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   }
 
   void toggleSortOrder() {
+    if (isClosed) return;
     emit(state.copyWith(sortReversed: !state.sortReversed));
   }
 
   void toggleSelectionMode([bool? enabled]) {
+    if (isClosed) return;
     final next = enabled ?? !state.selectionMode;
     emit(
       state.copyWith(
@@ -535,12 +539,14 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   }
 
   void toggleChapterSelected(String chapterId) {
+    if (isClosed) return;
     final next = Set<String>.from(state.selectedChapterIds);
     if (!next.add(chapterId)) next.remove(chapterId);
     emit(state.copyWith(selectionMode: true, selectedChapterIds: next));
   }
 
   void selectAllVisible(Iterable<ComicChapter> chapters) {
+    if (isClosed) return;
     final ids = {for (final chapter in chapters) chapter.id};
     if (ids.isEmpty) return;
     final selected = {...state.selectedChapterIds};
@@ -567,7 +573,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
     final detail = state.detail;
     if (detail == null) return;
     await repository.setRemoteBookmark(detail.comic, saved: saved);
-    onLibraryChanged?.call();
+    if (!isClosed) onLibraryChanged?.call();
   }
 
   void refreshLocalProgress() {
@@ -577,6 +583,7 @@ class ComicDetailCubit extends Cubit<ComicDetailState> {
   }
 
   Future<void> cacheSelectedChapters() async {
+    if (isClosed) return;
     final selectedIds = state.selectedChapterIds;
     if (selectedIds.isEmpty || state.downloadStatus.active) return;
     final chapters = [

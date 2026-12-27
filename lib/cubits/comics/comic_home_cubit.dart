@@ -32,6 +32,7 @@ class ComicHomeCubit extends Cubit<ComicHomeState> {
   int _generation = 0;
 
   Future<void> load({bool refresh = false}) async {
+    if (isClosed) return;
     _active?.cancel();
     final request = _active = ReadRequest();
     final generation = ++_generation;

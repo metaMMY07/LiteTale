@@ -33,6 +33,7 @@ class ComicCommentsCubit extends Cubit<ComicCommentsState> {
   int _nextOffset = 0;
 
   Future<void> load({bool refresh = false}) async {
+    if (isClosed) return;
     if (state.loading && !refresh) return;
     if (!refresh && state.total != null && !state.hasMore) return;
     if (refresh) _request?.cancel();
@@ -93,7 +94,7 @@ class ComicCommentsCubit extends Cubit<ComicCommentsState> {
         ComicCommentsState(
           items: previous,
           total: refresh ? null : state.total,
-          hasMore: state.hasMore,
+          hasMore: refresh ? false : state.hasMore,
           error: error,
         ),
       );

@@ -86,6 +86,7 @@ class ComicCategoryCubit extends Cubit<ComicCategoryState> {
     bool clearTop = false,
     Map<String, String>? sourceOptions,
   }) async {
+    if (isClosed) return;
     emit(
       state.copyWith(
         ordering: ordering,
@@ -99,6 +100,7 @@ class ComicCategoryCubit extends Cubit<ComicCategoryState> {
   }
 
   Future<void> load({bool reset = false}) async {
+    if (isClosed) return;
     if (!reset && (state.loading || state.loadingMore || !state.hasMore)) {
       return;
     }
@@ -134,7 +136,7 @@ class ComicCategoryCubit extends Cubit<ComicCategoryState> {
           options: options,
           items: merged,
           page: nextPage,
-          hasMore: result.hasMore,
+          hasMore: result.hasMore && (reset || merged.length > state.items.length),
           loading: false,
           loadingMore: false,
           error: () => null,
@@ -216,11 +218,13 @@ class ComicRankCubit extends Cubit<ComicRankState> {
   int _generation = 0;
 
   Future<void> setFilter({String? dateType, String? audienceType}) async {
+    if (isClosed) return;
     emit(state.copyWith(dateType: dateType, audienceType: audienceType));
     await load(reset: true);
   }
 
   Future<void> load({bool reset = true}) async {
+    if (isClosed) return;
     if (!reset && (state.loading || state.loadingMore || !state.hasMore)) {
       return;
     }
@@ -251,7 +255,9 @@ class ComicRankCubit extends Cubit<ComicRankState> {
         state.copyWith(
           items: merged,
           page: nextPage,
-          hasMore: list.length >= pageSize,
+          hasMore:
+              list.length >= pageSize &&
+              (reset || merged.length > state.items.length),
           loading: false,
           loadingMore: false,
           error: () => null,
@@ -328,11 +334,13 @@ class ComicSearchCubit extends Cubit<ComicSearchState> {
   ReadRequest? _active;
   int _generation = 0;
   Future<void> selectSourceOption(String id, String value) async {
+    if (isClosed) return;
     emit(state.copyWith(sourceOptions: {...state.sourceOptions, id: value}));
     await search(state.query);
   }
 
   Future<void> search(String query) async {
+    if (isClosed) return;
     final trimmed = query.trim();
     final options = state.sourceOptions;
     _active?.cancel();
@@ -372,7 +380,8 @@ class ComicSearchCubit extends Cubit<ComicSearchState> {
   }
 
   Future<void> loadMore() async {
-    if (state.query.isEmpty ||
+    if (isClosed ||
+        state.query.isEmpty ||
         state.loading ||
         state.loadingMore ||
         !state.hasMore) {
@@ -393,12 +402,16 @@ class ComicSearchCubit extends Cubit<ComicSearchState> {
         ),
       );
       if (isClosed || generation != _generation || request.isCancelled) return;
+      final merged = ComicCategoryCubit._dedupe([
+        ...state.items,
+        ...result.items,
+      ]);
       emit(
         state.copyWith(
-          items: ComicCategoryCubit._dedupe([...state.items, ...result.items]),
+          items: merged,
           total: result.total,
           page: nextPage,
-          hasMore: result.hasMore,
+          hasMore: result.hasMore && merged.length > state.items.length,
           loadingMore: false,
           error: () => null,
         ),

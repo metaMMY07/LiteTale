@@ -7,7 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wild/comics/comics.dart';
 import 'package:wild/comics/data/comic_api.dart';
+import 'package:wild/cubits/comics/comic_catalog_cubit.dart';
 import 'package:wild/cubits/comics/comic_comments_cubit.dart';
+import 'package:wild/cubits/comics/comic_detail_cubit.dart';
+import 'package:wild/cubits/comics/comic_home_cubit.dart';
+import 'package:wild/cubits/comics/comic_reader_cubit.dart';
 
 ComicProgress location(String chapter, int page, {String book = 'book'}) =>
     ComicProgress(
@@ -327,4 +331,124 @@ void main() {
       await repo.close();
     },
   );
+
+  test('closed comic cubits ignore follow-up calls without throwing', () async {
+    final repo = repository(MockClient((_) async => response({'code': 200})));
+    final detail = ComicDetail(
+      comic: const ComicSummary(
+        site: ComicSite.copy,
+        pathWord: 'book',
+        title: 'Book',
+        coverUrl: '',
+      ),
+    );
+    final commentsCubit = ComicCommentsCubit(
+      repository: repo,
+      comicId: 'book',
+      chapterId: 'c',
+    );
+    final homeCubit = ComicHomeCubit(repo);
+    final categoryCubit = ComicCategoryCubit(repo);
+    final rankCubit = ComicRankCubit(repo);
+    final searchCubit = ComicSearchCubit(repo);
+    final detailCubit = ComicDetailCubit(repository: repo, comicId: 'book');
+    final readerCubit = ComicReaderCubit(
+      repository: repo,
+      detail: detail,
+      initialChapterId: 'c',
+    );
+
+    await Future.wait([
+      commentsCubit.close(),
+      homeCubit.close(),
+      categoryCubit.close(),
+      rankCubit.close(),
+      searchCubit.close(),
+      detailCubit.close(),
+      readerCubit.close(),
+    ]);
+
+    await commentsCubit.load();
+    await homeCubit.load();
+    await categoryCubit.load();
+    await rankCubit.load();
+    await searchCubit.search('abc');
+    await searchCubit.loadMore();
+    await detailCubit.selectGroup('default');
+    await detailCubit.loadChaptersForGroup('default');
+    detailCubit.toggleSortOrder();
+    await detailCubit.cacheSelectedChapters();
+    await readerCubit.loadChapter(chapterId: 'c2');
+
+    await repo.close();
+  });
+
+  test('ComicCommentsCubit clears hasMore when a refresh fails', () async {
+    var shouldFail = false;
+    final repo = repository(
+      MockClient((_) async {
+        if (shouldFail) return response({'code': 500}, status: 500);
+        return response(comments('c', 0, 10, total: 38));
+      }),
+    );
+    final cubit = ComicCommentsCubit(
+      repository: repo,
+      comicId: 'book',
+      chapterId: 'c',
+    );
+    await cubit.load();
+    expect(cubit.state.hasMore, isTrue);
+
+    shouldFail = true;
+    await cubit.load(refresh: true);
+    expect(cubit.state.error, isNotNull);
+    expect(cubit.state.hasMore, isFalse);
+
+    await cubit.close();
+    await repo.close();
+  });
+
+  test('ComicCategoryCubit and ComicSearchCubit stop hasMore on duplicate-only page', () async {
+    final duplicatePage = {
+      'code': 200,
+      'results': {
+        'total': 50,
+        'list': [
+          {
+            'name': 'Book 1',
+            'path_word': 'book-1',
+            'cover': 'https://example.org/1.png',
+          },
+        ],
+      },
+    };
+    final repo = repository(
+      MockClient((req) async {
+        if (req.url.path.contains('h5/filter/comic/tags')) {
+          return response({'code': 200, 'results': {'theme': <Object>[]}});
+        }
+        return response(duplicatePage);
+      }),
+    );
+
+    final category = ComicCategoryCubit(repo);
+    await category.load(reset: true);
+    expect(category.state.items.map((e) => e.pathWord), ['book-1']);
+    expect(category.state.hasMore, isTrue);
+    await category.load(reset: false);
+    expect(category.state.items.map((e) => e.pathWord), ['book-1']);
+    expect(category.state.hasMore, isFalse);
+    await category.close();
+
+    final search = ComicSearchCubit(repo);
+    await search.search('book');
+    expect(search.state.items.map((e) => e.pathWord), ['book-1']);
+    expect(search.state.hasMore, isTrue);
+    await search.loadMore();
+    expect(search.state.items.map((e) => e.pathWord), ['book-1']);
+    expect(search.state.hasMore, isFalse);
+    await search.close();
+
+    await repo.close();
+  });
 }

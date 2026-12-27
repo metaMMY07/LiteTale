@@ -118,6 +118,7 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     int? initialPageIndex,
     bool refresh = false,
   }) async {
+    if (!_sessionValid) return;
     if (chapterId != null) {
       _chapterId = chapterId;
       _pendingInitialPage = initialPageIndex ?? 0;
@@ -129,7 +130,12 @@ class ComicReaderCubit extends Cubit<ComicReaderState> {
     final request = _activeChapterRequest = ReadRequest();
     final generation = ++_generation;
 
-    emit(ComicReaderState(loading: true, pageIndex: _pendingInitialPage));
+    emit(
+      ComicReaderState(
+        loading: true,
+        pageIndex: _pendingInitialPage < 0 ? 0 : _pendingInitialPage,
+      ),
+    );
     try {
       if (refresh) {
         await _online?.invalidateChapterImages(comicId, _chapterId);
