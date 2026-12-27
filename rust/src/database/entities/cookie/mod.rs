@@ -1,7 +1,7 @@
 use std::ops::Deref;
 
 use sea_orm::DatabaseConnection;
-use sea_orm_migration::{MigrationTrait, MigratorTrait};
+use sea_orm_migration::MigratorTrait;
 
 use crate::database::COOKIE_DB_CONNECT;
 

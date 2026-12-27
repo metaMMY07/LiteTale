@@ -131,7 +131,7 @@ class EpubReaderPositionStore {
     if (!_validChapter(bookId, chapterId) || !_validPosition(position)) {
       return Future.error(ArgumentError('本地阅读位置无效'));
     }
-    _revision++;
+    final revision = ++_revision;
     _cache.remove(bookId);
     final encoded = jsonEncode({
       'version': 1,
@@ -144,7 +144,9 @@ class EpubReaderPositionStore {
     });
     return _serialize(() async {
       await _writeProperty(_key(bookId), encoded);
-      _remember(bookId, _SavedPosition(chapterId, position));
+      if (revision == _revision) {
+        _remember(bookId, _SavedPosition(chapterId, position));
+      }
     });
   }
 
@@ -152,13 +154,13 @@ class EpubReaderPositionStore {
     if (!isLocalBook(bookId)) {
       return Future.error(ArgumentError('本地书籍编号无效'));
     }
-    _revision++;
+    final revision = ++_revision;
     _cache.remove(bookId);
     return _serialize(() async {
       // Property storage has no delete method. An empty value is explicitly
       // treated as absent by this versioned, local-book-only reader.
       await _writeProperty(_key(bookId), '');
-      _remember(bookId, null);
+      if (revision == _revision) _remember(bookId, null);
     });
   }
 

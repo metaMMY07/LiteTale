@@ -289,4 +289,12 @@ void main() {
       book.close();
     },
   );
+
+  test('warm returns null for out-of-range page index', () async {
+    final book = flow([2, 2]);
+    final window = await book.open('0');
+    expect(await book.warm(window, -1), isNull);
+    expect(await book.warm(window, window.refs.length), isNull);
+    book.close();
+  });
 }

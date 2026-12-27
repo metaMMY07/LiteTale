@@ -1729,10 +1729,7 @@ impl Wenku8Client {
                 if e.name.local.to_string().eq("td") {
                     let mut aid = "".to_string();
                     let mut bid = "".to_string();
-                    let mut title = "".to_string();
-                    let mut author = "".to_string();
                     let mut cid = "".to_string();
-                    let mut chapter_name = "".to_string();
 
                     let parent =
                         ElementRef::wrap(parent).with_context(|| "Failed to wrap parent")?;
@@ -1757,14 +1754,14 @@ impl Wenku8Client {
                     if let Some(bid_value) = pairs_map.get("bid") {
                         bid = bid_value.to_string();
                     }
-                    title = a.text().collect::<String>();
+                    let title = a.text().collect::<String>();
                     let next = next_element_sibling(next)
                         .with_context(|| "Failed to find next sibling element")?;
                     let a = next
                         .select(&a_selector)
                         .next()
                         .ok_or_else(|| anyhow!("Failed to find a"))?;
-                    author = a.text().collect::<String>();
+                    let author = a.text().collect::<String>();
                     let next = next_element_sibling(next)
                         .with_context(|| "Failed to find next sibling element")?;
                     let a = next
@@ -1780,7 +1777,7 @@ impl Wenku8Client {
                     if let Some(cid_value) = pairs_map.get("cid") {
                         cid = cid_value.to_string();
                     }
-                    chapter_name = a.text().collect::<String>();
+                    let chapter_name = a.text().collect::<String>();
                     novels.push(BookcaseItem {
                         aid,
                         bid,

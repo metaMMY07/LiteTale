@@ -431,6 +431,42 @@ void main() {
     expect(ReaderPageOffsets(sample).charactersThrough(-1), 2);
     expect(ReaderPageOffsets(sample).charactersThrough(99), 4);
   });
+
+  test(
+    'a superseded write does not repopulate RAM cache after clear is queued',
+    () async {
+      final firstWrite = Completer<void>();
+      final secondWrite = Completer<void>();
+      var call = 0;
+      final store = EpubReaderPositionStore(
+        readProperty: (_) async => '',
+        writeProperty: (_, _) async {
+          call++;
+          if (call == 1) {
+            await firstWrite.future;
+          } else {
+            await secondWrite.future;
+          }
+        },
+      );
+      final writeFuture = store.write(
+        book,
+        chapter(1),
+        const ReaderPosition(12, 0, false),
+      );
+      await Future<void>.delayed(Duration.zero);
+      final clearFuture = store.clear(book);
+
+      firstWrite.complete();
+      await writeFuture;
+
+      expect(await store.read(book, chapter(1)), isNull);
+
+      secondWrite.complete();
+      await clearFuture;
+      expect(await store.read(book, chapter(1)), isNull);
+    },
+  );
 }
 
 (int, int, bool)? _fields(ReaderPosition? position) =>

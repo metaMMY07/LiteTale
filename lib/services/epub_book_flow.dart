@@ -47,10 +47,12 @@ class EpubFlowWindow {
   final int index, chapterCount;
   final Object token;
   bool get hasBefore =>
-      refs.first.owner.ordinal > 0 || refs.first.localIndex > 0;
+      refs.isNotEmpty &&
+      (refs.first.owner.ordinal > 0 || refs.first.localIndex > 0);
   bool get hasAfter =>
-      refs.last.owner.ordinal < chapterCount - 1 ||
-      refs.last.localIndex < refs.last.owner.pages.length - 1;
+      refs.isNotEmpty &&
+      (refs.last.owner.ordinal < chapterCount - 1 ||
+          refs.last.localIndex < refs.last.owner.pages.length - 1);
 }
 
 /// A rolling book window, not one giant concatenation/pagination of the EPUB.
@@ -235,6 +237,9 @@ class EpubBookFlow {
     int prefetchDistance = 16,
   }) async {
     _check();
+    if (window.refs.isEmpty || index < 0 || index >= window.refs.length) {
+      return null;
+    }
     if (window.refs.length - index > prefetchDistance || !window.hasAfter) {
       return null;
     }
