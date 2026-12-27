@@ -114,6 +114,9 @@ class ComicHttpTransport {
       throw const ComicHttpException('漫画请求地址无效');
     }
     final limit = requestMaxBytes ?? maxBytes;
+    if (limit <= 0) {
+      throw const ComicHttpException('漫画响应超过大小上限');
+    }
     final effectiveHeaders = <String, String>{...headers};
     final scope = sessionScope;
     final authority = sessionAuthority;
@@ -122,8 +125,12 @@ class ComicHttpTransport {
       final session = authority.headersFor(scope(), uri);
       if (session != null) {
         usedSession = true;
+        effectiveHeaders.removeWhere(
+          (k, _) => k.toLowerCase() == 'user-agent',
+        );
         effectiveHeaders['User-Agent'] = session.userAgent;
         if (session.cookieHeader.isNotEmpty) {
+          effectiveHeaders.removeWhere((k, _) => k.toLowerCase() == 'cookie');
           effectiveHeaders['Cookie'] = session.cookieHeader;
         }
       }
@@ -288,12 +295,20 @@ class ComicHttpTransport {
           for (final entry in rawHeaders.entries)
             entry.key.toString().toLowerCase(): entry.value.toString(),
       };
-      final finalUri = Uri.tryParse(result?['url'] as String? ?? '');
+      final rawUrl = result?['url'];
+      final finalUri = rawUrl is String ? Uri.tryParse(rawUrl) : null;
+      final safeFinalUri =
+          finalUri != null &&
+                  const {'http', 'https'}.contains(finalUri.scheme) &&
+                  finalUri.hasAuthority &&
+                  finalUri.userInfo.isEmpty
+              ? finalUri
+              : uri;
       return ComicHttpResponse(
         statusCode: statusCode,
         headers: responseHeaders,
         bytes: bytes,
-        finalUri: finalUri?.hasAuthority == true ? finalUri! : uri,
+        finalUri: safeFinalUri,
       );
     } on PlatformException catch (error) {
       scope?.check();

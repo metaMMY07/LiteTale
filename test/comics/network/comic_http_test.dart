@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/comics/network/comic_http.dart';
 import 'package:wild/services/read_request.dart';
+import 'package:wild/services/source_access.dart';
 
 void main() {
   late HttpServer server;
@@ -113,5 +114,61 @@ void main() {
       expect((await transport.get(base.resolve('/retry'))).text, 'complete');
       finish.complete();
     },
+  );
+
+  test(
+    'session headers replace lowercase User-Agent/Cookie and non-positive limit fails',
+    () async {
+      final authority = _StaticSessionAuthority();
+      const scope = SourceSessionScope(
+        sourceId: 'copy',
+        sourceRevision: 1,
+        accountGeneration: 0,
+      );
+
+      final seenAgents = <String>[];
+      final seenCookies = <String>[];
+      respond = (request) async {
+        seenAgents.addAll(request.headers['user-agent'] ?? const []);
+        seenCookies.addAll(request.headers['cookie'] ?? const []);
+        request.response.write('ok');
+        await request.response.close();
+      };
+
+      final transport = ComicHttpTransport(
+        sessionAuthority: authority,
+        sessionScope: () => scope,
+      );
+      await expectLater(
+        transport.get(base.resolve('/zero'), requestMaxBytes: 0),
+        throwsA(isA<ComicHttpException>()),
+      );
+      final resp = await transport.get(
+        base.resolve('/headers'),
+        headers: const {'user-agent': 'StaleUA/0.1', 'cookie': 'sid=old'},
+      );
+      expect(resp.text, 'ok');
+      expect(seenAgents, ['SessionUA/1.0']);
+      expect(seenCookies, ['sid=fresh']);
+    },
+  );
+}
+
+class _StaticSessionAuthority extends SourceSessionAuthority {
+  @override
+  SourceSessionRequestHeaders? headersFor(
+    SourceSessionScope scope,
+    Uri target,
+  ) => const SourceSessionRequestHeaders(
+    userAgent: 'SessionUA/1.0',
+    cookieHeader: 'sid=fresh',
+    cookies: [
+      SourceBrowserCookie(
+        name: 'sid',
+        value: 'fresh',
+        domain: '127.0.0.1',
+        path: '/',
+      ),
+    ],
   );
 }

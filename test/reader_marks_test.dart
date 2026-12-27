@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -618,5 +619,32 @@ void main() {
       color: ReaderMarkColor.yellow,
     );
     expect(negative.offsetIn('前文 唯一片段 后文'), 3);
+  });
+
+  test('ReaderMarkStore rejects non-Map mark entry, preserves surrogate pairs, and guards dispose', () async {
+    final memory = <String, String>{};
+    final badStore = ReaderMarkStore(
+      read: (_) async => jsonEncode({
+        'version': 1,
+        'book': 'bad',
+        'marks': ['not-a-map'],
+      }),
+      write: (key, value) async => memory[key] = value,
+    );
+    await expectLater(badStore.load('bad'), throwsFormatException);
+
+    final store = ReaderMarkStore(
+      read: (key) async => memory[key] ?? '',
+      write: (key, value) async => memory[key] = value,
+    );
+    final quote = 'a${'😀' * (ReaderMark.maxQuoteLength ~/ 2 + 5)}';
+    await store.addBookmark('43', _location, quote: quote);
+    final saved = store.marks('43').single.quote;
+    expect(saved.length, lessThanOrEqualTo(ReaderMark.maxQuoteLength));
+    expect(String.fromCharCodes(saved.runes), saved);
+
+    store.dispose();
+    await store.addBookmark('44', _location, quote: 'after dispose');
+    expect(store.marks('44'), hasLength(1));
   });
 }

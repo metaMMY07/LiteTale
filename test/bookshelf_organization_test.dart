@@ -66,4 +66,31 @@ void main() {
       expect(state.isBookInBookshelf(id), isFalse);
     }
   });
+
+  test('BookshelfOrganization validates names, skips empty moveBooks, and keeps folders at root', () async {
+    var stored = '';
+    var writes = 0;
+    final org = BookshelfOrganization(
+      read: () async => stored,
+      write: (value) async {
+        writes++;
+        stored = value;
+      },
+    );
+    addTearDown(org.dispose);
+
+    await expectLater(org.createFolder('bad\nname'), throwsFormatException);
+    await expectLater(org.createFolder('长' * 81), throwsFormatException);
+
+    await org.createFolder('分组');
+    final folderId = org.folders.single.id;
+    final writesAfterCreate = writes;
+
+    await org.moveBooks(const {}, folderId: null);
+    expect(writes, writesAfterCreate);
+
+    await org.moveBooks({folderId}, folderId: null);
+    expect(writes, writesAfterCreate);
+    expect(org.rootKeys(const []), contains(folderId));
+  });
 }

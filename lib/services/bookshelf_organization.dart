@@ -138,6 +138,7 @@ class BookshelfOrganization extends ChangeNotifier {
     SourceId? source,
     String? comicSource,
   }) => _edit((folders, order) {
+    if (folders.length >= 256) throw StateError('最多创建 256 个文件夹');
     var next = DateTime.now().microsecondsSinceEpoch;
     while (folders.containsKey('folder:$next')) {
       next++;
@@ -162,22 +163,28 @@ class BookshelfOrganization extends ChangeNotifier {
     );
   });
 
-  Future<void> moveBooks(Set<String> ids, {required String? folderId}) =>
-      _edit((folders, order) {
-        final destination = folders[folderId];
-        if (folderId != null &&
-            (destination == null || !ids.every(destination.accepts))) {
-          throw StateError('请选择适用于所选书籍的文件夹');
-        }
-        for (final entry in folders.entries.toList()) {
-          final folder = entry.value;
-          folders[entry.key] = folder.withBooks([
-            ...folder.books.where((id) => !ids.contains(id)),
-            if (entry.key == folderId) ...ids,
-          ]);
-        }
-        order.removeWhere(ids.contains);
-      });
+  Future<void> moveBooks(Set<String> ids, {required String? folderId}) {
+    final bookIds =
+        folderId == null
+            ? ids.where((id) => !id.startsWith('folder:')).toSet()
+            : ids;
+    if (bookIds.isEmpty) return Future.value();
+    return _edit((folders, order) {
+      final destination = folders[folderId];
+      if (folderId != null &&
+          (destination == null || !bookIds.every(destination.accepts))) {
+        throw StateError('请选择适用于所选书籍的文件夹');
+      }
+      for (final entry in folders.entries.toList()) {
+        final folder = entry.value;
+        folders[entry.key] = folder.withBooks([
+          ...folder.books.where((id) => !bookIds.contains(id)),
+          if (entry.key == folderId) ...bookIds,
+        ]);
+      }
+      order.removeWhere(bookIds.contains);
+    });
+  }
 
   Future<void> removeItems({
     Set<String> books = const {},
@@ -257,7 +264,11 @@ class BookshelfOrganization extends ChangeNotifier {
 
   static String _name(String text) {
     final name = text.trim();
-    if (name.isEmpty) throw const FormatException('请输入文件夹名称');
+    if (name.isEmpty ||
+        name.runes.length > 80 ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(name)) {
+      throw const FormatException('请输入有效的文件夹名称');
+    }
     return name;
   }
 

@@ -173,7 +173,7 @@ class HuanmengHttpTransport implements HuanmengTransport {
   ) {
     final rawCode = result['code'];
     final code =
-        rawCode is num
+        rawCode is num && rawCode.isFinite
             ? rawCode.toInt()
             : rawCode is String
             ? int.tryParse(rawCode)
@@ -221,6 +221,9 @@ class HuanmengHttpTransport implements HuanmengTransport {
         final work = _queue.removeFirst();
         try {
           work.scope.check();
+          if (_retryAt > _clock.elapsed) {
+            throw _cooldown(work.uri, _retryAt - _clock.elapsed);
+          }
           ReadDiagnostics.record('huanmeng', 'queue', work.clock.elapsed);
           final wait = _next - _clock.elapsed;
           if (wait > Duration.zero) {
@@ -236,9 +239,6 @@ class HuanmengHttpTransport implements HuanmengTransport {
           work.scope.check();
           final remaining = requestBudget - work.clock.elapsed;
           if (remaining <= Duration.zero) throw TimeoutException('幻梦请求排队超时');
-          if (_retryAt > _clock.elapsed) {
-            throw _cooldown(work.uri, _retryAt - _clock.elapsed);
-          }
           _next = _clock.elapsed + spacing;
           final response = await ReadRequest.run(
             work.scope,
@@ -321,10 +321,12 @@ class HuanmengHttpTransport implements HuanmengTransport {
             };
             // Fixed diagnostic fields only: no URL/query, cookies or page text.
             unawaited(
-              AppLogs.instance.record(
-                'error',
-                '幻梦接口：HTTP ${error.issue.statusCode ?? '-'}；$reason。',
-              ),
+              AppLogs.instance
+                  .record(
+                    'error',
+                    '幻梦接口：HTTP ${error.issue.statusCode ?? '-'}；$reason。',
+                  )
+                  .catchError((_) {}),
             );
           }
           if (!work.result.isCompleted) work.result.completeError(error, stack);

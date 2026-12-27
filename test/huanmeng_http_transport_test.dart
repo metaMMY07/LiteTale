@@ -346,4 +346,35 @@ void main() {
     expect(result['code'], 1);
     expect(raw.calls, 1);
   });
+
+  test('active 429 cooldown fails immediately without waiting spacing', () async {
+    var calls = 0;
+    final raw = Transport((_) async {
+      calls++;
+      return response(429, headers: const {'retry-after': '60'});
+    });
+    final transport = HuanmengHttpTransport(
+      transport: raw,
+      spacing: const Duration(seconds: 5),
+      requestBudget: const Duration(seconds: 2),
+    );
+    await expectLater(
+      transport.read(target('1')),
+      throwsA(isA<HuanmengAccessException>()),
+    );
+    final watch = Stopwatch()..start();
+    await expectLater(
+      transport.read(target('2')),
+      throwsA(
+        isA<HuanmengAccessException>().having(
+          (e) => e.issue.kind,
+          'kind',
+          SourceAccessKind.rateLimited,
+        ),
+      ),
+    );
+    watch.stop();
+    expect(calls, 1);
+    expect(watch.elapsedMilliseconds, lessThan(1000));
+  });
 }

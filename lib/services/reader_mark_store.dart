@@ -26,6 +26,13 @@ class ReaderMarkStore extends ChangeNotifier {
   final _cache = <String, List<ReaderMark>>{};
   final _pending = <String, Future<void>>{};
   final _random = Random.secure();
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   List<ReaderMark> marks(String book) => _cache[book] ?? const [];
   bool isLoaded(String book) => _cache.containsKey(book);
@@ -52,7 +59,7 @@ class ReaderMarkStore extends ChangeNotifier {
     while (_cache.length > _maxBooksInMemory) {
       _cache.remove(_cache.keys.first);
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> _load(String book) async {
@@ -76,7 +83,10 @@ class ReaderMarkStore extends ChangeNotifier {
     final ids = <String>{};
     final marks =
         (value['marks'] as List).map((entry) {
-          final mark = ReaderMark.fromJson(entry as Map);
+          if (entry is! Map) {
+            throw const FormatException('invalid reader mark');
+          }
+          final mark = ReaderMark.fromJson(entry);
           if (!ids.add(mark.id)) {
             throw const FormatException('duplicate reader mark');
           }
@@ -127,10 +137,15 @@ class ReaderMarkStore extends ChangeNotifier {
     )) {
       return false;
     }
-    final safeQuote =
-        quote.length > ReaderMark.maxQuoteLength
-            ? quote.substring(0, ReaderMark.maxQuoteLength)
-            : quote;
+    String safeQuote = quote;
+    if (safeQuote.length > ReaderMark.maxQuoteLength) {
+      var end = ReaderMark.maxQuoteLength;
+      if (end > 0) {
+        final last = safeQuote.codeUnitAt(end - 1);
+        if (last >= 0xD800 && last <= 0xDBFF) end--;
+      }
+      safeQuote = safeQuote.substring(0, end);
+    }
     next.insert(
       0,
       ReaderMark(
