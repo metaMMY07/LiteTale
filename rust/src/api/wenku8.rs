@@ -463,10 +463,18 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
     let (choose_chapter_count, download_chapter_count) =
         compute_download_chapter_counts(&chapter_statuses);
     let existing_novel = novel_download::Entity::find_by_novel_id(&novel_id).await?;
-    let cover_status =
-        preserved_cover_status(existing_novel.as_ref().map(|novel| novel.cover_download_status));
     let novel_name = novel_detail.title.clone();
     let cover_url = novel_detail.img_url.clone();
+    let cover_status = preserved_cover_status(
+        existing_novel
+            .as_ref()
+            .map(|novel| (novel.cover_download_status, novel.cover_url.as_str())),
+        &cover_url,
+        crate::DOWNLOAD_FOLDER
+            .get()
+            .map(|root| std::path::Path::new(root).join(&novel_id).join("cover")),
+    )
+    .await;
     let author = novel_detail.author.clone();
     let tags = novel_detail.tags.join(",");
     let introduce = novel_detail.introduce.clone();
@@ -716,12 +724,17 @@ fn should_reset_existing_volume_status(
     volume_has_selected_chapter || existing_status == DOWNLOAD_STATUS_FAILED
 }
 
-fn preserved_cover_status(existing_status: Option<i32>) -> i32 {
-    if existing_status == Some(DOWNLOAD_STATUS_SUCCESS) {
-        DOWNLOAD_STATUS_SUCCESS
-    } else {
-        DOWNLOAD_STATUS_NOT_DOWNLOAD
+async fn preserved_cover_status(
+    existing: Option<(i32, &str)>,
+    cover_url: &str,
+    path: Option<std::path::PathBuf>,
+) -> i32 {
+    if let (Some((DOWNLOAD_STATUS_SUCCESS, old_url)), Some(path)) = (existing, path) {
+        if old_url == cover_url && crate::cache_manager::is_usable_image(path).await {
+            return DOWNLOAD_STATUS_SUCCESS;
+        }
     }
+    DOWNLOAD_STATUS_NOT_DOWNLOAD
 }
 
 #[cfg(test)]
@@ -757,21 +770,42 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn preserved_cover_status_keeps_only_completed_covers() {
+    #[tokio::test]
+    async fn preserved_cover_status_requires_same_url_and_usable_file() {
+        let path = std::env::temp_dir().join(format!("litetale-cover-{}", std::process::id()));
+        image::RgbImage::new(1, 1)
+            .save_with_format(&path, image::ImageFormat::Png)
+            .unwrap();
+        let url = "https://example.org/a.png";
+        let saved = Some((DOWNLOAD_STATUS_SUCCESS, url));
         assert_eq!(
-            preserved_cover_status(Some(DOWNLOAD_STATUS_SUCCESS)),
+            preserved_cover_status(saved, url, Some(path.clone())).await,
             DOWNLOAD_STATUS_SUCCESS
         );
         assert_eq!(
-            preserved_cover_status(Some(DOWNLOAD_STATUS_FAILED)),
+            preserved_cover_status(saved, "https://example.org/b.png", Some(path.clone())).await,
             DOWNLOAD_STATUS_NOT_DOWNLOAD
         );
+        for previous in [
+            None,
+            Some((DOWNLOAD_STATUS_FAILED, url)),
+            Some((DOWNLOAD_STATUS_NOT_DOWNLOAD, url)),
+        ] {
+            assert_eq!(
+                preserved_cover_status(previous, url, Some(path.clone())).await,
+                DOWNLOAD_STATUS_NOT_DOWNLOAD
+            );
+        }
+        std::fs::write(&path, b"broken").unwrap();
         assert_eq!(
-            preserved_cover_status(Some(DOWNLOAD_STATUS_NOT_DOWNLOAD)),
+            preserved_cover_status(saved, url, Some(path.clone())).await,
             DOWNLOAD_STATUS_NOT_DOWNLOAD
         );
-        assert_eq!(preserved_cover_status(None), DOWNLOAD_STATUS_NOT_DOWNLOAD);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            preserved_cover_status(saved, url, Some(path)).await,
+            DOWNLOAD_STATUS_NOT_DOWNLOAD
+        );
     }
 
     #[test]

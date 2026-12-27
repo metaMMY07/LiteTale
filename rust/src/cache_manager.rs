@@ -69,7 +69,7 @@ fn read_lock_index(key: &str) -> usize {
 
 // Database rows and download status can outlive the actual file (interrupted
 // writes, storage cleanup). Validate off the async worker before reusing it.
-async fn is_usable_image(path: std::path::PathBuf) -> bool {
+pub(crate) async fn is_usable_image(path: std::path::PathBuf) -> bool {
     tokio::task::spawn_blocking(move || {
         ImageReader::open(path)
             .ok()
