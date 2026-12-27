@@ -292,8 +292,8 @@ class RuleSourceDefinition {
         'source': {
           'id':
               'pixiv_novel_${sha256.convert(utf8.encode(key)).toString().substring(0, 16)}',
-          'name': '${legado['bookSourceName'] ?? 'Pixiv 小说'}',
-          'version': '${legado['lastUpdateTime'] ?? '1'}',
+          'name': _nonEmptyStringOr(legado['bookSourceName'], 'Pixiv 小说'),
+          'version': _nonEmptyStringOr(legado['lastUpdateTime'], '1'),
           'baseUrl': 'https://www.pixiv.net/',
           'importKey': key,
           'nativeAdapter': 'pixiv-novel',
@@ -507,7 +507,10 @@ class RuleSourceDefinition {
         'id': stableId,
         'name': name,
         'baseUrl': sourceUri.toString(),
-        'version': (legado['bookSourceVersion'] ?? 'legado-unknown').toString(),
+        'version': _nonEmptyStringOr(
+          legado['bookSourceVersion'],
+          'legado-unknown',
+        ),
         if (sourceCharset != null) 'charset': sourceCharset,
       },
       'rules': convertedRules,
@@ -1045,35 +1048,63 @@ Uri _parseBaseUrl(String sourceId, String value) {
   return normalized;
 }
 
+String _nonEmptyStringOr(Object? raw, String fallback) {
+  final text = raw?.toString().trim() ?? '';
+  return text.isEmpty ? fallback : text;
+}
+
+bool _isPrivateIpv4Bytes(int a, int b) =>
+    a == 0 ||
+    a == 10 ||
+    a == 127 ||
+    (a == 169 && b == 254) ||
+    (a == 172 && b >= 16 && b <= 31) ||
+    (a == 192 && b == 168) ||
+    a >= 224;
+
 bool _isLocalOrPrivateHost(String host) {
-  final normalized = host.toLowerCase().replaceAll(RegExp(r'\.$'), '');
+  var normalized = host.trim().toLowerCase();
+  if (normalized.startsWith('[') && normalized.endsWith(']')) {
+    normalized = normalized.substring(1, normalized.length - 1);
+  }
+  normalized = normalized.replaceAll(RegExp(r'\.+$'), '');
   if (normalized == 'localhost' ||
       normalized.endsWith('.localhost') ||
       normalized.endsWith('.local') ||
       normalized.endsWith('.internal')) {
     return true;
   }
-  final parts = normalized.split('.');
-  if (parts.length == 4 && parts.every((part) => int.tryParse(part) != null)) {
-    final a = int.parse(parts[0]);
-    final b = int.parse(parts[1]);
-    return a == 0 ||
-        a == 10 ||
-        a == 127 ||
-        (a == 169 && b == 254) ||
-        (a == 172 && b >= 16 && b <= 31) ||
-        (a == 192 && b == 168) ||
-        a >= 224;
+  if (!normalized.contains(':')) {
+    try {
+      final bytes = Uri.parseIPv4Address(normalized);
+      return _isPrivateIpv4Bytes(bytes[0], bytes[1]);
+    } on FormatException {
+      return false;
+    }
   }
-  if (normalized.contains(':')) {
-    return normalized == '::1' ||
-        normalized == '::' ||
-        normalized.startsWith('fc') ||
-        normalized.startsWith('fd') ||
-        normalized.startsWith('fe80:') ||
-        normalized.startsWith('::ffff:127.') ||
-        normalized.startsWith('::ffff:10.') ||
-        normalized.startsWith('::ffff:192.168.');
+  if (normalized.contains('%')) return true;
+  final List<int> bytes;
+  try {
+    bytes = Uri.parseIPv6Address(normalized);
+  } on FormatException {
+    return true;
+  }
+  bool allZeroPrefix(int count) {
+    for (var i = 0; i < count; i++) {
+      if (bytes[i] != 0) return false;
+    }
+    return true;
+  }
+
+  if (allZeroPrefix(15) && (bytes[15] == 0 || bytes[15] == 1)) return true;
+  if ((bytes[0] & 0xfe) == 0xfc) return true;
+  if (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80) return true;
+  if (bytes[0] == 0xff) return true;
+  if (allZeroPrefix(10) && bytes[10] == 0xff && bytes[11] == 0xff) {
+    return _isPrivateIpv4Bytes(bytes[12], bytes[13]);
+  }
+  if (allZeroPrefix(12)) {
+    return _isPrivateIpv4Bytes(bytes[12], bytes[13]);
   }
   return false;
 }

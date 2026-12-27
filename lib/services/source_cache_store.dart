@@ -359,26 +359,32 @@ class SourceCacheStore extends ChangeNotifier {
     return !_isImageExpired(meta, _protectedImageKeys(), _nowMs());
   }
 
-  Future<void> _purgeDetail(String key) => _bestEffortSerial(() async {
-    if (await _removeDetailLocked(key)) {
-      await _writeIndexNow();
-      _notify();
-    }
-  });
+  Future<void> _purgeDetail(String key, {_DetailMeta? expected}) =>
+      _bestEffortSerial(() async {
+        if (expected != null && !identical(_details[key], expected)) return;
+        if (await _removeDetailLocked(key)) {
+          await _writeIndexNow();
+          _notify();
+        }
+      });
 
-  Future<void> _purgeChapter(String key) => _bestEffortSerial(() async {
-    if (await _removeChapterLocked(key)) {
-      await _writeIndexNow();
-      _notify();
-    }
-  });
+  Future<void> _purgeChapter(String key, {_ChapterMeta? expected}) =>
+      _bestEffortSerial(() async {
+        if (expected != null && !identical(_chapters[key], expected)) return;
+        if (await _removeChapterLocked(key)) {
+          await _writeIndexNow();
+          _notify();
+        }
+      });
 
-  Future<void> _purgeImage(String key) => _bestEffortSerial(() async {
-    if (await _removeImageLocked(key)) {
-      await _writeIndexNow();
-      _notify();
-    }
-  });
+  Future<void> _purgeImage(String key, {_ImageMeta? expected}) =>
+      _bestEffortSerial(() async {
+        if (expected != null && !identical(_images[key], expected)) return;
+        if (await _removeImageLocked(key)) {
+          await _writeIndexNow();
+          _notify();
+        }
+      });
 
   List<int>? _readDetailBytesSync(String key, int maxSyncBytes) {
     if (!isInitialized || maxSyncBytes <= 0) return null;
@@ -386,12 +392,12 @@ class SourceCacheStore extends ChangeNotifier {
     if (meta == null || meta.bytes > maxSyncBytes) return null;
     final nowMs = _nowMs();
     if (_isDetailExpired(meta, nowMs)) {
-      unawaited(_purgeDetail(key));
+      unawaited(_purgeDetail(key, expected: meta));
       return null;
     }
     final file = File('$_detailsDir${Platform.pathSeparator}${meta.file}');
     if (!file.existsSync()) {
-      unawaited(_purgeDetail(key));
+      unawaited(_purgeDetail(key, expected: meta));
       return null;
     }
     RandomAccessFile? handle;
@@ -403,7 +409,7 @@ class SourceCacheStore extends ChangeNotifier {
       return chunk;
     } on FileSystemException {
       if (!file.existsSync()) {
-        unawaited(_purgeDetail(key));
+        unawaited(_purgeDetail(key, expected: meta));
       }
       return null;
     } finally {
@@ -424,6 +430,7 @@ class SourceCacheStore extends ChangeNotifier {
     int maxSyncBytes = 2 * 1024 * 1024,
   }) {
     final key = _detailKey(source, scope, bookId);
+    final meta = _details[key];
     final bytes = _readDetailBytesSync(key, maxSyncBytes);
     if (bytes == null) return null;
     try {
@@ -434,7 +441,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return detail;
     } catch (_) {
-      unawaited(_purgeDetail(key));
+      unawaited(_purgeDetail(key, expected: meta));
       return null;
     }
   }
@@ -451,6 +458,7 @@ class SourceCacheStore extends ChangeNotifier {
       scope,
       comicBookKey(siteId, comicId),
     );
+    final meta = _details[key];
     final bytes = _readDetailBytesSync(key, maxSyncBytes);
     if (bytes == null) return null;
     try {
@@ -466,7 +474,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return bundle;
     } catch (_) {
-      unawaited(_purgeDetail(key));
+      unawaited(_purgeDetail(key, expected: meta));
       return null;
     }
   }
@@ -482,13 +490,13 @@ class SourceCacheStore extends ChangeNotifier {
     if (meta == null) return null;
     final nowMs = _nowMs();
     if (_isDetailExpired(meta, nowMs)) {
-      await _purgeDetail(key);
+      await _purgeDetail(key, expected: meta);
       return null;
     }
     final file = File('$_detailsDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _purgeDetail(key);
+        await _purgeDetail(key, expected: meta);
         return null;
       }
       final raw = jsonDecode(await file.readAsString());
@@ -498,7 +506,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return detail;
     } catch (_) {
-      await _purgeDetail(key);
+      await _purgeDetail(key, expected: meta);
       return null;
     }
   }
@@ -554,13 +562,13 @@ class SourceCacheStore extends ChangeNotifier {
     if (meta == null) return null;
     final nowMs = _nowMs();
     if (_isDetailExpired(meta, nowMs)) {
-      await _purgeDetail(key);
+      await _purgeDetail(key, expected: meta);
       return null;
     }
     final file = File('$_detailsDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _purgeDetail(key);
+        await _purgeDetail(key, expected: meta);
         return null;
       }
       final raw = jsonDecode(await file.readAsString());
@@ -575,7 +583,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return bundle;
     } catch (_) {
-      await _purgeDetail(key);
+      await _purgeDetail(key, expected: meta);
       return null;
     }
   }
@@ -777,13 +785,13 @@ class SourceCacheStore extends ChangeNotifier {
     if (meta == null) return null;
     final nowMs = _nowMs();
     if (_isChapterExpired(meta, nowMs)) {
-      await _purgeChapter(key);
+      await _purgeChapter(key, expected: meta);
       return null;
     }
     final file = File('$_chaptersDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _purgeChapter(key);
+        await _purgeChapter(key, expected: meta);
         return null;
       }
       final raw = jsonDecode(await file.readAsString());
@@ -796,7 +804,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return SourceChapter(content);
     } catch (_) {
-      await _purgeChapter(key);
+      await _purgeChapter(key, expected: meta);
       return null;
     }
   }
@@ -861,13 +869,13 @@ class SourceCacheStore extends ChangeNotifier {
     if (meta == null) return null;
     final nowMs = _nowMs();
     if (_isChapterExpired(meta, nowMs)) {
-      await _purgeChapter(key);
+      await _purgeChapter(key, expected: meta);
       return null;
     }
     final file = File('$_chaptersDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _purgeChapter(key);
+        await _purgeChapter(key, expected: meta);
         return null;
       }
       final raw = jsonDecode(await file.readAsString());
@@ -885,7 +893,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return content;
     } catch (_) {
-      await _purgeChapter(key);
+      await _purgeChapter(key, expected: meta);
       return null;
     }
   }
@@ -1002,13 +1010,13 @@ class SourceCacheStore extends ChangeNotifier {
     final nowMs = _nowMs();
     final protectedKeys = _protectedImageKeys();
     if (_isImageExpired(meta, protectedKeys, nowMs)) {
-      await _purgeImage(key);
+      await _purgeImage(key, expected: meta);
       return null;
     }
     final file = File('$_imagesDir${Platform.pathSeparator}${meta.file}');
     try {
       if (!await file.exists()) {
-        await _purgeImage(key);
+        await _purgeImage(key, expected: meta);
         return null;
       }
       final bytes = await file.readAsBytes();
@@ -1019,7 +1027,7 @@ class SourceCacheStore extends ChangeNotifier {
       _scheduleTouchSave();
       return bytes.asUnmodifiableView();
     } catch (_) {
-      await _purgeImage(key);
+      await _purgeImage(key, expected: meta);
       return null;
     }
   }
@@ -1441,6 +1449,7 @@ class SourceCacheStore extends ChangeNotifier {
   }
 
   void _scheduleTouchSave() {
+    if (_disposed) return;
     _dirty = true;
     _touchSaveTimer ??= Timer(const Duration(milliseconds: 800), () {
       _touchSaveTimer = null;
@@ -1800,6 +1809,14 @@ class SourceCacheStore extends ChangeNotifier {
   }
 }
 
+bool _isSafeCacheFileName(String name) =>
+    name.isNotEmpty &&
+    name != '.' &&
+    name != '..' &&
+    !name.contains('/') &&
+    !name.contains('\\') &&
+    !name.contains('..');
+
 class _DetailMeta {
   _DetailMeta({
     required this.file,
@@ -1841,10 +1858,12 @@ class _DetailMeta {
     final cachedAtMs = map['cachedAtMs'];
     final lastAccessedAtMs = map['lastAccessedAtMs'];
     if (file is! String ||
+        !_isSafeCacheFileName(file) ||
         source is! String ||
         scope is! String ||
         bookId is! String ||
         bytes is! int ||
+        bytes < 0 ||
         cachedAtMs is! int ||
         lastAccessedAtMs is! int) {
       return null;
@@ -1907,11 +1926,13 @@ class _ChapterMeta {
     final cachedAtMs = map['cachedAtMs'];
     final lastAccessedAtMs = map['lastAccessedAtMs'];
     if (file is! String ||
+        !_isSafeCacheFileName(file) ||
         source is! String ||
         scope is! String ||
         bookId is! String ||
         chapterId is! String ||
         bytes is! int ||
+        bytes < 0 ||
         cachedAtMs is! int ||
         lastAccessedAtMs is! int) {
       return null;
@@ -1971,10 +1992,12 @@ class _ImageMeta {
     final cachedAtMs = map['cachedAtMs'];
     final lastAccessedAtMs = map['lastAccessedAtMs'];
     if (file is! String ||
+        !_isSafeCacheFileName(file) ||
         source is! String ||
         scope is! String ||
         url is! String ||
         bytes is! int ||
+        bytes < 0 ||
         cachedAtMs is! int ||
         lastAccessedAtMs is! int) {
       return null;

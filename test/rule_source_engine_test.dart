@@ -715,6 +715,87 @@ void main() {
       expect(text, isNot(contains('<!--image-->https://evil.example')));
       expect(text, contains('＜!--image-->https://evil.example/a.jpg'));
     });
+
+    test('fromLegadoJson falls back cleanly on blank name and version', () {
+      final pixiv = RuleSourceDefinition.fromLegadoJson({
+        'bookSourceType': 0,
+        'bookSourceUrl': 'https://www.pixiv.net/',
+        'bookSourceName': '   ',
+        'lastUpdateTime': '',
+      });
+      expect(pixiv.name, 'Pixiv 小说');
+      expect(pixiv.version, '1');
+
+      final standard = RuleSourceDefinition.fromLegadoJson({
+        'bookSourceType': 0,
+        'bookSourceUrl': 'https://legado.example/',
+        'bookSourceName': '测试书源',
+        'bookSourceVersion': '   ',
+        'searchUrl': '/search?q={{key}}',
+        'ruleSearch': {
+          'bookList': 'article',
+          'name': 'h2@text',
+          'bookUrl': 'a@href',
+        },
+        'ruleBookInfo': {'name': 'h1@text'},
+      });
+      expect(standard.version, 'legado-unknown');
+    });
+
+    test('fromJson blocks expanded and mapped private/local IPv6 hosts', () {
+      const blocked = [
+        'http://[0:0:0:0:0:0:0:1]/',
+        'http://[::ffff:127.0.0.1]/',
+        'http://[::ffff:169.254.169.254]/',
+        'http://[::ffff:172.16.0.1]/',
+        'http://[fe90::1]/',
+        'http://[ff02::1]/',
+      ];
+      for (final baseUrl in blocked) {
+        expect(
+          () => RuleSourceDefinition.fromJson({
+            'schema': 'litetale-rule-source',
+            'schemaVersion': 1,
+            'source': {
+              'id': 'ipv6-blocked',
+              'name': 'IPv6 Blocked',
+              'baseUrl': baseUrl,
+              'version': '1.0.0',
+            },
+            'rules': {
+              'detail': {
+                'url': '{{bookUrl}}',
+                'fields': {
+                  'title': {'selector': 'css:h1', 'value': 'text'},
+                },
+              },
+            },
+          }),
+          throwsA(isA<RuleSourceUnsupportedException>()),
+          reason: 'Expected $baseUrl to be rejected',
+        );
+      }
+
+      final allowed = RuleSourceDefinition.fromJson({
+        'schema': 'litetale-rule-source',
+        'schemaVersion': 1,
+        'source': {
+          'id': 'ipv6-public',
+          'name': 'IPv6 Public',
+          'baseUrl': 'https://[2606:4700:4700::1111]/',
+          'version': '1.0.0',
+        },
+        'rules': {
+          'detail': {
+            'url': '{{bookUrl}}',
+            'fields': {
+              'title': {'selector': 'css:h1', 'value': 'text'},
+            },
+          },
+        },
+      });
+      expect(allowed.baseUrl.host, '2606:4700:4700::1111');
+    });
   });
 }
 

@@ -877,6 +877,112 @@ void main() {
       },
     );
 
+    test(
+      'drops corrupt index entries with path-traversal filenames or negative bytes',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('litetale_idx_safe_');
+        addTearDown(() => dir.delete(recursive: true));
+        final cacheRoot = Directory('${dir.path}/source_cache');
+        await cacheRoot.create(recursive: true);
+        final outsideFile = File('${cacheRoot.path}/outside.txt');
+        await outsideFile.writeAsString('keep-me');
+        final nowMs = DateTime(2026, 12, 1).millisecondsSinceEpoch;
+        final indexFile = File('${cacheRoot.path}/index.json');
+        await indexFile.writeAsString(
+          jsonEncode({
+            'schema': 1,
+            'maxImageBytes': 1024 * 1024,
+            'pinnedShelfBooks': <String>[],
+            'recentBooks': <String>[],
+            'windows': <String, Object>{},
+            'details': {
+              'bili|public|bili:1': {
+                'file': '../outside.txt',
+                'source': 'bili',
+                'scope': 'public',
+                'bookId': 'bili:1',
+                'coverUrl': '',
+                'bytes': 7,
+                'cachedAtMs': nowMs,
+                'lastAccessedAtMs': nowMs,
+              },
+              'bili|public|bili:2': {
+                'file': 'neg.json',
+                'source': 'bili',
+                'scope': 'public',
+                'bookId': 'bili:2',
+                'coverUrl': '',
+                'bytes': -1,
+                'cachedAtMs': nowMs,
+                'lastAccessedAtMs': nowMs,
+              },
+            },
+            'chapters': <String, Object>{},
+            'images': <String, Object>{},
+          }),
+        );
+
+        final store = SourceCacheStore(now: () => DateTime(2026, 12, 1));
+        addTearDown(store.dispose);
+        await store.initialize(dir.path);
+
+        expect(store.stats().detailCount, 0);
+        expect(await outsideFile.exists(), isTrue);
+        expect(await outsideFile.readAsString(), 'keep-me');
+      },
+    );
+
+    test(
+      'expired readDetailSync purge does not delete a concurrent fresh writeDetail',
+      () async {
+        var now = DateTime(2026, 12, 1, 10, 0);
+        final dir = await Directory.systemTemp.createTemp('litetale_purge_rc_');
+        addTearDown(() => dir.delete(recursive: true));
+        final store = SourceCacheStore(
+          now: () => now,
+          unpinnedDetailTtl: const Duration(hours: 1),
+        );
+        addTearDown(store.dispose);
+        await store.initialize(dir.path);
+
+        await store.writeDetail(
+          source: SourceId.bili,
+          scope: 'public',
+          bookId: 'bili:77',
+          detail: _sampleDetail('bili:77', chapterCount: 2),
+        );
+        await store.flush();
+
+        // Advance past TTL, trigger sync read (queues purge for old meta), and
+        // immediately queue a fresh writeDetail before the purge runs.
+        now = now.add(const Duration(hours: 2));
+        expect(
+          store.readDetailSync(
+            source: SourceId.bili,
+            scope: 'public',
+            bookId: 'bili:77',
+          ),
+          isNull,
+        );
+        final writeFuture = store.writeDetail(
+          source: SourceId.bili,
+          scope: 'public',
+          bookId: 'bili:77',
+          detail: _sampleDetail('bili:77', chapterCount: 5),
+        );
+        await writeFuture;
+        await store.flush();
+
+        final restored = await store.readDetail(
+          source: SourceId.bili,
+          scope: 'public',
+          bookId: 'bili:77',
+        );
+        expect(restored, isNotNull);
+        expect(restored!.volumes.single.chapters.length, 5);
+      },
+    );
+
     testWidgets(
       'CacheSettingsPage renders minimalist single-line rows and puts details in dialog',
       timeout: const Timeout(Duration(seconds: 30)),

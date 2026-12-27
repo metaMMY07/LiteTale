@@ -537,7 +537,7 @@ class EpubCssCascade {
         lineLength = null;
       } else {
         final number = double.tryParse(line);
-        if (number != null && number > 0) {
+        if (number != null && number.isFinite && number > 0) {
           lineFactor = number.clamp(.8, 4).toDouble();
           lineLength = null;
         } else {
@@ -971,7 +971,7 @@ bool _validValue(String property, String source) {
       if (value == 'normal') return true;
       final number = double.tryParse(value);
       final length = _length(value, 1, 1, percent: true);
-      return number != null && number > 0 ||
+      return number != null && number.isFinite && number > 0 ||
           length != null && length.em + length.px / 16 > 0;
     case 'text-decoration':
     case 'text-decoration-line':
@@ -1507,10 +1507,12 @@ class _Selector {
                   : int.parse(m[1]!);
           classes++;
           at += m[0]!.length;
-        } else if (c == ':' && piece.substring(at) == 'root') {
+        } else if (c == ':' &&
+            piece.substring(at).startsWith('root') &&
+            (at + 4 == piece.length || '.#[:'.contains(piece[at + 4]))) {
           root = true;
           classes++;
-          at = piece.length;
+          at += 4;
         } else {
           return null;
         }

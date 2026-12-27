@@ -466,4 +466,45 @@ void main() {
     );
     expect(budgeted.warnings, isNotEmpty);
   });
+
+  test('non-finite line-height numbers are ignored', () {
+    final fixture = make(
+      '<p>正文</p>',
+      css: 'p {line-height:1.5; line-height:Infinity; line-height:NaN}',
+    );
+    final style = fixture.cascade.styleFor(
+      fixture.document.querySelector('p')!,
+    );
+    expect(style.block.lineHeight, 1.5);
+
+    final onlyInfinity = make('<p>正文</p>', css: 'p {line-height:Infinity}');
+    expect(
+      onlyInfinity.cascade
+          .styleFor(onlyInfinity.document.querySelector('p')!)
+          .block
+          .lineHeight,
+      isNull,
+    );
+  });
+
+  test('compound :root selectors match while :root-custom is rejected', () {
+    final document = html.parse(
+      '<html class="dark" dir="rtl"><head><style>'
+      ':root.dark p {font-weight:bold} '
+      ':root[dir="rtl"] p {text-align:right} '
+      ':root-custom p {font-style:italic}'
+      '</style></head><body><p>正文</p></body></html>',
+    );
+    final cascade = EpubCssCascade.fromDocument(
+      document,
+      'OPS/Text/one.xhtml',
+      readLocalCss: (_) => null,
+      resolveLocalPath: (_, _) => null,
+      onWarning: (_) {},
+    );
+    final style = cascade.styleFor(document.querySelector('p')!);
+    expect(style.inline.bold, isTrue);
+    expect(style.block.align, 'right');
+    expect(style.inline.italic, isFalse);
+  });
 }
