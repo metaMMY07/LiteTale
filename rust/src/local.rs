@@ -9,7 +9,7 @@ pub(crate) fn join_paths<P: AsRef<Path>>(paths: Vec<P>) -> String {
             for x in paths {
                 path = path.join(x);
             }
-            return path.to_str().unwrap().to_string();
+            path.to_string_lossy().into_owned()
         }
     }
 }

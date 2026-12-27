@@ -205,6 +205,11 @@ fn path_matches(request_path: &str, cookie_path: &str) -> bool {
     if cookie_path.is_empty() || !cookie_path.starts_with('/') {
         return false;
     }
+    let request_path = if request_path.is_empty() {
+        "/"
+    } else {
+        request_path
+    };
     if request_path == cookie_path {
         return true;
     }
@@ -290,6 +295,8 @@ mod tests {
         assert!(path_matches("/verify/image", "/verify"));
         assert!(path_matches("/verify/image", "/verify/"));
         assert!(!path_matches("/verification", "/verify"));
+        assert!(path_matches("", "/"));
+        assert!(!path_matches("", "/verify"));
     }
 
     #[test]

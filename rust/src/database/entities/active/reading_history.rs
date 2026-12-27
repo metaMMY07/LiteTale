@@ -1,9 +1,4 @@
-use flutter_rust_bridge::frb;
-use sea_orm::{
-    prelude::*,
-    sea_query::{Index, SqliteQueryBuilder},
-    Order, QueryOrder, QuerySelect, Schema, Set, Statement,
-};
+use sea_orm::{prelude::*, Order, QueryOrder, QuerySelect, Set};
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 
@@ -114,8 +109,8 @@ pub(super) mod migrations {
     }
 
     pub(crate) mod m000003_create_table_reading_histories_volume {
-        use sea_orm::sea_query::{Index, Table};
-        use sea_orm::{ColumnTrait, ConnectionTrait, EntityName, IdenStatic, Schema};
+        use sea_orm::sea_query::Table;
+        use sea_orm::{ConnectionTrait, EntityName, IdenStatic, Schema};
         use sea_orm_migration::{MigrationName, MigrationTrait, SchemaManager};
 
         pub struct Migration;
@@ -184,8 +179,8 @@ pub(super) mod migrations {
     }
 
     pub(crate) mod m000003_create_table_reading_histories_cover_author {
-        use sea_orm::sea_query::{Index, Table};
-        use sea_orm::{ColumnTrait, ConnectionTrait, EntityName, IdenStatic, Schema};
+        use sea_orm::sea_query::Table;
+        use sea_orm::{ConnectionTrait, EntityName, IdenStatic, Schema};
         use sea_orm_migration::{MigrationName, MigrationTrait, SchemaManager};
 
         pub struct Migration;
@@ -254,8 +249,8 @@ pub(super) mod migrations {
     }
 
     pub(crate) mod m000004_add_progress_page {
-        use sea_orm::sea_query::{Index, Table};
-        use sea_orm::{ColumnTrait, ConnectionTrait, EntityName, IdenStatic, Schema};
+        use sea_orm::sea_query::Table;
+        use sea_orm::{ConnectionTrait, EntityName, IdenStatic, Schema};
         use sea_orm_migration::{MigrationName, MigrationTrait, SchemaManager};
 
         pub struct Migration;
@@ -312,11 +307,14 @@ pub(super) mod migrations {
 
 impl Entity {
     pub async fn list_reading_history(offset: i32, limit: i32) -> crate::Result<Vec<Model>> {
+        let Some((safe_offset, safe_limit)) = sanitize_page_bounds(offset, limit) else {
+            return Ok(Vec::new());
+        };
         let db = super::get_connect().await;
         let records = Entity::find()
             .order_by(Column::LastReadAt, Order::Desc)
-            .offset(offset as u64)
-            .limit(limit as u64)
+            .offset(safe_offset)
+            .limit(safe_limit)
             .all(&*db)
             .await?;
         Ok(records)
@@ -406,5 +404,27 @@ impl Entity {
         let db = super::get_connect().await;
         Entity::delete_by_id(novel_id).exec(db.deref()).await?;
         Ok(())
+    }
+}
+
+fn sanitize_page_bounds(offset: i32, limit: i32) -> Option<(u64, u64)> {
+    if limit <= 0 {
+        return None;
+    }
+    let safe_offset = u64::try_from(offset.max(0)).unwrap_or(0);
+    let safe_limit = u64::try_from(limit).unwrap_or(0);
+    Some((safe_offset, safe_limit))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_page_bounds;
+
+    #[test]
+    fn sanitize_page_bounds_clamps_offset_and_rejects_non_positive_limit() {
+        assert_eq!(sanitize_page_bounds(0, 0), None);
+        assert_eq!(sanitize_page_bounds(10, -5), None);
+        assert_eq!(sanitize_page_bounds(-3, 20), Some((0, 20)));
+        assert_eq!(sanitize_page_bounds(5, 25), Some((5, 25)));
     }
 }
