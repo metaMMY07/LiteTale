@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/sources/rules/scoped_rule_transport.dart';
 import 'package:wild/services/read_request.dart';
+import 'package:wild/services/source_access.dart';
 
 void main() {
   late HttpServer server;
@@ -186,4 +187,92 @@ void main() {
       throwsA(isA<TimeoutException>()),
     );
   });
+
+  test(
+    'root cookie without trailing slash matches root and child paths and expired cookies are pruned under verified sessions',
+    () async {
+      final seen = <String, Map<String, String>>{};
+      respond = (request) async {
+        seen[request.uri.path] = {
+          for (final c in request.cookies) c.name: c.value,
+        };
+        if (request.uri.path == '/' && seen.length == 1) {
+          request.response.cookies.addAll([
+            Cookie('root', 'ok'),
+            Cookie('short', 'stale')
+              ..path = '/'
+              ..expires = DateTime.now().add(const Duration(milliseconds: 50)),
+          ]);
+        }
+        request.response.write('ok');
+        await request.response.close();
+      };
+      final rootNoSlash = Uri.parse('http://127.0.0.1:${server.port}');
+      final authority = SourceSessionAuthority(probe: _AcceptProbe());
+      final transport = ScopedRuleSourceTransport(
+        origin: base,
+        cookiesEnabled: true,
+        sourceId: 'rule_cookie_test',
+        sessionAuthority: authority,
+      );
+      await transport.get(
+        rootNoSlash,
+        timeout: const Duration(seconds: 2),
+        maxBytes: 1024,
+      );
+      await transport.get(
+        base.resolve('/next'),
+        timeout: const Duration(seconds: 2),
+        maxBytes: 1024,
+      );
+      expect(seen['/next']?['root'], 'ok');
+
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      const scope = SourceSessionScope(
+        sourceId: 'rule_cookie_test',
+        sourceRevision: 0,
+        accountGeneration: 0,
+      );
+      final accepted = await authority.confirmSession(
+        SourceAccessIssue(
+          kind: SourceAccessKind.verificationRequired,
+          sourceId: 'rule_cookie_test',
+          resource: SourceAccessResource.chapter,
+          target: base.resolve('/verified'),
+          verificationUri: base.resolve('/verified'),
+          allowedOrigins: [rootNoSlash],
+          message: 'verify',
+        ),
+        SourceBrowserSession(
+          scope: scope,
+          userAgent: 'verified-ua',
+          cookiesByOrigin: {
+            rootNoSlash.origin: const [
+              SourceBrowserCookie(
+                name: 'auth',
+                value: 'live',
+                domain: '127.0.0.1',
+                path: '/',
+                secure: false,
+              ),
+            ],
+          },
+          capturedAt: DateTime.now(),
+        ),
+      );
+      expect(accepted, isTrue);
+      await transport.get(
+        base.resolve('/verified'),
+        timeout: const Duration(seconds: 2),
+        maxBytes: 1024,
+      );
+      expect(seen['/verified'], {'root': 'ok', 'auth': 'live'});
+    },
+  );
+}
+
+class _AcceptProbe implements SourceSessionProbe {
+  @override
+  Future<bool> verify(SourceAccessIssue issue, SourceSessionGrant grant) async =>
+      true;
 }

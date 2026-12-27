@@ -473,4 +473,25 @@ void main() {
     expect(api.sourceSupportsComments('hm:8676'), false);
     expect(api.sourceSupportsComments('epub:${'a' * 64}'), false);
   });
+
+  test(
+    'commentText bounds deep nesting and shelfComments trims string ReplyId',
+    () {
+      expect(
+        commentText('${'<div>' * 200}ok${'</div>' * 200}'),
+        isEmpty,
+      );
+      final data = shelfPage();
+      final commentaries = Map<String, Object?>.from(
+        data['Commentaries'] as Map,
+      );
+      commentaries['13'] = {
+        ...Map<String, Object?>.from(commentaries['13'] as Map),
+        'ReplyId': ' 12 ',
+      };
+      data['Commentaries'] = commentaries;
+      final parsed = shelfComments(data, 1);
+      expect(parsed.items.single.replies.single.content, '回复 读者甲：回复正文');
+    },
+  );
 }

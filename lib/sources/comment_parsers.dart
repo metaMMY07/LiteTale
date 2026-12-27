@@ -10,7 +10,8 @@ String commentText(String markup, {int maxLength = 32768}) {
   }
   final fragment = html.parseFragment(markup);
   final output = StringBuffer();
-  void walk(dom.Node node) {
+  void walk(dom.Node node, [int depth = 0]) {
+    if (depth > 64) return;
     if (node is dom.Text) {
       output.write(node.text);
     } else if (node is dom.Element) {
@@ -34,7 +35,7 @@ String commentText(String markup, {int maxLength = 32768}) {
       }
       if (node.localName == 'br') output.writeln();
       for (final child in node.nodes) {
-        walk(child);
+        walk(child, depth + 1);
       }
       if (const {'p', 'div', 'li', 'blockquote'}.contains(node.localName)) {
         output.writeln();
@@ -110,11 +111,10 @@ SourceCommentPage shelfComments(Object? value, int requestedPage) {
     final row = _map(commentaries['$numeric']);
     final user = _map(users['${_count(row['UserId'])}']);
     final replyTo = row['ReplyId'];
+    final replyId = replyTo == null ? 0 : _count(replyTo);
     String prefix = '';
-    if (replyTo != null &&
-        _count(replyTo) > 0 &&
-        commentaries['$replyTo'] is Map) {
-      final parent = _map(commentaries['$replyTo']);
+    if (replyId > 0 && commentaries['$replyId'] is Map) {
+      final parent = _map(commentaries['$replyId']);
       final target = users['${_count(parent['UserId'])}'];
       if (target is Map) prefix = '回复 ${_plain(target['UserName'], max: 256)}：';
     }

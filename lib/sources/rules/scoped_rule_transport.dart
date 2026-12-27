@@ -72,8 +72,8 @@ class ScopedRuleSourceTransport implements RuleSourceTransport {
         request.headers.set(HttpHeaders.userAgentHeader, verified.userAgent);
         final cookies = <String, String>{
           if (cookiesEnabled)
-            for (final cookie in _cookies.values)
-              if (cookie.matches(uri)) cookie.name: cookie.value,
+            for (final cookie in _matchingCookies(uri))
+              cookie.name: cookie.value,
           for (final cookie in verified.cookies) cookie.name: cookie.value,
         };
         if (cookies.isNotEmpty) {
@@ -89,14 +89,9 @@ class ScopedRuleSourceTransport implements RuleSourceTransport {
           request.headers.set(HttpHeaders.userAgentHeader, userAgent!);
         }
         if (cookiesEnabled) {
-          final now = DateTime.now();
-          _cookies.removeWhere(
-            (_, value) => value.expires?.isBefore(now) == true,
+          request.cookies.addAll(
+            _matchingCookies(uri).map((c) => Cookie(c.name, c.value)),
           );
-          final values =
-              _cookies.values.where((c) => c.matches(uri)).toList()
-                ..sort((a, b) => b.path.length.compareTo(a.path.length));
-          request.cookies.addAll(values.map((c) => Cookie(c.name, c.value)));
         }
       }
       final response = await ReadDiagnostics.measure(
@@ -215,7 +210,18 @@ class ScopedRuleSourceTransport implements RuleSourceTransport {
     }
   }
 
+  List<_SessionCookie> _matchingCookies(Uri uri) {
+    final now = DateTime.now();
+    _cookies.removeWhere((_, value) => value.expires?.isBefore(now) == true);
+    return _cookies.values.where((c) => c.matches(uri)).toList()
+      ..sort((a, b) => b.path.length.compareTo(a.path.length));
+  }
+
   void _remember(List<Cookie> cookies, Uri uri) {
+    final requestHost = uri.host.toLowerCase();
+    final lastSlash = uri.path.lastIndexOf('/');
+    final defaultPath =
+        lastSlash < 0 ? '/' : uri.path.substring(0, lastSlash + 1);
     for (final cookie in cookies.take(64)) {
       final domain = cookie.domain?.toLowerCase().replaceFirst(
         RegExp(r'^\.'),
@@ -223,15 +229,15 @@ class ScopedRuleSourceTransport implements RuleSourceTransport {
       );
       if (domain != null &&
           domain.isNotEmpty &&
-          uri.host != domain &&
-          !uri.host.endsWith('.$domain')) {
+          requestHost != domain &&
+          !requestHost.endsWith('.$domain')) {
         continue;
       }
       final specifiedPath = cookie.path;
       final path =
           specifiedPath != null && specifiedPath.startsWith('/')
               ? specifiedPath
-              : uri.path.substring(0, uri.path.lastIndexOf('/') + 1);
+              : defaultPath;
       final key = (cookie.name, path);
       final expires =
           cookie.maxAge != null
@@ -270,10 +276,12 @@ class _SessionCookie {
   final String name, value, path;
   final bool secure;
   final DateTime? expires;
-  bool matches(Uri uri) =>
-      (!secure || uri.scheme == 'https') &&
-      (uri.path == path ||
-          (uri.path.startsWith(path) &&
-              (path.endsWith('/') ||
-                  uri.path.substring(path.length).startsWith('/'))));
+  bool matches(Uri uri) {
+    final targetPath = uri.path.isEmpty ? '/' : uri.path;
+    return (!secure || uri.scheme == 'https') &&
+        (targetPath == path ||
+            (targetPath.startsWith(path) &&
+                (path.endsWith('/') ||
+                    targetPath.substring(path.length).startsWith('/'))));
+  }
 }

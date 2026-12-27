@@ -85,7 +85,6 @@ class SourceComicCoverProvider extends ImageProvider<SourceComicCoverProvider> {
             scope: scope,
             imageKey: url,
           );
-          rethrow;
         }
       }
     }
@@ -93,6 +92,7 @@ class SourceComicCoverProvider extends ImageProvider<SourceComicCoverProvider> {
     if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
       throw const FormatException('漫画封面数据无效');
     }
+    final codec = await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
     if (store.isInitialized && ComicImageRepository.imageMime(bytes) != null) {
       await store.writeComicImage(
         siteId: sourceId,
@@ -101,7 +101,7 @@ class SourceComicCoverProvider extends ImageProvider<SourceComicCoverProvider> {
         bytes: bytes,
       );
     }
-    return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
+    return codec;
   }
 
   @override
