@@ -150,9 +150,13 @@ class ReadingProgressQueue {
           await _write(progress);
           _failed.remove(key);
         } catch (error, stack) {
-          _failed[key] = error;
-          if (!_pending.containsKey(key)) _retry[key] = (progress, valid);
-          onError?.call(error, stack);
+          if (valid == null || valid()) {
+            _failed[key] = error;
+            if (!_pending.containsKey(key)) _retry[key] = (progress, valid);
+            onError?.call(error, stack);
+          } else {
+            _failed.remove(key);
+          }
           // New positions remain queued and will still be attempted. Failed
           // writes are exposed for recovery, never an unhandled Future.
         }

@@ -164,4 +164,42 @@ void main() {
       );
     },
   );
+
+  test('invalidated session failure does not poison errorFor or retry queue', () async {
+    var valid = true;
+    final gate = Completer<void>();
+    var writes = 0;
+    final queue = ReadingProgressQueue(
+      interval: const Duration(hours: 1),
+      write: (_) async {
+        writes++;
+        await gate.future;
+        throw StateError('stale session write failure');
+      },
+    );
+    queue.enqueue(
+      const ReadingProgress(
+        bookId: 'b1',
+        title: 'Title',
+        volumeId: 'v1',
+        volumeTitle: 'V1',
+        chapterId: 'c1',
+        chapterTitle: 'C1',
+        characters: 10,
+        page: 1,
+        cover: '',
+        author: '',
+      ),
+      isValid: () => valid,
+    );
+    final flushing = queue.flush();
+    await Future<void>.delayed(Duration.zero);
+    valid = false;
+    gate.complete();
+    await flushing;
+    expect(writes, 1);
+    expect(queue.errorFor('b1'), isNull);
+    await queue.flush();
+    expect(writes, 1);
+  });
 }

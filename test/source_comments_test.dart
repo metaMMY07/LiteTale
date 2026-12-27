@@ -7,6 +7,8 @@ import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wild/models/source_comment.dart';
+import 'package:wild/services/book_comments_repository.dart';
+import 'package:wild/services/read_request.dart';
 import 'package:wild/services/shelf_api_error.dart';
 import 'package:wild/sources/comment_parsers.dart';
 import 'package:wild/sources/light_novel_shelf_source.dart';
@@ -494,4 +496,29 @@ void main() {
       expect(parsed.items.single.replies.single.content, '回复 读者甲：回复正文');
     },
   );
+
+  test('BookCommentsRepository enforces configured maxBytes on response weight', () async {
+    final repo = BookCommentsRepository(
+      maxBytes: 128,
+      generation: (_) => 0,
+      loader:
+          (bookId, {page = 1, feed = CommentFeed.comments, threadId}) async =>
+              SourceCommentPage(
+                page: page,
+                hasMore: false,
+                items: [
+                  SourceComment(
+                    id: '1',
+                    author: 'a',
+                    content: 'x' * 200,
+                    time: '',
+                  ),
+                ],
+              ),
+    );
+    await expectLater(
+      ReadRequest.run(ReadRequest(), () => repo.load('bili:1')),
+      throwsA(isA<SourceCommentException>()),
+    );
+  });
 }

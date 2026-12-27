@@ -117,6 +117,7 @@ class ReaderImageRepository {
       final disk = _diskCache;
       final diskScope =
           disk != null && disk.isInitialized ? disk.scopeFor(ref.source) : null;
+      final clearEpoch = disk?.imagesClearEpoch ?? 0;
       if (disk != null && disk.isInitialized && diskScope != null) {
         final cached = await disk.readImage(
           source: ref.source,
@@ -148,8 +149,12 @@ class ReaderImageRepository {
             http.Request('GET', uri)..headers.addAll(headersFor(ref.source)),
           );
           scope?.check();
-          if (response.statusCode != 200) throw const FormatException('图片加载失败');
+          if (response.statusCode != 200) {
+            unawaited(response.stream.listen((_) {}).cancel().catchError((_) {}));
+            throw const FormatException('图片加载失败');
+          }
           if ((response.contentLength ?? 0) > maxBytes) {
+            unawaited(response.stream.listen((_) {}).cancel().catchError((_) {}));
             throw const FormatException('图片超过20MB');
           }
           final bytes = BytesBuilder(copy: false);
@@ -165,7 +170,8 @@ class ReaderImageRepository {
           if (disk != null &&
               disk.isInitialized &&
               diskScope != null &&
-              disk.scopeFor(ref.source) == diskScope) {
+              disk.scopeFor(ref.source) == diskScope &&
+              disk.imagesClearEpoch == clearEpoch) {
             await disk.writeImage(
               source: ref.source,
               scope: diskScope,
@@ -195,11 +201,13 @@ class ReaderImageRepository {
         ref.source != SourceId.localEpub &&
         ref.source != SourceId.wenku8) {
       unawaited(
-        disk.removeImage(
-          source: ref.source,
-          scope: disk.scopeFor(ref.source),
-          url: ref.url,
-        ),
+        disk
+            .removeImage(
+              source: ref.source,
+              scope: disk.scopeFor(ref.source),
+              url: ref.url,
+            )
+            .catchError((_) {}),
       );
     }
   }
@@ -227,7 +235,7 @@ class ReaderImageExporter {
       'bytes': image.bytes,
       'mime': image.mime,
       'name':
-          '${safe.substring(0, safe.length.clamp(0, 64))}_${DateTime.now().microsecondsSinceEpoch}.${image.extension}',
+          '${String.fromCharCodes(safe.runes.take(64))}_${DateTime.now().microsecondsSinceEpoch}.${image.extension}',
     });
     return switch (result) {
       'saved' => ReaderImageSaveResult.saved,

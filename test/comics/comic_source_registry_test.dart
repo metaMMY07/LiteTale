@@ -84,4 +84,50 @@ void main() {
     await expectLater(registry.ensureLoaded(), throwsA(isA<FormatException>()));
     expect(registry.entries, isEmpty);
   });
+
+  test('importText rejects non-HTTPS/credentialed Pixiv URLs, deduplicates entries, and guards dispose', () async {
+    final dir = Directory.systemTemp.createTempSync('comic-reg-harden-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+
+    final registry = ComicSourceRegistry(directory: dir);
+    await expectLater(
+      registry.importText(
+        jsonEncode([
+          {
+            'bookSourceName': 'HTTP Pixiv',
+            'bookSourceUrl': 'http://www.pixiv.net/novel',
+            'bookSourceType': 2,
+          },
+          {
+            'bookSourceName': 'Cred Pixiv',
+            'bookSourceUrl': 'https://user:pass@www.pixiv.net/novel',
+            'bookSourceType': 2,
+          },
+        ]),
+      ),
+      throwsA(isA<FormatException>()),
+    );
+
+    final dupes = jsonEncode([
+      {
+        'bookSourceName': 'Pixiv A',
+        'bookSourceUrl': 'https://www.pixiv.net/manga',
+        'bookSourceType': 2,
+        'lastUpdateTime': 1,
+      },
+      {
+        'bookSourceName': 'Pixiv B',
+        'bookSourceUrl': 'https://www.pixiv.net/manga',
+        'bookSourceType': 2,
+        'lastUpdateTime': 2,
+      },
+    ]);
+    final imported = await registry.importText(dupes);
+    expect(imported, hasLength(1));
+    expect(imported.single.name, 'Pixiv B');
+
+    registry.dispose();
+    final removed = registry.remove(imported.single);
+    await removed;
+  });
 }

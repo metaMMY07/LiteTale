@@ -449,4 +449,70 @@ void main() {
     },
     variant: const TargetPlatformVariant({TargetPlatform.iOS}),
   );
+
+  test(
+    'ReaderImageRepository respects clearImages epoch and exporter truncates on rune boundaries',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('reader-img-epoch-');
+      final store = SourceCacheStore();
+      await store.initialize(dir.path);
+      addTearDown(() async {
+        store.dispose();
+        await dir.delete(recursive: true);
+      });
+
+      final started = Completer<void>();
+      final gate = Completer<void>();
+      final repo = ReaderImageRepository(
+        diskCache: store,
+        client: MockClient((_) async {
+          if (!started.isCompleted) started.complete();
+          await gate.future;
+          return http.Response.bytes(epubFixturePng(), 200);
+        }),
+      );
+      const ref = ReaderImageRef(
+        source: SourceId.bili,
+        url: 'https://img.example/clear-epoch.png',
+      );
+      final future = repo.read(ref);
+      await started.future;
+      await store.clearImages();
+      gate.complete();
+      await future;
+      await store.flush();
+      expect(
+        await store.readImage(
+          source: SourceId.bili,
+          scope: store.scopeFor(SourceId.bili),
+          url: ref.url,
+        ),
+        isNull,
+      );
+
+      String? savedName;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(ReaderImageExporter.channel, (
+        call,
+      ) async {
+        savedName = call.arguments['name'] as String?;
+        return 'saved';
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(
+          ReaderImageExporter.channel,
+          null,
+        ),
+      );
+      await ReaderImageExporter.save(
+        ReaderImageData(epubFixturePng()),
+        export: false,
+        name: 'a${'😀' * 40}',
+      );
+      expect(savedName, isNotNull);
+      expect(String.fromCharCodes(savedName!.runes), savedName);
+      expect(savedName!.split('_').first.runes.length, 41);
+    },
+  );
 }

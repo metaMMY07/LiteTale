@@ -20,7 +20,8 @@ class BookCommentsRepository {
     this.timeout = const Duration(seconds: 25),
     int maxEntries = 24,
     int maxBytes = 2 * 1024 * 1024,
-  }) : _cache = ReadResultCache(
+  }) : _maxBytes = maxBytes,
+       _cache = ReadResultCache(
          maxEntries: maxEntries,
          maxWeight: maxBytes,
          ttl: const Duration(minutes: 2),
@@ -30,6 +31,7 @@ class BookCommentsRepository {
   final CommentLoader loader;
   final int Function(String) generation;
   final Duration timeout;
+  final int _maxBytes;
   final ReadResultCache<_Key, SourceCommentPage> _cache;
   final _loads = SharedReadPool<_Key, SourceCommentPage>();
   final _bookEpochs = <String, int>{};
@@ -72,7 +74,7 @@ class BookCommentsRepository {
         }
         if (result.page != page ||
             result.items.length > 500 ||
-            result.weight > 2 * 1024 * 1024) {
+            result.weight > _maxBytes) {
           throw const SourceCommentException('原站评论页码或内容大小异常');
         }
         if (epoch != (_bookEpochs[bookId] ?? 0)) return result;

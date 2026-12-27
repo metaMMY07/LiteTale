@@ -97,8 +97,19 @@ class ComicSourceRegistry extends ChangeNotifier {
   final _entries = <ImportedComicSource>[];
   Future<void>? _loading;
   bool _loaded = false;
+  bool _disposed = false;
   int _tmpSequence = 0;
   Future<void> _writes = Future.value();
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
   List<ImportedComicSource> get entries => List.unmodifiable(_entries);
   Future<Directory> get directory async =>
       _directory ??= Directory(
@@ -127,7 +138,7 @@ class ComicSourceRegistry extends ChangeNotifier {
         _entries
           ..clear()
           ..addAll(parsed);
-        if (parsed.isNotEmpty) notifyListeners();
+        if (parsed.isNotEmpty) _notify();
       }
       _loaded = true;
     } finally {
@@ -218,8 +229,11 @@ class ComicSourceRegistry extends ChangeNotifier {
         // This attachment is a Legado bundle, not a Venera JS source. Its
         // Pixiv manga entry uses the native Pixiv API adapter; novel entries
         // are not silently converted into comic sources or executed as JS.
+        final uri = Uri.tryParse('${raw['bookSourceUrl']}');
         if ('${raw['bookSourceType']}' == '2' &&
-            Uri.tryParse('${raw['bookSourceUrl']}')?.host == 'www.pixiv.net') {
+            uri?.scheme == 'https' &&
+            uri?.host == 'www.pixiv.net' &&
+            uri?.userInfo.isNotEmpty != true) {
           parsed.add(
             ImportedComicSource(
               key: 'manga',
@@ -255,17 +269,25 @@ class ComicSourceRegistry extends ChangeNotifier {
         await runtime.close();
       }
     }
+    final deduped = <String, ImportedComicSource>{};
+    for (final entry in parsed) {
+      if (!_validKey(entry.key)) {
+        throw const FormatException('漫画源标识无效');
+      }
+      deduped[entry.identity] = entry;
+    }
+    final normalized = deduped.values.toList(growable: false);
     // Never let a catalog entry replace a different installed source.
     if (expectedVeneraKey != null &&
-        (parsed.length != 1 ||
-            parsed.single.kind != 'venera' ||
-            parsed.single.key != expectedVeneraKey)) {
+        (normalized.length != 1 ||
+            normalized.single.kind != 'venera' ||
+            normalized.single.key != expectedVeneraKey)) {
       throw const FormatException('漫画源标识与列表不符');
     }
     final next = _writes.catchError((Object _) {}).then((_) async {
       final folder = await directory;
       await folder.create(recursive: true);
-      for (final entry in parsed) {
+      for (final entry in normalized) {
         // Content-addressed files keep the old installed version usable if
         // the index write fails or the process exits between the two writes.
         await _atomic(
@@ -277,9 +299,9 @@ class ComicSourceRegistry extends ChangeNotifier {
       }
       final revised = [
         ..._entries.where(
-          (old) => !parsed.any((n) => n.identity == old.identity),
+          (old) => !normalized.any((n) => n.identity == old.identity),
         ),
-        ...parsed,
+        ...normalized,
       ];
       await _atomic(
         File('${folder.path}/index.json'),
@@ -288,11 +310,11 @@ class ComicSourceRegistry extends ChangeNotifier {
       _entries
         ..clear()
         ..addAll(revised);
-      notifyListeners();
+      _notify();
     });
     _writes = next;
     await next;
-    return parsed;
+    return normalized;
   }
 
   Future<void> _atomic(File target, String text) async {
@@ -333,7 +355,7 @@ class ComicSourceRegistry extends ChangeNotifier {
       _entries
         ..clear()
         ..addAll(revised);
-      notifyListeners();
+      _notify();
       // Retain reading data, bookmarks and the source's own credentials. A
       // disable/remove operation must not erase a user's local library.
     });
