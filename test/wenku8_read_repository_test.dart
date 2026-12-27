@@ -202,4 +202,24 @@ void main() {
       expect(f.chapters, 14);
     },
   );
+
+  test(
+    'hung prefetch times out cleanly and does not stall later chapter reads',
+    () async {
+      final stuck = Completer<SourceChapter?>();
+      var chapters = 0;
+      final repository = Wenku8ReadRepository(
+        host: () async => 'https://www.wenku8.net',
+        session: () => 0,
+        requestTimeout: const Duration(milliseconds: 80),
+        detail: (_) async => _detail,
+        chapter: (_, __) async => SourceChapter('第${++chapters}次'),
+        prefetch: (_, __, ___) => stuck.future,
+      );
+      await repository
+          .prefetch('1', '2', isCurrent: () => true)
+          .timeout(const Duration(seconds: 2));
+      expect((await repository.chapter('1', '2')).content, '第1次');
+    },
+  );
 }

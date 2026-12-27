@@ -518,7 +518,7 @@ class BiliBrowserSession extends ChangeNotifier {
       _showingSearchChallenge = false;
       _hasRetainedSearchPage = true;
       _navigationError = null;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
       return;
     }
     requested = false;
@@ -819,9 +819,7 @@ class BiliBrowserSession extends ChangeNotifier {
         continue;
       }
       if (value['accessDenied'] == true) {
-        throw BiliSiteAccessDenied(
-          verificationTarget ?? Uri.parse('${value['url']}'),
-        );
+        throw BiliSiteAccessDenied(verificationTarget ?? loaded);
       }
       if (value['contentIncomplete'] == true ||
           (script == biliChapterProbeScript &&
@@ -833,7 +831,7 @@ class BiliBrowserSession extends ChangeNotifier {
           continue;
         }
         throw BiliSiteVerificationRequired(
-          target: verificationTarget ?? Uri.parse('${value['url']}'),
+          target: verificationTarget ?? loaded,
           kind: _kind(script),
           desktopSite: desktopSite,
           contentRequired: true,
@@ -1081,32 +1079,39 @@ class BiliBrowserSession extends ChangeNotifier {
   ) {
     final books = <NovelCover>[];
     final seen = <String>{};
-    final resultPage = Uri.parse('${value['url']}');
-    for (final raw in value['books'] as List? ?? const []) {
-      final item = Map<String, dynamic>.from(raw as Map);
-      final nid = '${item['nid']}';
-      final title = '${item['title'] ?? ''}'.trim();
-      if (!RegExp(r'^[1-9]\d*$').hasMatch(nid) ||
-          title.isEmpty ||
-          !seen.add(nid)) {
-        continue;
+    final resultPage = Uri.tryParse('${value['url']}');
+    if (resultPage == null) {
+      throw const BiliBrowserException('哔哩页面返回数据无效或过大');
+    }
+    final rawBooks = value['books'];
+    if (rawBooks is List) {
+      for (final raw in rawBooks) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        final nid = '${item['nid']}';
+        final title = '${item['title'] ?? ''}'.trim();
+        if (!RegExp(r'^[1-9]\d*$').hasMatch(nid) ||
+            title.isEmpty ||
+            !seen.add(nid)) {
+          continue;
+        }
+        final images = item['images'];
+        final cover = biliCoverUrl(
+          images is List
+              ? images.whereType<String>()
+              : [if (item['image'] case final String url) url],
+          page: resultPage,
+        );
+        books.add(
+          NovelCover(
+            aid: 'bili:$nid',
+            title: title,
+            img: cover ?? '',
+            detailUrl: 'bili:$nid',
+          ),
+        );
+        if (books.length > 100) throw const BiliBrowserException('搜索结果过多');
       }
-      final images = item['images'];
-      final cover = biliCoverUrl(
-        images is List
-            ? images.whereType<String>()
-            : [if (item['image'] case final String url) url],
-        page: resultPage,
-      );
-      books.add(
-        NovelCover(
-          aid: 'bili:$nid',
-          title: title,
-          img: cover ?? '',
-          detailUrl: 'bili:$nid',
-        ),
-      );
-      if (books.length > 100) throw const BiliBrowserException('搜索结果过多');
     }
     Uri? next;
     if (books.isNotEmpty && page < 100 && value['next'] is String) {
@@ -1234,6 +1239,7 @@ class BiliBrowserSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _searchPages.clear();
     _verifiedPages.clear();
     _verifiedSearches.clear();
     _invalidate();

@@ -474,9 +474,18 @@ class Wenku8BrowserSession extends ChangeNotifier {
     }
   }
 
+  static Object? _tryJsonDecode(Object? raw) {
+    if (raw is! String) return raw;
+    try {
+      return jsonDecode(raw);
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>> _pageState(Wenku8BrowserPort port) async {
     final raw = await port.executeScript(_pageStateScript);
-    final value = raw is String ? jsonDecode(raw) : raw;
+    final value = _tryJsonDecode(raw);
     if (value is! Map) {
       throw const Wenku8BrowserException('文库8网页状态无法读取，请重试。');
     }
@@ -576,7 +585,9 @@ class Wenku8BrowserSession extends ChangeNotifier {
               await enable(host);
               await _writeProperty(_loginKey, '');
               _readingSessionRevision++;
-              _sessionInvalidations.add(null);
+              if (!_disposed && !_sessionInvalidations.isClosed) {
+                _sessionInvalidations.add(null);
+              }
             }
             throw Wenku8SiteLoginRequired(loaded);
           }
@@ -889,7 +900,10 @@ class Wenku8BrowserSession extends ChangeNotifier {
       final loaded = await port.currentUrl();
       // Wenku8 redirects an exact, single search hit to its detail page.
       // Accept this only for a search GET and parse the strict detail model.
-      final redirect = Uri.parse(loaded);
+      final redirect = Uri.tryParse(loaded);
+      if (redirect == null) {
+        throw const Wenku8BrowserException('文库8网页地址无效，请重试。');
+      }
       final matchedBook = RegExp(
         r'^/book/([1-9][0-9]{0,11})\.htm$',
       ).firstMatch(redirect.path);
@@ -928,7 +942,7 @@ class Wenku8BrowserSession extends ChangeNotifier {
             )
             as T;
       }
-      if (catalog && !_matchesCatalogTarget(Uri.parse(loaded), target)) {
+      if (catalog && !_matchesCatalogTarget(redirect, target)) {
         throw const Wenku8CatalogFormatException('文库8跳转到了其他页面，请重试。');
       }
       final raw = await port.executeScript(
@@ -1018,7 +1032,7 @@ class Wenku8BrowserSession extends ChangeNotifier {
       final deadline = DateTime.now().add(pageTimeout);
       while (DateTime.now().isBefore(deadline)) {
         final raw = await port.executeScript(_captchaScript);
-        final parsed = raw is String ? jsonDecode(raw) : raw;
+        final parsed = _tryJsonDecode(raw);
         if (parsed is Map && parsed['ready'] == true) {
           if (!sameOrigin(parsed['url'] as String? ?? '', host)) {
             throw const Wenku8BrowserException('验证码不属于当前文库8站点。');
@@ -1028,9 +1042,14 @@ class Wenku8BrowserSession extends ChangeNotifier {
               data.length > 512 * 1024) {
             throw const Wenku8BrowserException('文库8验证码图片无效，请重试。');
           }
-          final bytes = base64Decode(
-            data.substring('data:image/png;base64,'.length),
-          );
+          final Uint8List bytes;
+          try {
+            bytes = base64Decode(
+              data.substring('data:image/png;base64,'.length),
+            );
+          } on FormatException {
+            throw const Wenku8BrowserException('文库8验证码图片无效，请重试。');
+          }
           if (bytes.length < 8 || bytes[0] != 0x89 || bytes[1] != 0x50) {
             throw const Wenku8BrowserException('文库8验证码图片无效，请重试。');
           }
@@ -1114,7 +1133,7 @@ class Wenku8BrowserSession extends ChangeNotifier {
     }
 
     await checkCurrent();
-    final data = snapshot is String ? jsonDecode(snapshot) : snapshot;
+    final data = _tryJsonDecode(snapshot);
     if (data is! Map || !sameOrigin(data['url'] as String? ?? '', host)) {
       throw const Wenku8BrowserException('当前网页不是配置的文库8站点。');
     }
@@ -1213,7 +1232,7 @@ class Wenku8BrowserSession extends ChangeNotifier {
       if (isCancelled?.call() == true) return null;
       final raw = await port.executeScript(wenku8DocumentReadStateScript);
       if (isCancelled?.call() == true) return null;
-      final value = raw is String ? jsonDecode(raw) : raw;
+      final value = _tryJsonDecode(raw);
       if (value is! Map) return null;
       if (value['pending'] == true) {
         await Future<void>.delayed(pollInterval);
@@ -1225,9 +1244,13 @@ class Wenku8BrowserSession extends ChangeNotifier {
       }
       final status = value['status'];
       if (status == 429) {
+        final retryAfter = value['retryAfterSeconds'];
         throw rateLimits.record(
           host,
-          retryAfterSeconds: (value['retryAfterSeconds'] as num?)?.toInt(),
+          retryAfterSeconds:
+              retryAfter is num && retryAfter.isFinite
+                  ? retryAfter.toInt()
+                  : null,
         );
       }
       if (catalog && status is int && value['challenge'] == true) {

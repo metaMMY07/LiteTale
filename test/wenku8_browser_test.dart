@@ -1835,5 +1835,16 @@ void main() {
         await pending.timeout(const Duration(seconds: 1));
       },
     );
+
+    test(
+      'malformed JSON probe strings throw Wenku8BrowserException instead of FormatException',
+      () async {
+        final harness = _Harness();
+        await expectLater(
+          harness.session.adoptVisiblePage(_host, '{invalid json'),
+          throwsA(isA<Wenku8BrowserException>()),
+        );
+      },
+    );
   });
 }

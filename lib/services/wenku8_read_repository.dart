@@ -128,7 +128,9 @@ class Wenku8ReadRepository {
       await _chapters.getOrLoad((scope.$1, scope.$2, book, chapter), () async {
         bool current() => isCurrent() && _session() == scope.$2;
         if (!current()) throw const Wenku8PrefetchDeferred();
-        final value = await _prefetch(book, chapter, current);
+        final value = await _prefetch(book, chapter, current).timeout(
+          requestTimeout,
+        );
         if (value == null || !current()) throw const Wenku8PrefetchDeferred();
         await _check(scope);
         return value;

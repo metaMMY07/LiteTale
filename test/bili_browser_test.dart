@@ -507,6 +507,33 @@ void main() {
       throwsA(isA<BiliBrowserException>()),
     );
   });
+
+  test('search ignores non-Map entries in books and non-List books', () async {
+    final session = BiliBrowserSession();
+    final port = _Port();
+    addTearDown(session.dispose);
+    session.attach(port, session.rendererGeneration);
+
+    port.searchResponses.add({
+      'url': 'https://www.bilinovel.net/search.html?searchkey=SeaBed&page=1',
+      'ready': true,
+      'books': [
+        'invalid',
+        null,
+        {'nid': '2844', 'title': 'SeaBed'},
+      ],
+    });
+    final mixed = await session.search('SeaBed', 1);
+    expect(mixed.records.map((r) => r.aid), ['bili:2844']);
+
+    port.searchResponses.add({
+      'url': 'https://www.bilinovel.net/search.html?searchkey=Empty&page=1',
+      'ready': true,
+      'books': 'not-a-list',
+    });
+    final nonList = await session.search('Empty', 1);
+    expect(nonList.records, isEmpty);
+  });
 }
 
 class _Port implements BiliBrowserPort {

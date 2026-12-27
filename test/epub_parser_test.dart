@@ -930,6 +930,49 @@ void main() {
     );
     expect(() => parseEpubBook(nested), throwsA(importError('嵌套过深')));
   });
+
+  test(
+    'table nesting cap, noscript/template stripping, trimmed data URIs, and PNG IHDR check',
+    () {
+      final nestedTable = buildEpubFixture(
+        chapters: [
+          EpubFixtureChapter(
+            path: 'table.xhtml',
+            title: '深表',
+            body: '<table><tr><td>${'<div>' * 260}x${'</div>' * 260}</td></tr></table>',
+          ),
+        ],
+      );
+      expect(() => parseEpubBook(nestedTable), throwsA(importError('嵌套过深')));
+
+      final png = epubFixturePng();
+      final badPng = Uint8List.fromList(png)..[12] = 0x58; // 'XHDR'
+      final dataUrl = '  DATA:image/png;base64,${base64Encode(png)}  ';
+      final badDataUrl = 'data:image/png;base64,${base64Encode(badPng)}';
+      final book = parseEpubBook(
+        buildEpubFixture(
+          chapters: [
+            EpubFixtureChapter(
+              path: 'mix.xhtml',
+              title: '混合',
+              body:
+                  '<p>前文</p><noscript>隐藏A</noscript><template>隐藏B</template>'
+                  '<table><tr><td>格内<noscript>隐藏C</noscript><template>隐藏D</template></td></tr></table>'
+                  '<img src="$dataUrl"/><img src="$badDataUrl" alt="坏图"/>',
+            ),
+          ],
+        ),
+      );
+      final content = book.chapters.single.content;
+      expect(content, contains('前文'));
+      expect(content, contains('格内'));
+      expect(content, contains('〔坏图〕'));
+      for (final hidden in ['隐藏A', '隐藏B', '隐藏C', '隐藏D']) {
+        expect(content, isNot(contains(hidden)));
+      }
+      expect(book.assets, hasLength(1));
+    },
+  );
 }
 
 Map<String, Uint8List> _unzip(Uint8List bytes) => {

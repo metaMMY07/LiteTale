@@ -52,20 +52,27 @@ EpubPublicationDocument readEpubPublication(
   bool fixedLayout = false,
   String endHref = '',
 }) {
+  if (bytes.length > maxEpubInputBytes) {
+    throw const EpubImportException('EPUB 文件过大，最多支持 128 MB');
+  }
   final parser = _EpubParser(bytes, '');
   final ref = _resolve('', href);
   if (ref == null) throw const EpubImportException('本地章节地址无效');
   final encrypted = <String>{};
   if (parser.zip.entries.containsKey('META-INF/encryption.xml')) {
-    for (final element
-        in parser
-            ._xml('META-INF/encryption.xml')
-            .descendants
-            .whereType<XmlElement>()) {
-      if (element.name.local == 'CipherReference') {
-        final path = _resolve('', element.getAttribute('URI') ?? '')?.path;
-        if (path != null) encrypted.add(path);
+    try {
+      for (final element
+          in parser
+              ._xml('META-INF/encryption.xml')
+              .descendants
+              .whereType<XmlElement>()) {
+        if (element.name.local == 'CipherReference') {
+          final path = _resolve('', element.getAttribute('URI') ?? '')?.path;
+          if (path != null) encrypted.add(path);
+        }
       }
+    } on XmlException {
+      throw const EpubImportException('EPUB 文件损坏或格式不受支持，请检查文件后重试');
     }
   }
   final builder = EpubPublicationBuilder(
@@ -904,7 +911,8 @@ class _EpubParser {
   }
 
   String? _image(String base, String value, [Set<String>? visited]) {
-    if (value.startsWith('data:')) {
+    value = value.trim();
+    if (value.toLowerCase().startsWith('data:')) {
       if (value.length > _maxImageBytes * 4 ~/ 3 + 512) {
         throw const EpubImportException('EPUB 内嵌的插图过大');
       }
@@ -1022,6 +1030,8 @@ class _EpubParser {
             'head',
             'script',
             'style',
+            'noscript',
+            'template',
             'iframe',
             'audio',
             'video',
@@ -1086,7 +1096,10 @@ class _EpubParser {
           final parsed = <ReaderTableCell>[];
           for (final cell in cells) {
             final cellWriter = _TextWriter();
-            void cellText(dom.Node n) {
+            void cellText(dom.Node n, [int cellDepth = 0]) {
+              if (depth + cellDepth > 256) {
+                throw const EpubImportException('EPUB 单章的排版嵌套过深，无法导入');
+              }
               if (n is dom.Text) {
                 cellWriter.text(
                   n.data,
@@ -1099,13 +1112,19 @@ class _EpubParser {
                   !const {
                     'script',
                     'style',
+                    'noscript',
+                    'template',
                     'iframe',
                     'table',
+                    'rt',
+                    'rp',
                   }.contains(n.localName) &&
+                  !n.attributes.containsKey('hidden') &&
+                  n.attributes['aria-hidden'] != 'true' &&
                   !css.styleFor(n).hidden) {
                 if (n.localName == 'br') cellWriter.lineBreak(inline(n));
                 for (final c in n.nodes) {
-                  cellText(c);
+                  cellText(c, cellDepth + 1);
                 }
               }
             }
@@ -1646,7 +1665,10 @@ bool _reasonableImageDimensions(Uint8List bytes, String extension) {
       height <= 16384 &&
       width * height <= 40 * 1000 * 1000;
   if (extension == 'png') {
-    return bytes.length >= 24 && size(data.getUint32(16), data.getUint32(20));
+    return bytes.length >= 24 &&
+        data.getUint32(8) == 13 &&
+        data.getUint32(12) == 0x49484452 &&
+        size(data.getUint32(16), data.getUint32(20));
   }
   if (extension == 'gif') {
     return bytes.length >= 10 &&
