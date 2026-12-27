@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wild/cubits/app_accent_cubit.dart';
+import 'package:wild/cubits/font_settings_cubit.dart';
 import 'package:wild/pages/novel/auto_scroll_config_cubit.dart';
 import 'package:wild/pages/novel/bottom_bar_height_cubit.dart';
 import 'package:wild/pages/novel/font_size_cubit.dart';
@@ -232,5 +234,24 @@ void main() {
 
   test('AppInfo.fullVersion returns empty string when uninitialized', () {
     expect(AppInfo.fullVersion, '');
+  });
+
+  test('AppAccentCubit and FontSettingsCubit ignore mutations after close', () async {
+    var writes = 0;
+    final accent = AppAccentCubit(
+      read: () async => 'system',
+      write: (_) async => writes++,
+    );
+    await accent.close();
+    await accent.select('iris');
+    expect(writes, 0);
+
+    final fonts = FontSettingsCubit(
+      read: () async => '',
+      write: (_) async => writes++,
+    );
+    await fonts.close();
+    expect(await fonts.reset(FontScope.reader), isFalse);
+    expect(writes, 0);
   });
 }

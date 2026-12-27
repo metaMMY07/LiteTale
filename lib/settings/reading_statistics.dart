@@ -53,7 +53,7 @@ class ReadingStatisticsEvent {
     final sessionId = _requiredString(row['sessionId'], 'sessionId', 512);
     final bookId = _requiredString(row['bookId'], 'bookId', 2048);
     final actualSource = sourceOf(bookId).name;
-    final source = _requiredString(row['source'], 'source', 64);
+    final source = _requiredString(row['source'], 'source', 69);
     if (source != actualSource) throw const FormatException('统计来源与书籍编号不匹配');
     final title = _requiredString(
       row['title'],
@@ -317,6 +317,7 @@ class ReadingStatisticsCubit extends Cubit<ReadingStatisticsState> {
           final existing = events[event.id];
           events[event.id] = _mergeEvent(existing, event);
         }
+        if (isClosed) return;
         emit(
           ReadingStatisticsState(
             initialized: true,
@@ -324,6 +325,7 @@ class ReadingStatisticsCubit extends Cubit<ReadingStatisticsState> {
           ),
         );
       } else {
+        if (isClosed) return;
         emit(ReadingStatisticsState(initialized: true));
       }
     } catch (_) {
@@ -344,6 +346,7 @@ class ReadingStatisticsCubit extends Cubit<ReadingStatisticsState> {
     DateTime? at,
   }) async {
     await initialize();
+    if (isClosed) return '';
     if (bookId.isEmpty || bookId.length > 2048) {
       throw ArgumentError.value(bookId, 'bookId');
     }
@@ -486,6 +489,7 @@ class ReadingStatisticsCubit extends Cubit<ReadingStatisticsState> {
   /// buckets keep the largest cumulative value so importing twice adds no time.
   Future<int> importJsonMerge(String raw) async {
     await initialize();
+    if (isClosed) return 0;
     if (utf8.encode(raw).length > maximumJsonBytes) {
       throw const FormatException('统计备份超过允许大小');
     }
@@ -533,6 +537,7 @@ class ReadingStatisticsCubit extends Cubit<ReadingStatisticsState> {
   });
 
   void _upsert(ReadingStatisticsEvent event) {
+    if (isClosed) return;
     final byId = {for (final existing in state.events) existing.id: existing};
     final merged = _mergeEvent(byId[event.id], event);
     byId[event.id] = merged;

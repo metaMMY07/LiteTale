@@ -91,7 +91,7 @@ class AppAccentCubit extends Cubit<String> {
   }
 
   Future<void> select(String value) async {
-    if (!_validAccent(value)) return;
+    if (isClosed || !_validAccent(value)) return;
     if (defaultTargetPlatform == TargetPlatform.android) {
       value = _androidAccentKey(value);
     }

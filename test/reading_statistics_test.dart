@@ -337,6 +337,35 @@ void main() {
         await cubit.close();
       },
     );
+
+    test(
+      'accepts 64-character imported rule source ids and guards close',
+      () async {
+        final ruleId = 'r' * 64;
+        final event = ReadingStatisticsEvent.fromJson({
+          'id': 's1:session',
+          'sessionId': 's1',
+          'bookId': 'src:$ruleId:book',
+          'source': 'rule:$ruleId',
+          'title': '规则书',
+          'kind': 'session',
+          'occurredAt': '2026-10-02T12:00:00.000',
+          'seconds': 0,
+        });
+        expect(event.source, 'rule:$ruleId');
+
+        final gate = Completer<String>();
+        final cubit = ReadingStatisticsCubit(
+          read: () => gate.future,
+          write: (_) async {},
+        );
+        final init = cubit.initialize();
+        await cubit.close();
+        gate.complete('');
+        await init;
+        expect(cubit.isClosed, isTrue);
+      },
+    );
   });
 
   testWidgets(

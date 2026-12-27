@@ -207,6 +207,12 @@ bool _safePaperName(Object? value) =>
         ].contains(value) ||
         RegExp(r'^snapshot_[a-f0-9]{64}\.png$').hasMatch(value));
 
+Map<String, dynamic> _decodeJsonObject(String raw, String message) {
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map) throw FormatException(message);
+  return Map<String, dynamic>.from(decoded);
+}
+
 Map<String, dynamic> _validateSnapshot(String raw) {
   if (utf8.encode(raw).length > maxSnapshotBytes) {
     throw const FormatException('快照不能超过256 MB');
@@ -254,12 +260,17 @@ Map<String, dynamic> _validateSnapshot(String raw) {
     }
     if (props['litetale.settings_v1'] != null) {
       SettingsPreferences.fromJson(
-        Map<String, dynamic>.from(
-          jsonDecode(props['litetale.settings_v1']) as Map,
-        ),
+        _decodeJsonObject(props['litetale.settings_v1'] as String, '快照设置无效'),
       );
     }
-    final files = settings['media']?['files'] ?? <String, dynamic>{};
+    final media = settings['media'];
+    if (media != null && media is! Map) {
+      throw const FormatException('快照媒体无效');
+    }
+    final files =
+        media is Map
+            ? (media['files'] ?? <String, dynamic>{})
+            : <String, dynamic>{};
     if (files is! Map || files.length > 4) {
       throw const FormatException('快照媒体无效');
     }
@@ -285,7 +296,7 @@ Map<String, dynamic> _validateSnapshot(String raw) {
     }
     final fontRaw = props['litetale.font_settings_v1'];
     if (fontRaw != null) {
-      final fonts = jsonDecode(fontRaw) as Map;
+      final fonts = _decodeJsonObject(fontRaw as String, '字体设置无效');
       if (fonts['version'] != 1) throw const FormatException('字体设置版本无效');
       for (final scope in ['app', 'reader']) {
         final font = ImportedFont.fromJson(fonts[scope]);
@@ -296,7 +307,7 @@ Map<String, dynamic> _validateSnapshot(String raw) {
     }
     final paperRaw = props['reader_background_v1'];
     if (paperRaw != null) {
-      final paper = jsonDecode(paperRaw) as Map;
+      final paper = _decodeJsonObject(paperRaw as String, '纸张设置无效');
       if (paper['version'] != 1 ||
           paper['enabled'] is! bool ||
           paper['builtin'] is! bool ||
@@ -370,10 +381,14 @@ Map<String, dynamic> _prepareSnapshotFiles(String raw) {
   final settings = data['settings'] as Map?;
   if (settings != null) {
     final props = settings['properties'] as Map;
-    final files = settings['media']?['files'] as Map? ?? {};
+    final media = settings['media'];
+    final files = media is Map ? (media['files'] as Map? ?? {}) : {};
     Map? paper =
         props['reader_background_v1'] is String
-            ? jsonDecode(props['reader_background_v1']) as Map
+            ? _decodeJsonObject(
+              props['reader_background_v1'] as String,
+              '纸张设置无效',
+            )
             : null;
     for (final entry in files.entries) {
       final bytes = base64Decode(entry.value as String);
@@ -402,18 +417,31 @@ void _validatePaperImage(Uint8List bytes) {
     throw const FormatException('快照纸张图片大小无效');
   }
   int width = 0, height = 0;
-  if (bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71) {
+  if (bytes[0] == 137 &&
+      bytes[1] == 80 &&
+      bytes[2] == 78 &&
+      bytes[3] == 71 &&
+      bytes[4] == 13 &&
+      bytes[5] == 10 &&
+      bytes[6] == 26 &&
+      bytes[7] == 10) {
     final data = ByteData.sublistView(bytes);
     width = data.getUint32(16);
     height = data.getUint32(20);
   } else if (bytes[0] == 255 && bytes[1] == 216) {
     var index = 2;
-    while (index + 8 < bytes.length) {
+    while (index + 2 <= bytes.length) {
       if (bytes[index] != 255) break;
-      final marker = bytes[index + 1];
+      while (index < bytes.length && bytes[index] == 255) {
+        index++;
+      }
+      if (index >= bytes.length) break;
+      final marker = bytes[index++];
       if (marker == 218 || marker == 217) break;
-      final length = (bytes[index + 2] << 8) + bytes[index + 3];
-      if (length < 2 || index + length + 2 > bytes.length) break;
+      if (marker == 1 || (marker >= 208 && marker <= 216)) continue;
+      if (index + 2 > bytes.length) break;
+      final length = (bytes[index] << 8) + bytes[index + 1];
+      if (length < 2 || index + length > bytes.length) break;
       if ({
         192,
         193,
@@ -429,11 +457,12 @@ void _validatePaperImage(Uint8List bytes) {
         206,
         207,
       }.contains(marker)) {
-        height = (bytes[index + 5] << 8) + bytes[index + 6];
-        width = (bytes[index + 7] << 8) + bytes[index + 8];
+        if (length < 7) break;
+        height = (bytes[index + 3] << 8) + bytes[index + 4];
+        width = (bytes[index + 5] << 8) + bytes[index + 6];
         break;
       }
-      index += length + 2;
+      index += length;
     }
   }
   if (width <= 0 || height <= 0 || width * height > 24000000) {
@@ -442,7 +471,9 @@ void _validatePaperImage(Uint8List bytes) {
 }
 
 Future<void> _checkPaperDecoding(Map<String, dynamic> data) async {
-  final files = data['settings']?['media']?['files'] as Map? ?? {};
+  final settings = data['settings'];
+  final media = settings is Map ? settings['media'] : null;
+  final files = media is Map ? (media['files'] as Map? ?? {}) : {};
   for (final e in files.entries) {
     if (![
       'light_reader_background.png',

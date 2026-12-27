@@ -375,6 +375,34 @@ void main() {
       expect(parsed.eventCount, 5);
     },
   );
+
+  test('non-object JSON properties and non-Map media throw FormatException', () async {
+    final service = DataSnapshotService(
+      root: Directory.systemTemp.path,
+      inspect: (_) async => '{}',
+    );
+    for (final key in [
+      'litetale.settings_v1',
+      'litetale.font_settings_v1',
+      'reader_background_v1',
+    ]) {
+      final bad = _baseSnapshot();
+      bad['settings']['properties'][key] = '[]';
+      await expectLater(
+        service.parse(jsonEncode(bad)),
+        throwsA(isA<FormatException>()),
+        reason: key,
+      );
+    }
+    final badMedia = _baseSnapshot();
+    badMedia['settings'] =
+        Map<String, dynamic>.from(badMedia['settings'] as Map)
+          ..['media'] = 'invalid';
+    await expectLater(
+      service.parse(jsonEncode(badMedia)),
+      throwsA(isA<FormatException>()),
+    );
+  });
 }
 
 Map<String, dynamic> _baseSnapshot({bool includeSettings = true}) {

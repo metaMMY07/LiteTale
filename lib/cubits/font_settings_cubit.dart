@@ -125,7 +125,7 @@ class FontSettingsCubit extends Cubit<FontSettingsState> {
   }
 
   Future<bool> importFont(FontScope scope) async {
-    if (state.busy != null) return false;
+    if (isClosed || state.busy != null) return false;
     _revision++;
     if (scope == FontScope.reader) _readerBytes.clear();
     emit(state.withBusy(scope));
@@ -148,7 +148,7 @@ class FontSettingsCubit extends Cubit<FontSettingsState> {
   }
 
   Future<bool> reset(FontScope scope) async {
-    if (state.busy != null) return false;
+    if (isClosed || state.busy != null) return false;
     _revision++;
     if (scope == FontScope.reader) _readerBytes.clear();
     emit(state.withBusy(scope));
