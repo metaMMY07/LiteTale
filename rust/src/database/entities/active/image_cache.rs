@@ -104,9 +104,52 @@ pub(super) mod migrations {
     }
 }
 
+fn active_db() -> Result<&'static tokio::sync::Mutex<DatabaseConnection>, DbErr> {
+    database::ACTIVE_DB_CONNECT
+        .get()
+        .ok_or_else(|| DbErr::Custom("active database is not initialized".into()))
+}
+
+pub(crate) async fn save_image_cache_in_db(
+    db: &DatabaseConnection,
+    model: Model,
+) -> Result<(), DbErr> {
+    Entity::insert(model.into_active_model())
+        .on_conflict(
+            sea_orm::sea_query::OnConflict::column(Column::ImgUrl)
+                .update_columns([
+                    Column::UrlMd5,
+                    Column::Width,
+                    Column::Height,
+                    Column::FileSize,
+                    Column::DownloadTime,
+                ])
+                .to_owned(),
+        )
+        .exec(db)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn delete_by_url_list_in_db(
+    db: &DatabaseConnection,
+    url_list: Vec<String>,
+) -> Result<(), DbErr> {
+    if url_list.is_empty() {
+        return Ok(());
+    }
+    for chunk in url_list.chunks(500) {
+        Entity::delete_many()
+            .filter(Column::ImgUrl.is_in(chunk.to_vec()))
+            .exec(db)
+            .await?;
+    }
+    Ok(())
+}
+
 impl Entity {
     pub async fn expired_images(time: i64) -> Result<Vec<Model>, DbErr> {
-        let db = database::ACTIVE_DB_CONNECT.get().unwrap().lock().await;
+        let db = active_db()?.lock().await;
         let expired_records = Self::find()
             .filter(Column::DownloadTime.lt(time))
             .all(db.deref())
@@ -115,7 +158,7 @@ impl Entity {
     }
 
     pub async fn find_by_url(img_url: &str) -> Result<Option<Model>, DbErr> {
-        let db = database::ACTIVE_DB_CONNECT.get().unwrap().lock().await;
+        let db = active_db()?.lock().await;
         if let Some(cache) = Self::find_by_id(img_url.to_string())
             .one(db.deref())
             .await?
@@ -127,30 +170,80 @@ impl Entity {
     }
 
     pub async fn save_image_cache(model: Model) -> Result<(), DbErr> {
-        let db = database::ACTIVE_DB_CONNECT.get().unwrap().lock().await;
-        Entity::insert(model.into_active_model())
-            .on_conflict(
-                sea_orm::sea_query::OnConflict::column(Column::ImgUrl)
-                    .update_columns([
-                        Column::UrlMd5,
-                        Column::Width,
-                        Column::Height,
-                        Column::FileSize,
-                        Column::DownloadTime,
-                    ])
-                    .to_owned(),
-            )
-            .exec(db.deref())
-            .await?;
-        Ok(())
+        let db = active_db()?.lock().await;
+        save_image_cache_in_db(db.deref(), model).await
     }
 
     pub async fn delete_by_url_list(url_list: Vec<String>) -> Result<(), DbErr> {
-        let db = database::ACTIVE_DB_CONNECT.get().unwrap().lock().await;
-        Entity::delete_many()
-            .filter(Column::ImgUrl.is_in(url_list))
-            .exec(db.deref())
-            .await?;
-        Ok(())
+        if url_list.is_empty() {
+            return Ok(());
+        }
+        let db = active_db()?.lock().await;
+        delete_by_url_list_in_db(db.deref(), url_list).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sea_orm::{ConnectionTrait, Database};
+
+    #[tokio::test]
+    async fn save_upserts_and_delete_handles_empty_and_chunked_lists() {
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        db.execute_unprepared(
+            "CREATE TABLE image_cache (img_url TEXT PRIMARY KEY NOT NULL, url_md5 TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, file_size INTEGER NOT NULL, download_time INTEGER NOT NULL)",
+        )
+        .await
+        .unwrap();
+
+        let first = Model {
+            img_url: "https://example.com/1.jpg".into(),
+            url_md5: "aaa".into(),
+            width: 100,
+            height: 200,
+            file_size: 10,
+            download_time: 1,
+        };
+        save_image_cache_in_db(&db, first).await.unwrap();
+        let updated = Model {
+            img_url: "https://example.com/1.jpg".into(),
+            url_md5: "bbb".into(),
+            width: 300,
+            height: 400,
+            file_size: 20,
+            download_time: 2,
+        };
+        save_image_cache_in_db(&db, updated).await.unwrap();
+        let row = Entity::find_by_id("https://example.com/1.jpg".to_string())
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.url_md5, "bbb");
+        assert_eq!(row.file_size, 20);
+
+        delete_by_url_list_in_db(&db, Vec::new()).await.unwrap();
+        let mut urls = Vec::with_capacity(650);
+        for i in 0..650 {
+            let url = format!("https://example.com/bulk-{i}.jpg");
+            save_image_cache_in_db(
+                &db,
+                Model {
+                    img_url: url.clone(),
+                    url_md5: format!("{i}"),
+                    width: 1,
+                    height: 1,
+                    file_size: 1,
+                    download_time: 1,
+                },
+            )
+            .await
+            .unwrap();
+            urls.push(url);
+        }
+        delete_by_url_list_in_db(&db, urls).await.unwrap();
+        let remaining = Entity::find().all(&db).await.unwrap();
+        assert_eq!(remaining.len(), 1);
     }
 }

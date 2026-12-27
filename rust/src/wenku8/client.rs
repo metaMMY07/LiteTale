@@ -28,6 +28,23 @@ const APP_HOST: &str = "http://app.wenku8.com";
 const SEARCH_INDEX_PROPERTY: &str = "search_index_v2_all_books";
 const SEARCH_INDEX_TTL_SECONDS: i64 = 7 * 24 * 60 * 60;
 const SEARCH_FALLBACK_PAGE_SIZE: usize = 20;
+const MAX_IMAGE_DOWNLOAD_BYTES: usize = 24 * 1024 * 1024;
+
+fn validate_numeric_id(value: &str, label: &str) -> Result<()> {
+    if value.is_empty() || value.len() > 16 || !value.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(anyhow!("Invalid Wenku8 {label}"));
+    }
+    Ok(())
+}
+
+fn extract_query_param(href: &str, key: &str) -> Option<String> {
+    if let Ok(url) = parse_wenku8_href(href) {
+        if let Some((_, value)) = url.query_pairs().find(|(k, _)| k == key) {
+            return Some(value.into_owned());
+        }
+    }
+    href.split_once('=').map(|(_, v)| v.to_string())
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct SearchIndexEntry {
@@ -366,12 +383,16 @@ impl Wenku8Client {
             .header("User-Agent", self.load_user_agent().await)
             .send()
             .await?;
-        if !response.status().is_success() {
-            return Err(anyhow!("Login failed: {}", response.status()));
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow!("Login failed: {}", status));
         }
 
-        let text = response.bytes().await?;
-        let text = decode_gbk(text)?;
+        let bytes = response.bytes().await?;
+        if is_cloudflare_challenge(&bytes) {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
+        }
+        let text = decode_gbk(bytes)?;
         Self::parse_user_detail(text.as_str())
     }
 
@@ -447,6 +468,7 @@ impl Wenku8Client {
     }
 
     pub async fn novel_info(&self, aid: &str) -> Result<NovelInfo> {
+        validate_numeric_id(aid, "aid")?;
         let url = format!(
             "{}/modules/article/articleinfo.php?id={aid}&charset=gbk",
             self.load_api_host().await
@@ -1066,6 +1088,12 @@ impl Wenku8Client {
         // The site still emits HTTP cover URLs. Use TLS for its image CDN,
         // keeping the original URL as the disk-cache key for existing users.
         let mut image_url = reqwest::Url::parse(url)?;
+        if !matches!(image_url.scheme(), "http" | "https")
+            || !image_url.username().is_empty()
+            || image_url.password().is_some()
+        {
+            return Err(anyhow!("Invalid image URL"));
+        }
         if image_url.scheme() == "http"
             && matches!(
                 image_url.host_str(),
@@ -1080,13 +1108,26 @@ impl Wenku8Client {
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
             .header("Referer", "https://www.wenku8.net/")
             .timeout(request_policy::IMAGE_REQUEST_TIMEOUT);
-        let response = send_download_get(request).await?;
+        let mut response = send_download_get(request).await?;
 
         if !response.status().is_success() {
             return Err(anyhow!("Failed to download image: {}", response.status()));
         }
+        if response
+            .content_length()
+            .is_some_and(|len| len > MAX_IMAGE_DOWNLOAD_BYTES as u64)
+        {
+            return Err(anyhow!("Image response exceeds size limit"));
+        }
+        let mut buf = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            if buf.len() + chunk.len() > MAX_IMAGE_DOWNLOAD_BYTES {
+                return Err(anyhow!("Image response exceeds size limit"));
+            }
+            buf.extend_from_slice(&chunk);
+        }
 
-        Ok(response.bytes().await?.to_vec())
+        Ok(buf)
     }
 
     pub(crate) fn parse_reader(text: &str) -> Result<Vec<Volume>> {
@@ -1172,6 +1213,7 @@ impl Wenku8Client {
     }
 
     pub async fn novel_reader(&self, aid: &str) -> Result<Vec<Volume>> {
+        validate_numeric_id(aid, "aid")?;
         let url = format!(
             "{}/modules/article/reader.php?aid={aid}&charset=gbk",
             self.load_api_host().await
@@ -1207,6 +1249,8 @@ impl Wenku8Client {
         cid: &str,
         policy: RequestPolicy,
     ) -> Result<String> {
+        validate_numeric_id(aid, "aid")?;
+        validate_numeric_id(cid, "cid")?;
         let aid_num: u64 = aid.parse().unwrap_or(0);
         let sub_dir = aid_num / 1000;
         let url = format!(
@@ -1247,11 +1291,14 @@ impl Wenku8Client {
         // Build reader content: skip the watermark, preserve line breaks, and
         // encode illustrations using the marker understood by the Flutter reader.
         let mut result = String::new();
-        Self::extract_content_text(content, &mut result, page_url);
+        Self::extract_content_text(content, &mut result, page_url, 0);
         Ok(result.trim().to_string())
     }
 
-    fn extract_content_text(element: ElementRef, buf: &mut String, page_url: &str) {
+    fn extract_content_text(element: ElementRef, buf: &mut String, page_url: &str, depth: usize) {
+        if depth > 128 {
+            return;
+        }
         use scraper::Node;
         for child in element.children() {
             match child.value() {
@@ -1264,7 +1311,10 @@ impl Wenku8Client {
                 }
                 Node::Element(e) => {
                     let name = e.name();
-                    if matches!(name, "ul" | "script" | "style" | "iframe" | "form" | "noscript") {
+                    if matches!(
+                        name,
+                        "ul" | "script" | "style" | "iframe" | "form" | "noscript" | "template"
+                    ) {
                         // skip watermark block and non-content elements
                         continue;
                     }
@@ -1288,7 +1338,10 @@ impl Wenku8Client {
                                 .and_then(|base| base.join(src))
                                 .or_else(|_| url::Url::parse(src));
                             if let Ok(image_url) = parsed {
-                                if matches!(image_url.scheme(), "http" | "https") {
+                                if matches!(image_url.scheme(), "http" | "https")
+                                    && image_url.username().is_empty()
+                                    && image_url.password().is_none()
+                                {
                                     buf.push_str("\n<!--image-->");
                                     buf.push_str(image_url.as_str());
                                     buf.push_str("<!--image-->\n");
@@ -1297,7 +1350,7 @@ impl Wenku8Client {
                         }
                         continue;
                     }
-                    Self::extract_content_text(child_ref, buf, page_url);
+                    Self::extract_content_text(child_ref, buf, page_url, depth + 1);
                 }
                 _ => {}
             }
@@ -1585,6 +1638,7 @@ impl Wenku8Client {
     }
 
     pub async fn add_bookshelf(&self, aid: &str) -> Result<()> {
+        validate_numeric_id(aid, "aid")?;
         let api_host = self.load_api_host().await;
         let url = format!(
             "{}/modules/article/addbookcase.php?bid={aid}&charset=gbk",
@@ -1688,6 +1742,7 @@ impl Wenku8Client {
     }
 
     pub async fn book_in_case(&self, case_id: &str) -> Result<BookcaseDto> {
+        validate_numeric_id(case_id, "case_id")?;
         let api_host = self.load_api_host().await;
         let url = format!(
             "{}/modules/article/bookcase.php?classid={case_id}",
@@ -1804,6 +1859,7 @@ impl Wenku8Client {
     }
 
     pub async fn delete_bookcase(&self, delid: &str) -> Result<()> {
+        validate_numeric_id(delid, "delid")?;
         let api_host = self.load_api_host().await;
         let url = format!("{}/modules/article/bookcase.php?delid={delid}", api_host);
         let referer = format!("{}/modules/article/bookcase.php", api_host);
@@ -1883,15 +1939,16 @@ impl Wenku8Client {
             .header("User-Agent", self.load_user_agent().await)
             .send()
             .await?;
-        if !response.status().is_success() {
-            return Err(anyhow!(
-                "Failed to get search result: {}",
-                response.status()
-            ));
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow!("Failed to get search result: {}", status));
         }
 
-        let text = response.bytes().await?;
-        let text = decode_gbk(text)?;
+        let bytes = response.bytes().await?;
+        if is_cloudflare_challenge(&bytes) {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
+        }
+        let text = decode_gbk(bytes)?;
         Self::parse_search(text.as_str())
     }
 
@@ -1924,6 +1981,7 @@ impl Wenku8Client {
     }
 
     pub async fn reviews(&self, aid: &str, page_number: i32) -> Result<PageStats<Review>> {
+        validate_numeric_id(aid, "aid")?;
         let url = format!(
             "{}/modules/article/reviews.php?aid={aid}&page={page_number}&charset=gbk",
             self.load_api_host().await
@@ -1934,18 +1992,17 @@ impl Wenku8Client {
             .header("User-Agent", self.load_user_agent().await)
             .send()
             .await?;
-        if !response.status().is_success() {
-            return Err(anyhow!("Failed to delete bookcase: {}", response.status()));
+        let status = response.status();
+        if !status.is_success() {
+            return Err(anyhow!("Failed to load reviews: HTTP {}", status));
         }
 
-        let code = response.status();
-        let text = response.bytes().await?;
-        let text = decode_gbk(text)?;
-        if code.is_success() {
-            Self::parse_reviews(text.as_str())
-        } else {
-            Err(anyhow!("Failed to load reviews: {}", text))
+        let bytes = response.bytes().await?;
+        if is_cloudflare_challenge(&bytes) {
+            return Err(anyhow!("Cloudflare Challenge [HTTP {}]", status));
         }
+        let text = decode_gbk(bytes)?;
+        Self::parse_reviews(text.as_str())
     }
 
     pub fn parse_reviews(text: &str) -> Result<PageStats<Review>> {
@@ -1965,8 +2022,8 @@ impl Wenku8Client {
                         0 => {
                             for a in td.select(&a_selector) {
                                 if let Some(href) = a.attr("href") {
-                                    if let Some(find) = href.find("=") {
-                                        review.rid = href[find + 1..].to_string();
+                                    if let Some(rid) = extract_query_param(href, "rid") {
+                                        review.rid = rid;
                                     }
                                 }
                                 review.content = a.inner_html();
@@ -1985,8 +2042,8 @@ impl Wenku8Client {
                         2 => {
                             for a in td.select(&a_selector) {
                                 if let Some(href) = a.attr("href") {
-                                    if let Some(find) = href.find("=") {
-                                        review.uid = href[find + 1..].to_string();
+                                    if let Some(uid) = extract_query_param(href, "uid") {
+                                        review.uid = uid;
                                     }
                                 }
                                 review.uname = a.inner_html();
@@ -2780,5 +2837,85 @@ mod parser_unit_tests {
         assert!(is_search_index_fresh(now, now - SEARCH_INDEX_TTL_SECONDS + 1));
         assert!(!is_search_index_fresh(now, now - SEARCH_INDEX_TTL_SECONDS));
         assert!(!is_search_index_fresh(now, now + 60));
+    }
+
+    #[test]
+    fn parse_chapter_content_caps_depth_strips_template_and_drops_credentialed_images() {
+        let deep = format!("{}过深{}", "<div>".repeat(140), "</div>".repeat(140));
+        let html = format!(
+            r#"<div id="content">前文<template>隐藏模板</template><img src="https://user:pass@img.wenku8.com/a.jpg">{deep}后文</div>"#
+        );
+        let parsed = Wenku8Client::parse_chapter_content(
+            &html,
+            "https://www.wenku8.net/novel/0/1/2.htm",
+        )
+        .unwrap();
+        assert!(parsed.contains("前文"));
+        assert!(parsed.contains("后文"));
+        assert!(!parsed.contains("隐藏模板"));
+        assert!(!parsed.contains("过深"));
+        assert!(!parsed.contains("user:pass"));
+    }
+
+    #[test]
+    fn parse_reviews_extracts_rid_and_uid_from_multi_param_urls() {
+        let html = r#"
+        <div id="content">
+          <table class="grid">
+            <tr><th colspan="4">h1</th></tr>
+            <tr><td>t</td><td>r</td><td>u</td><td>d</td></tr>
+            <tr>
+              <td><a href="/review.php?aid=1&rid=101">标题</a></td>
+              <td>3/9</td>
+              <td><a href="/user.php?from=review&uid=42">读者</a></td>
+              <td>2026-12-01</td>
+            </tr>
+          </table>
+          <em id="pagestats">1/1</em>
+        </div>
+        "#;
+        let stats = Wenku8Client::parse_reviews(html).unwrap();
+        assert_eq!(stats.records[0].rid, "101");
+        assert_eq!(stats.records[0].uid, "42");
+    }
+
+    #[test]
+    fn validate_numeric_id_checks_digits_and_length() {
+        assert!(validate_numeric_id("0", "id").is_ok());
+        assert!(validate_numeric_id("12345", "id").is_ok());
+        for bad in ["", "../1", "1&x=2", "12345678901234567"] {
+            assert!(validate_numeric_id(bad, "id").is_err(), "expected {bad} to fail");
+        }
+    }
+
+    #[tokio::test]
+    async fn download_image_rejects_bad_urls_and_oversized_responses() {
+        let client = Wenku8Client {
+            client: Client::new(),
+            user_agent: RwLock::new("test".into()),
+            api_host: RwLock::new("https://www.wenku8.net".into()),
+        };
+        assert!(client.download_image("ftp://example.com/a.jpg").await.is_err());
+        assert!(client
+            .download_image("https://user:pass@example.com/a.jpg")
+            .await
+            .is_err());
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let oversized = (MAX_IMAGE_DOWNLOAD_BYTES as u64) + 1;
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut req = [0_u8; 1024];
+            let _ = tokio::io::AsyncReadExt::read(&mut socket, &mut req).await;
+            let header = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {oversized}\r\nConnection: close\r\n\r\n"
+            );
+            let _ = tokio::io::AsyncWriteExt::write_all(&mut socket, header.as_bytes()).await;
+        });
+        assert!(client
+            .download_image(&format!("http://{addr}/big.jpg"))
+            .await
+            .is_err());
     }
 }

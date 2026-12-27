@@ -103,15 +103,64 @@ pub(super) mod migrations {
     }
 }
 
+fn active_db() -> Result<&'static tokio::sync::Mutex<DatabaseConnection>, DbErr> {
+    database::ACTIVE_DB_CONNECT
+        .get()
+        .ok_or_else(|| DbErr::Custom("active database is not initialized".into()))
+}
+
+pub(crate) async fn get_chapter_content_in_db(
+    db: &DatabaseConnection,
+    aid: &str,
+    cid: &str,
+) -> Result<Option<Model>, DbErr> {
+    Entity::find()
+        .filter(Column::Aid.eq(aid))
+        .filter(Column::Cid.eq(cid))
+        .one(db)
+        .await
+}
+
+pub(crate) async fn save_chapter_content_in_db(
+    db: &DatabaseConnection,
+    aid: String,
+    cid: String,
+    content: String,
+    download_time: i64,
+) -> Result<(), DbErr> {
+    let model = Model {
+        aid,
+        cid,
+        content,
+        download_time,
+    };
+    Entity::insert(model.into_active_model())
+        .on_conflict(
+            sea_orm::sea_query::OnConflict::columns(vec![Column::Aid, Column::Cid])
+                .update_column(Column::Content)
+                .update_column(Column::DownloadTime)
+                .to_owned(),
+        )
+        .exec(db)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn delete_expired_chapters_in_db(
+    db: &DatabaseConnection,
+    time: i64,
+) -> Result<(), DbErr> {
+    Entity::delete_many()
+        .filter(Column::DownloadTime.lt(time))
+        .exec(db)
+        .await?;
+    Ok(())
+}
+
 impl Entity {
     pub async fn get_chapter_content(aid: &str, cid: &str) -> Result<Option<Model>, DbErr> {
-        let db = database::ACTIVE_DB_CONNECT.get().unwrap().lock().await;
-        let result = Entity::find()
-            .filter(Column::Aid.eq(aid))
-            .filter(Column::Cid.eq(cid))
-            .one(db.deref())
-            .await?;
-        Ok(result)
+        let db = active_db()?.lock().await;
+        get_chapter_content_in_db(db.deref(), aid, cid).await
     }
 
     /// 保存章节内容
@@ -120,32 +169,57 @@ impl Entity {
         cid: String,
         content: String,
     ) -> Result<(), DbErr> {
-        let db = database::ACTIVE_DB_CONNECT.get().unwrap().lock().await;
-        let model = Model {
-            aid,
-            cid,
-            content,
-            download_time: chrono::Utc::now().timestamp(),
-        };
-        Entity::insert(model.into_active_model())
-            .on_conflict(
-                sea_orm::sea_query::OnConflict::columns(vec![Column::Aid, Column::Cid])
-                    .update_column(Column::Content)
-                    .update_column(Column::DownloadTime)
-                    .to_owned(),
-            )
-            .exec(db.deref())
-            .await?;
-        Ok(())
+        let db = active_db()?.lock().await;
+        save_chapter_content_in_db(db.deref(), aid, cid, content, chrono::Utc::now().timestamp())
+            .await
     }
 
     /// 删除过期章节
     pub async fn delete_expired_chapters(time: i64) -> Result<(), DbErr> {
-        let db = database::ACTIVE_DB_CONNECT.get().unwrap().lock().await;
-        Entity::delete_many()
-            .filter(Column::DownloadTime.lt(time))
-            .exec(db.deref())
-            .await?;
-        Ok(())
+        let db = active_db()?.lock().await;
+        delete_expired_chapters_in_db(db.deref(), time).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sea_orm::{ConnectionTrait, Database};
+
+    #[tokio::test]
+    async fn upsert_updates_content_and_delete_expired_keeps_fresh_rows() {
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        db.execute_unprepared(
+            "CREATE TABLE chapter_cache (aid TEXT NOT NULL, cid TEXT NOT NULL, content TEXT NOT NULL, download_time INTEGER NOT NULL, PRIMARY KEY (aid, cid))",
+        )
+        .await
+        .unwrap();
+
+        save_chapter_content_in_db(&db, "1".into(), "10".into(), "old".into(), 100)
+            .await
+            .unwrap();
+        save_chapter_content_in_db(&db, "1".into(), "10".into(), "new".into(), 200)
+            .await
+            .unwrap();
+        save_chapter_content_in_db(&db, "1".into(), "20".into(), "expired".into(), 50)
+            .await
+            .unwrap();
+
+        let updated = get_chapter_content_in_db(&db, "1", "10")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(updated.content, "new");
+        assert_eq!(updated.download_time, 200);
+
+        delete_expired_chapters_in_db(&db, 150).await.unwrap();
+        assert!(get_chapter_content_in_db(&db, "1", "10")
+            .await
+            .unwrap()
+            .is_some());
+        assert!(get_chapter_content_in_db(&db, "1", "20")
+            .await
+            .unwrap()
+            .is_none());
     }
 }

@@ -81,11 +81,16 @@ pub(crate) async fn send_idempotent_get(
         let elapsed = started.elapsed();
         let remaining = policy.operation_timeout.saturating_sub(elapsed);
         if remaining.is_zero() {
-            return Err(last_error.expect("budget only expires after a retryable request error"));
+            if let Some(error) = last_error {
+                return Err(error);
+            }
         }
 
         let retry_request = request.try_clone();
-        request = request.timeout(remaining.min(policy.request_timeout));
+        let timeout = remaining
+            .min(policy.request_timeout)
+            .max(Duration::from_millis(1));
+        request = request.timeout(timeout);
         match request.send().await {
             Ok(response) => return Ok(response),
             Err(error) => {
@@ -294,5 +299,22 @@ mod tests {
         .await;
         assert!(result.is_err());
         assert!(started.elapsed() < Duration::from_millis(160));
+    }
+
+    #[tokio::test]
+    async fn zero_operation_budget_returns_error_instead_of_panicking() {
+        let url = local_server(|mut socket| async move {
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            let _ = socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                .await;
+        })
+        .await;
+        let result = send_idempotent_get(
+            test_client().get(url),
+            RequestPolicy::for_test(Duration::ZERO, Duration::ZERO),
+        )
+        .await;
+        assert!(result.is_err());
     }
 }
