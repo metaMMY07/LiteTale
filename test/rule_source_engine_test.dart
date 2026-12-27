@@ -796,6 +796,32 @@ void main() {
       });
       expect(allowed.baseUrl.host, '2606:4700:4700::1111');
     });
+
+    test(
+      'readerTextFromHtml caps deep nesting, strips noscript, and drops non-HTTP images',
+      () {
+        final deep = '${'<div>' * 80}过深${'</div>' * 80}';
+        final text = readerTextFromHtml(
+          '<p>前文</p><noscript>隐藏</noscript>'
+          '<img src="javascript:alert(1)">'
+          '<img src="data:image/png;base64,AAAA">'
+          '<img src="file:///etc/passwd">'
+          '<img src="https://fiction.example/ok.png">'
+          '$deep<p>后文</p>',
+        );
+        expect(text, contains('前文'));
+        expect(text, contains('后文'));
+        expect(text, isNot(contains('隐藏')));
+        expect(text, isNot(contains('过深')));
+        expect(text, isNot(contains('javascript:')));
+        expect(text, isNot(contains('data:image')));
+        expect(text, isNot(contains('file://')));
+        expect(
+          text,
+          contains('<!--image-->https://fiction.example/ok.png<!--image-->'),
+        );
+      },
+    );
   });
 }
 

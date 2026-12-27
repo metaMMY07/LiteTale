@@ -211,4 +211,43 @@ void main() {
     request.cancel();
     await checked.timeout(const Duration(seconds: 1));
   });
+
+  test('shelfReaderContent caps deep nesting and strips noscript', () {
+    final deep = '${'<div>' * 80}过深${'</div>' * 80}';
+    final text = shelfReaderContent(
+      '<p>前文</p><noscript>隐藏内容</noscript>$deep<p>后文</p>',
+    );
+    expect(text, contains('前文'));
+    expect(text, contains('后文'));
+    expect(text, isNot(contains('隐藏内容')));
+    expect(text, isNot(contains('过深')));
+  });
+
+  test(
+    'LightNovelShelfSource parses TotalPages safely and validates container shapes',
+    () async {
+      final nanSource = LightNovelShelfSource(
+        invoke: (method, _) async => {
+          'Data': <Object>[],
+          'TotalPages': double.nan,
+        },
+      );
+      expect((await nanSource.list(page: 2)).maxPage, 2);
+
+      final strSource = LightNovelShelfSource(
+        invoke: (method, _) async => {
+          'Data': <Object>[],
+          'TotalPages': ' 5 ',
+        },
+      );
+      expect((await strSource.list(page: 1)).maxPage, 5);
+
+      final badShape = LightNovelShelfSource(
+        invoke: (method, _) async => 'unexpected',
+      );
+      await expectLater(badShape.categories(), throwsFormatException);
+      await expectLater(badShape.rank(7), throwsFormatException);
+      await expectLater(badShape.detail('lns:1'), throwsFormatException);
+    },
+  );
 }

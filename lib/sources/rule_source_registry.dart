@@ -261,7 +261,18 @@ class RuleSourceRegistry extends ChangeNotifier {
   Future<void> _writes = Future.value();
   Future<void>? _loading;
   bool _loaded = false;
+  bool _disposed = false;
   String? warning;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
   List<InstalledRuleSource> get entries => List.unmodifiable(_entries.values);
   InstalledRuleSource? operator [](String id) => _entries[id];
   int revision(String id) => _revisions[id] ?? 0;
@@ -332,8 +343,10 @@ class RuleSourceRegistry extends ChangeNotifier {
         }
         // A removed built-in stays removed on subsequent launches.
         for (final id in (saved['removedBuiltIns'] as List? ?? const [])) {
-          next.remove(id);
-          _removedBuiltIns.add(id as String);
+          if (id is String) {
+            next.remove(id);
+            _removedBuiltIns.add(id);
+          }
         }
       } catch (_) {
         warning = '已保存的书源配置无法读取，保留原数据。请重新导入可用规则。';
@@ -347,7 +360,7 @@ class RuleSourceRegistry extends ChangeNotifier {
       );
     }
     _loaded = true;
-    notifyListeners();
+    _notify();
   }
 
   final _removedBuiltIns = <String>{};
@@ -400,7 +413,7 @@ class RuleSourceRegistry extends ChangeNotifier {
       _removedBuiltIns
         ..clear()
         ..addAll(removed);
-      notifyListeners();
+      _notify();
     });
     _writes = next.catchError((Object _) {});
     return next;

@@ -70,9 +70,13 @@ class RuleBookSource implements BookSource, BookCommentsSource {
     if (!supportsComments) {
       throw const SourceCommentException('该书源未提供可读取的评论');
     }
-    final url = Uri.parse(ruleBookUrl(bookId, definition.id));
-    final match = RegExp(r'^/Novel/([1-9]\d{0,11})/?$').firstMatch(url.path);
-    if (url.origin != definition.baseUrl.origin ||
+    final url = Uri.tryParse(ruleBookUrl(bookId, definition.id));
+    final match =
+        url == null
+            ? null
+            : RegExp(r'^/Novel/([1-9]\d{0,11})/?$').firstMatch(url.path);
+    if (url == null ||
+        url.origin != definition.baseUrl.origin ||
         url.userInfo.isNotEmpty ||
         url.hasQuery ||
         url.hasFragment ||
@@ -212,17 +216,29 @@ class RuleBookSource implements BookSource, BookCommentsSource {
 String readerTextFromHtml(String content) {
   final fragment = html.parseFragment(content);
   final buffer = StringBuffer();
-  void visit(dom.Node node) {
+  void visit(dom.Node node, [int depth = 0]) {
+    if (depth > 64) return;
     if (node is dom.Text) {
       buffer.write(node.text.replaceAll('<!--', '＜!--'));
       return;
     }
     if (node is! dom.Element) return;
-    if (['script', 'style', 'iframe', 'form'].contains(node.localName)) return;
+    if ([
+      'script',
+      'style',
+      'iframe',
+      'form',
+      'noscript',
+    ].contains(node.localName)) {
+      return;
+    }
     if (node.localName == 'img') {
       final src = node.attributes['src']?.trim();
       if (src != null && src.isNotEmpty) {
-        buffer.write('\n<!--image-->$src<!--image-->\n');
+        final uri = Uri.tryParse(src);
+        if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+          buffer.write('\n<!--image-->$uri<!--image-->\n');
+        }
       }
       return;
     }
@@ -241,7 +257,7 @@ String readerTextFromHtml(String content) {
     ].contains(node.localName);
     if (block) buffer.write('\n');
     for (final child in node.nodes) {
-      visit(child);
+      visit(child, depth + 1);
     }
     if (block) buffer.write('\n');
   }

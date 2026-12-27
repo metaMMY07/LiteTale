@@ -537,6 +537,45 @@ void main() {
         'recovered-source',
       ]);
     });
+
+    test(
+      'dispose during load/install does not throw and ignores non-string removedBuiltIns',
+      () async {
+        final readGate = Completer<String>();
+        final loading = RuleSourceRegistry(
+          read: () => readGate.future,
+          write: (_) async {},
+        );
+        final loadFuture = loading.load(
+          builtIns: [_sourceJson(id: 'built-in-1')],
+        );
+        loading.dispose();
+        readGate.complete(
+          jsonEncode({
+            'version': 1,
+            'entries': <Object>[],
+            'removedBuiltIns': [123, null, 'built-in-1'],
+            'origins': <String, String>{},
+          }),
+        );
+        await loadFuture;
+        expect(loading.entries, isEmpty);
+
+        final writeGate = Completer<void>();
+        final installing = RuleSourceRegistry(
+          read: () async => '',
+          write: (_) => writeGate.future,
+        );
+        await installing.load(builtIns: const []);
+        final installFuture = installing.install([
+          RuleSourceDefinition.fromJson(_sourceJson(id: 's1')),
+        ]);
+        installing.dispose();
+        writeGate.complete();
+        await installFuture;
+        expect(installing.entries.map((e) => e.definition.id), ['s1']);
+      },
+    );
   });
 }
 

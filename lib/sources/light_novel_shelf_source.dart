@@ -44,13 +44,16 @@ Object? _normalizeShelfFields(Object? value) {
 String shelfReaderContent(String input) {
   final document = html.parseFragment(input);
   final out = StringBuffer();
-  void walk(dom.Node node) {
+  void walk(dom.Node node, [int depth = 0]) {
+    if (depth > 64) return;
     if (node is dom.Text) {
       out.write(node.text.replaceAll('<!--', '＜!--'));
       return;
     }
     if (node is dom.Element) {
-      if (['script', 'style', 'iframe'].contains(node.localName)) return;
+      if (['script', 'style', 'iframe', 'noscript'].contains(node.localName)) {
+        return;
+      }
       if (node.localName == 'img') {
         final src = node.attributes['src']?.trim() ?? '';
         final dataSrc = node.attributes['data-src']?.trim() ?? '';
@@ -74,7 +77,7 @@ String shelfReaderContent(String input) {
       }
     }
     for (final child in node.nodes) {
-      walk(child);
+      walk(child, depth + 1);
     }
     if (node is dom.Element &&
         [
@@ -255,11 +258,16 @@ class LightNovelShelfSource implements BookSource, BookCommentsSource {
     if (raw is! Map || (raw['Data'] ?? raw['data']) is! List) {
       throw const FormatException('轻书架列表缺失');
     }
+    final rawTotal = raw['TotalPages'] ?? raw['totalPages'];
+    final totalPages =
+        rawTotal is num && rawTotal.isFinite
+            ? rawTotal.toInt()
+            : rawTotal is String
+            ? int.tryParse(rawTotal.trim()) ?? page
+            : page;
     return PageStatsNovelCover(
       currentPage: page,
-      maxPage: (((raw['TotalPages'] ?? raw['totalPages']) as num?)?.toInt() ??
-              page)
-          .clamp(1, 100000),
+      maxPage: totalPages.clamp(1, 100000),
       records:
           ((raw['Data'] ?? raw['data']) as List)
               .whereType<Map>()
@@ -302,20 +310,21 @@ class LightNovelShelfSource implements BookSource, BookCommentsSource {
     page,
   );
 
-  Future<List<Map>> categories() async =>
-      (await _invoke('GetBookCategories', {'Type': 'Novel'}) as List)
-          .whereType<Map>()
-          .toList();
+  Future<List<Map>> categories() async {
+    final raw = await _invoke('GetBookCategories', {'Type': 'Novel'});
+    if (raw is! List) throw const FormatException('轻书架分类格式无效');
+    return raw.whereType<Map>().toList();
+  }
 
-  Future<PageStatsNovelCover> rank(int days) async => PageStatsNovelCover(
-    currentPage: 1,
-    maxPage: 1,
-    records:
-        (await _invoke('GetRank', {'Days': days}) as List)
-            .whereType<Map>()
-            .map(shelfCover)
-            .toList(),
-  );
+  Future<PageStatsNovelCover> rank(int days) async {
+    final raw = await _invoke('GetRank', {'Days': days});
+    if (raw is! List) throw const FormatException('轻书架榜单格式无效');
+    return PageStatsNovelCover(
+      currentPage: 1,
+      maxPage: 1,
+      records: raw.whereType<Map>().map(shelfCover).toList(),
+    );
+  }
 
   @override
   Future<SourceBookDetail> detail(String bookId) {
@@ -327,9 +336,9 @@ class LightNovelShelfSource implements BookSource, BookCommentsSource {
 
   Future<SourceBookDetail> _loadDetail(String bookId) async {
     final generation = _sessionGeneration;
-    final result = shelfDetail(
-      await _invoke('GetBookInfo', {'Id': remoteShelfId(bookId)}) as Map,
-    );
+    final raw = await _invoke('GetBookInfo', {'Id': remoteShelfId(bookId)});
+    if (raw is! Map) throw const FormatException('轻书架书籍信息格式无效');
+    final result = shelfDetail(raw);
     if (generation == _sessionGeneration) {
       _details[bookId] = result;
       if (_activeBook == bookId) _activeCatalog = result;
