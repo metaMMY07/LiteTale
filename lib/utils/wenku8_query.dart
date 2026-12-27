@@ -7,8 +7,14 @@ import 'package:flutter/services.dart';
 Future<Map<int, int>>? _table;
 
 Future<String> wenku8EncodeQuery(String value) async {
-  _table ??= _loadTable();
-  final table = await _table!;
+  final future = _table ??= _loadTable();
+  final Map<int, int> table;
+  try {
+    table = await future;
+  } catch (_) {
+    if (identical(_table, future)) _table = null;
+    rethrow;
+  }
   final out = StringBuffer();
   for (final rune in value.runes) {
     if (rune <= 0x7f) {

@@ -176,8 +176,10 @@ class SettingsPreferencesCubit extends Cubit<SettingsPreferences> {
   Future<void> update(
     SettingsPreferences Function(SettingsPreferences) change,
   ) {
+    if (isClosed) return Future.value();
     _revision++;
     final next = _pending.then((_) async {
+      if (isClosed) return;
       final value = change(state);
       // Revalidate externally supplied values before persisting them.
       SettingsPreferences.fromJson(value.toJson());

@@ -15,6 +15,7 @@ import 'package:wild/pages/novel/right_padding_cubit.dart';
 import 'package:wild/pages/novel/theme_cubit.dart';
 import 'package:wild/pages/novel/top_bar_height_cubit.dart';
 import 'package:wild/services/reading_progress.dart';
+import 'package:wild/settings/settings_preferences.dart';
 import 'package:wild/src/rust/api/wenku8.dart' as w8;
 import 'package:wild/utils/app_info.dart';
 
@@ -253,5 +254,28 @@ void main() {
     await fonts.close();
     expect(await fonts.reset(FontScope.reader), isFalse);
     expect(writes, 0);
+  });
+
+  test('SettingsPreferencesCubit ignores updates after close or queued close', () async {
+    var writes = 0;
+    final firstWrite = Completer<void>();
+    final cubit = SettingsPreferencesCubit(
+      read: () async => '',
+      write: (_) async {
+        writes++;
+        if (writes == 1) await firstWrite.future;
+      },
+    );
+
+    final first = cubit.update((s) => s.copyWith(blackTheme: true));
+    final second = cubit.update((s) => s.copyWith(tapToTurn: false));
+    await Future<void>.delayed(Duration.zero);
+    await cubit.close();
+    firstWrite.complete();
+    await Future.wait([first, second]);
+    expect(writes, 1);
+
+    await cubit.update((s) => s.copyWith(preventBack: true));
+    expect(writes, 1);
   });
 }

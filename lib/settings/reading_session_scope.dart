@@ -150,6 +150,7 @@ class ReadingSessionScopeState extends State<ReadingSessionScope>
         widget.title,
         at: _now,
       );
+      if (sessionId.isEmpty) return;
       if (!mounted || revision != _revision || !_canCount) {
         await cubit.endSession(sessionId, at: _now);
       } else {

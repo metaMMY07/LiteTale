@@ -75,14 +75,20 @@ String wenku8DocumentReadScript({
       var form=Array.from(parsed.forms).find(function(f) {
         if(!f.querySelector('[name="searchkey"]') || !f.querySelector('[name="searchtype"]') ||
            f.querySelector('input[type="password"]')) return false;
-        var action=new URL(f.getAttribute('action') || target,target);
-        return action.origin===host && !action.search && !action.hash &&
-          ['/so.php','/modules/article/search.php'].includes(action.pathname);
+        try {
+          var action=new URL(f.getAttribute('action') || target,target);
+          return action.origin===host && !action.search && !action.hash &&
+            ['/so.php','/modules/article/search.php'].includes(action.pathname);
+        } catch (_) {
+          return false;
+        }
       });
       if(form) {
-        var kept=form.cloneNode(true);
-        kept.setAttribute('action',new URL(form.getAttribute('action') || target,target).href);
-        window.__liteTaleSearchForm=kept;
+        try {
+          var kept=form.cloneNode(true);
+          kept.setAttribute('action',new URL(form.getAttribute('action') || target,target).href);
+          window.__liteTaleSearchForm=kept;
+        } catch (_) {}
       }
     } catch (error) {
       state.error=error.name==='AbortError' ? 'timeout' : 'navigation';
@@ -118,21 +124,31 @@ String wenku8ParkDocumentScript(String host) => '''
   var form=window.__liteTaleSearchForm || Array.from(document.forms).find(function(f) {
     if (!f.querySelector('[name="searchkey"]') || !f.querySelector('[name="searchtype"]') ||
         f.querySelector('input[type="password"]')) return false;
-    var action=new URL(f.getAttribute('action') || location.href,location.href);
-    return action.origin===host && !action.search && !action.hash &&
-      ['/so.php','/modules/article/search.php'].includes(action.pathname);
+    try {
+      var action=new URL(f.getAttribute('action') || location.href,location.href);
+      return action.origin===host && !action.search && !action.hash &&
+        ['/so.php','/modules/article/search.php'].includes(action.pathname);
+    } catch (_) {
+      return false;
+    }
   });
-  var kept=form ? form.cloneNode(true) : null;
-  if(kept) {
-    kept.setAttribute('action',new URL(form.getAttribute('action') || location.href,location.href).href);
-    kept.querySelector('[name="searchkey"]').value='';
-    kept.querySelectorAll('script,style,link,img,iframe,object,embed').forEach(function(n){n.remove();});
-    [kept].concat(Array.from(kept.querySelectorAll('*'))).forEach(function(n){
-      Array.from(n.attributes).forEach(function(a){
-        if (/^on/i.test(a.name) || a.name==='style') n.removeAttribute(a.name);
+  var kept=null;
+  if(form) {
+    try {
+      kept=form.cloneNode(true);
+      kept.setAttribute('action',new URL(form.getAttribute('action') || location.href,location.href).href);
+      var searchInput=kept.querySelector('[name="searchkey"]');
+      if(searchInput) searchInput.value='';
+      kept.querySelectorAll('script,style,link,img,iframe,object,embed').forEach(function(n){n.remove();});
+      [kept].concat(Array.from(kept.querySelectorAll('*'))).forEach(function(n){
+        Array.from(n.attributes).forEach(function(a){
+          if (/^on/i.test(a.name) || a.name==='style') n.removeAttribute(a.name);
+        });
       });
-    });
-    kept.hidden=true;
+      kept.hidden=true;
+    } catch (_) {
+      kept=null;
+    }
   }
   window.stop();
   document.open();

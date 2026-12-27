@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wild/src/rust/api/wenku8.dart';
 import 'package:wild/src/rust/wenku8/models.dart';
 import 'package:wild/utils/bili_site_dom.dart';
+import 'package:wild/utils/wenku8_document_read.dart';
 import 'package:wild/utils/wenku8_read_dom.dart';
 import 'package:wild/utils/wenku8_search_navigation.dart';
 
@@ -851,5 +852,25 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH);
     final pageScript = wenku8SearchPageScript(_apiHost, 2);
     expect(pageScript, contains("a.getAttribute('href') || ''"));
     expect(pageScript, contains('catch (_) {\n      return false;\n    }'));
+  });
+
+  test('document read and park scripts guard form URL parsing and search input', () {
+    final readScript = wenku8DocumentReadScript(
+      host: _apiHost,
+      target: Uri.parse('$_apiHost/book/101.htm'),
+      extraction: '{}',
+      timeoutMs: 5000,
+    );
+    expect(
+      readScript,
+      contains('catch (_) {\n          return false;\n        }'),
+    );
+
+    final parkScript = wenku8ParkDocumentScript(_apiHost);
+    expect(parkScript, contains('catch (_) {\n      return false;\n    }'));
+    expect(
+      parkScript,
+      contains("var searchInput=kept.querySelector('[name=\"searchkey\"]');\n      if(searchInput) searchInput.value='';"),
+    );
   });
 }
