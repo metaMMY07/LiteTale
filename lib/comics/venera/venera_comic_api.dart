@@ -54,34 +54,50 @@ class VeneraComicApi extends ComicApi {
     );
   }
 
+  static int? _finiteInt(Object? value) {
+    if (value is int) return value;
+    if (value is num && value.isFinite) return value.toInt();
+    return int.tryParse(value?.toString().trim() ?? '');
+  }
+
   ComicListPage _page(dynamic result, int page, {int pageSize = 20}) {
+    final safePage = page < 0 ? 0 : page;
+    final safePageSize = pageSize < 1 ? 20 : pageSize;
     final m = result is Map ? result : const {};
     final raw =
         result is List ? result : (m['comics'] ?? m['items'] ?? const []);
+    final list = raw is List ? raw : const [];
     final comics =
-        (raw as List)
+        list
             .whereType<Map>()
             .map(summary)
             .where((e) => e.pathWord.isNotEmpty && e.title.isNotEmpty)
             .toList();
-    final max = (m['maxPage'] as num?)?.toInt();
+    final max = _finiteInt(m['maxPage']);
     return ComicListPage(
       items: comics,
-      offset: page * pageSize,
-      limit: pageSize,
+      offset: safePage * safePageSize,
+      limit: safePageSize,
       total:
           max != null
-              ? (page + 1 >= max
-                  ? page * pageSize + comics.length
-                  : max * pageSize)
-              : (page * pageSize +
+              ? (safePage + 1 >= max
+                  ? safePage * safePageSize + comics.length
+                  : max * safePageSize)
+              : (safePage * safePageSize +
                   comics.length +
-                  (comics.isEmpty ? 0 : pageSize)),
+                  (comics.isEmpty ? 0 : safePageSize)),
     );
   }
 
   Future<dynamic> explore(int index, {int page = 1}) async {
-    final type = ((metadata['explore'] as List)[index] as Map)['type'];
+    final sections = metadata['explore'];
+    if (sections is! List ||
+        index < 0 ||
+        index >= sections.length ||
+        sections[index] is! Map) {
+      throw const ComicException('此漫画源发现分区配置无效', kind: ComicFailureKind.parse);
+    }
+    final type = (sections[index] as Map)['type'];
     return runtime.call(
       'explore.$index.load',
       type == 'mixed'
@@ -94,8 +110,8 @@ class VeneraComicApi extends ComicApi {
 
   @override
   Future<ComicHomeFeed> loadHome() async {
-    final sections = metadata['explore'] as List? ?? [];
-    if (sections.isEmpty) return const ComicHomeFeed();
+    final sections = metadata['explore'];
+    if (sections is! List || sections.isEmpty) return const ComicHomeFeed();
     final feed = <ComicFeedSection>[];
     void add(String title, dynamic raw, {String? more}) {
       if (raw is List) {
@@ -114,11 +130,14 @@ class VeneraComicApi extends ComicApi {
     }
 
     for (var index = 0; index < sections.length; index++) {
+      final section = sections[index];
+      if (section is! Map) continue;
+      final sectionTitle = '${section['title'] ?? runtime.name}';
       final result = await explore(index);
       final payload =
           result is Map && result.containsKey('data') ? result['data'] : result;
       if (payload is Map && payload['comics'] is List) {
-        add('${sections[index]['title']}', payload['comics']);
+        add(sectionTitle, payload['comics']);
       } else if (payload is Map) {
         for (final e in payload.entries) {
           add('${e.key}', e.value);
@@ -132,10 +151,10 @@ class VeneraComicApi extends ComicApi {
               more: group['viewMore']?.toString(),
             );
           } else if (group is List) {
-            add('${sections[index]['title']}', group);
+            add(sectionTitle, group);
           } else if (group is Map && group['id'] != null) {
             // multiPageComicList may return the list directly.
-            add('${sections[index]['title']}', payload);
+            add(sectionTitle, payload);
             break;
           }
         }
@@ -144,31 +163,41 @@ class VeneraComicApi extends ComicApi {
     return ComicHomeFeed(sections: feed);
   }
 
-  List<ComicSourceOptionGroup> _groups(dynamic raw) => [
-    for (final indexed in (raw as List? ?? []).indexed)
-      if (indexed.$2 is Map)
-        ComicSourceOptionGroup(
-          id: '${indexed.$1}',
-          label: '${indexed.$2['label'] ?? '筛选'}',
-          options: [
-            for (final option in indexed.$2['options'] as List? ?? [])
-              ComicSortOption(
-                id: '$option'.split('-').first,
-                label:
-                    '$option'.contains('-')
-                        ? '$option'.substring('$option'.indexOf('-') + 1)
-                        : '$option',
-              ),
-          ],
-          defaultValue: indexed.$2['default']?.toString(),
-          showWhen:
-              (indexed.$2['showWhen'] as List?)?.map((v) => '$v').toList(),
-          notShowWhen:
-              (indexed.$2['notShowWhen'] as List? ?? [])
-                  .map((v) => '$v')
-                  .toList(),
-        ),
-  ];
+  List<ComicSourceOptionGroup> _groups(dynamic raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final indexed in raw.indexed)
+        if (indexed.$2 is Map)
+          ComicSourceOptionGroup(
+            id: '${indexed.$1}',
+            label: '${indexed.$2['label'] ?? '筛选'}',
+            options: [
+              if (indexed.$2['options'] is List)
+                for (final option in indexed.$2['options'] as List)
+                  ComicSortOption(
+                    id: '$option'.split('-').first,
+                    label:
+                        '$option'.contains('-')
+                            ? '$option'.substring('$option'.indexOf('-') + 1)
+                            : '$option',
+                  ),
+            ],
+            defaultValue: indexed.$2['default']?.toString(),
+            showWhen:
+                indexed.$2['showWhen'] is List
+                    ? (indexed.$2['showWhen'] as List)
+                        .map((v) => '$v')
+                        .toList()
+                    : null,
+            notShowWhen:
+                indexed.$2['notShowWhen'] is List
+                    ? (indexed.$2['notShowWhen'] as List)
+                        .map((v) => '$v')
+                        .toList()
+                    : const [],
+          ),
+    ];
+  }
   List<dynamic> _optionValues(
     List<ComicSourceOptionGroup> groups,
     Map<String, String> selected,
@@ -206,19 +235,27 @@ class VeneraComicApi extends ComicApi {
 
   @override
   Future<ComicFilterOptions> loadFilterOptions() async {
-    final category = metadata['category'] as Map? ?? {};
+    final rawCategory = metadata['category'];
+    final category = rawCategory is Map ? rawCategory : const {};
+    final rawParts = category['parts'];
     final themes = <ComicTheme>[];
-    for (final part in category['parts'] as List? ?? []) {
-      final categories = part['categories'] as List? ?? [];
-      final params = part['categoryParams'] as List?;
-      for (var i = 0; i < categories.length; i++) {
-        themes.add(
-          ComicTheme(
-            name: '${categories[i]}',
-            pathWord:
-                '${params != null && i < params.length ? params[i] : categories[i]}',
-          ),
-        );
+    if (rawParts is List) {
+      for (final part in rawParts) {
+        if (part is! Map) continue;
+        final categories = part['categories'];
+        if (categories is! List) continue;
+        final params = part['categoryParams'] is List
+            ? part['categoryParams'] as List
+            : null;
+        for (var i = 0; i < categories.length; i++) {
+          themes.add(
+            ComicTheme(
+              name: '${categories[i]}',
+              pathWord:
+                  '${params != null && i < params.length ? params[i] : categories[i]}',
+            ),
+          );
+        }
       }
     }
     return ComicFilterOptions(
@@ -257,6 +294,9 @@ class VeneraComicApi extends ComicApi {
         '漫画源状态已变化，请重新加载',
         kind: ComicFailureKind.cancelled,
       );
+    }
+    if (_categoryOptionCache.length >= 64) {
+      _categoryOptionCache.remove(_categoryOptionCache.keys.first);
     }
     return _categoryOptionCache[selected.pathWord] = groups;
   }
@@ -298,9 +338,11 @@ class VeneraComicApi extends ComicApi {
   @override
   Future<ComicDetail> loadDetail(String comicId, {bool refresh = false}) async {
     final generation = _generation;
-    final info = Map<String, dynamic>.from(
-      await runtime.call('comic.loadInfo', [comicId]) as Map,
-    );
+    final rawInfo = await runtime.call('comic.loadInfo', [comicId]);
+    if (rawInfo is! Map) {
+      throw const ComicException('此漫画源返回了无效的漫画详情', kind: ComicFailureKind.parse);
+    }
+    final info = Map<String, dynamic>.from(rawInfo);
     if (generation != _generation) {
       throw const ComicException(
         '漫画源状态已变化，请重新加载',
@@ -355,7 +397,7 @@ class VeneraComicApi extends ComicApi {
         count: chapters.where((e) => e.groupId == c.groupId).length,
       );
     }
-    final tags = info['tags'] as Map? ?? {};
+    final tags = info['tags'] is Map ? info['tags'] as Map : const {};
     final authors = tags['作者'] ?? tags['Author'] ?? [info['subtitle'] ?? ''];
     final labels = tags['标签'] ?? tags['Tag'] ?? const [];
     return ComicDetail(
@@ -429,7 +471,10 @@ class VeneraComicApi extends ComicApi {
     final index = chapters.indexWhere((e) => e.id == chapterId);
     if (index < 0) throw const ComicException('此漫画源目录中未找到该话');
     final result = await runtime.call('comic.loadEp', [comicId, chapterId]);
-    final urls = (result as Map)['images'];
+    if (result is! Map) {
+      throw const ComicException('此漫画源未返回有效章节数据', kind: ComicFailureKind.parse);
+    }
+    final urls = result['images'];
     if (urls is! List || urls.isEmpty) {
       throw const ComicException('此漫画源未返回本话图页');
     }
@@ -467,16 +512,18 @@ class VeneraComicApi extends ComicApi {
   }) async {
     if (!supportsChapterComments) throw const ComicException('此漫画源未提供按话评论');
     final safePageSize = pageSize < 1 ? 10 : pageSize;
-    final page = offset < 0 ? 0 : offset ~/ safePageSize;
-    final result =
-        await runtime.call('comic.loadChapterComments', [
-              comicId,
-              chapterId,
-              page + 1,
-              null,
-            ])
-            as Map;
-    final raw = result['comments'] as List? ?? [];
+    final safeOffset = offset < 0 ? 0 : offset;
+    final page = safeOffset ~/ safePageSize;
+    final result = await runtime.call('comic.loadChapterComments', [
+      comicId,
+      chapterId,
+      page + 1,
+      null,
+    ]);
+    if (result is! Map) {
+      throw const ComicException('此漫画源返回了无效评论数据', kind: ComicFailureKind.parse);
+    }
+    final raw = result['comments'] is List ? result['comments'] as List : const [];
     final comments = [
       for (final c in raw.whereType<Map>())
         ComicChapterComment(
@@ -486,15 +533,15 @@ class VeneraComicApi extends ComicApi {
           createdAt: '${c['time'] ?? ''}',
         ),
     ];
-    final max = (result['maxPage'] as num?)?.toInt() ?? page + 1;
+    final max = _finiteInt(result['maxPage']) ?? page + 1;
     return ComicChapterCommentsPage(
       chapterId: chapterId,
       items: comments,
       total:
           page + 1 >= max
-              ? offset + comments.length
-              : (offset + comments.length + pageSize),
-      offset: offset,
+              ? safeOffset + comments.length
+              : (safeOffset + comments.length + safePageSize),
+      offset: safeOffset,
     );
   }
 }

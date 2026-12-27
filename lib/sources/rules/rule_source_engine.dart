@@ -124,6 +124,11 @@ class IoRuleSourceTransport implements RuleSourceTransport {
           bytes: Uint8List(0),
         );
       }
+      if ((response.contentLength ?? 0) > maxBytes) {
+        await response.stream.listen(null).cancel().catchError((Object _) {});
+        client.close();
+        throw const _ResponseTooLarge();
+      }
       final builder = BytesBuilder(copy: false);
       var length = 0;
       await for (final chunk in response.stream) {
@@ -641,11 +646,18 @@ class RuleSourceEngine {
   Future<String> _decodeResponse(RuleSourceHttpResponse response) async {
     final declared = _charsetFromContentType(response.headers['content-type']);
     final charset = declared ?? definition.charset;
-    if (charset == 'utf-8' || charset == 'utf8') {
-      return utf8.decode(response.bytes);
-    }
-    if (charset == 'gbk' || charset == 'gb2312' || charset == 'cp936') {
-      return _decodeGbk(response.bytes);
+    try {
+      if (charset == 'utf-8' || charset == 'utf8') {
+        return utf8.decode(response.bytes);
+      }
+      if (charset == 'gbk' || charset == 'gb2312' || charset == 'cp936') {
+        return await _decodeGbk(response.bytes);
+      }
+    } on FormatException catch (error) {
+      throw RuleSourceExtractionException(
+        definition.id,
+        '响应文本解码失败：${error.message}',
+      );
     }
     throw RuleSourceUnsupportedException(
       definition.id,
@@ -699,7 +711,7 @@ class RuleSourceEngine {
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         (uri.hasFragment && !allowFragment) ||
-        _isLocalHost(uri.host)) {
+        isLocalOrPrivateRuleHost(uri.host)) {
       throw RuleSourceUnsupportedException(
         definition.id,
         '拒绝非法或本机网络 URL：$value',
@@ -991,7 +1003,7 @@ List<dynamic> _selectJsonPath(dynamic root, String expression) {
   for (final element
       in fragment
           .querySelectorAll(
-            'script, iframe, object, embed, form, base, link, meta, style, svg, math',
+            'script, iframe, object, embed, form, base, link, meta, style, svg, math, noscript, template',
           )
           .toList()) {
     element.remove();
@@ -1044,7 +1056,7 @@ Uri? _publicUri(String value, Uri base) {
       uri.host.isEmpty ||
       uri.userInfo.isNotEmpty ||
       uri.hasFragment ||
-      _isLocalHost(uri.host)) {
+      isLocalOrPrivateRuleHost(uri.host)) {
     return null;
   }
   return uri;
@@ -1054,34 +1066,3 @@ bool _sameOrigin(Uri first, Uri second) =>
     first.scheme.toLowerCase() == second.scheme.toLowerCase() &&
     first.host.toLowerCase() == second.host.toLowerCase() &&
     first.port == second.port;
-
-bool _isLocalHost(String host) {
-  final normalized = host.toLowerCase().replaceAll(RegExp(r'\.$'), '');
-  if (normalized == 'localhost' ||
-      normalized.endsWith('.localhost') ||
-      normalized.endsWith('.local') ||
-      normalized.endsWith('.internal')) {
-    return true;
-  }
-  final parts = normalized.split('.');
-  if (parts.length == 4 && parts.every((part) => int.tryParse(part) != null)) {
-    final a = int.parse(parts[0]);
-    final b = int.parse(parts[1]);
-    return a == 0 ||
-        a == 10 ||
-        a == 127 ||
-        (a == 169 && b == 254) ||
-        (a == 172 && b >= 16 && b <= 31) ||
-        (a == 192 && b == 168) ||
-        a >= 224;
-  }
-  return normalized.contains(':') &&
-      (normalized == '::' ||
-          normalized == '::1' ||
-          normalized.startsWith('fc') ||
-          normalized.startsWith('fd') ||
-          normalized.startsWith('fe80:') ||
-          normalized.startsWith('::ffff:127.') ||
-          normalized.startsWith('::ffff:10.') ||
-          normalized.startsWith('::ffff:192.168.'));
-}

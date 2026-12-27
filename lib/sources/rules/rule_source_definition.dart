@@ -1042,7 +1042,7 @@ Uri _parseBaseUrl(String sourceId, String value) {
     );
   }
   final normalized = uri.replace(path: uri.path.isEmpty ? '/' : uri.path);
-  if (_isLocalOrPrivateHost(normalized.host)) {
+  if (isLocalOrPrivateRuleHost(normalized.host)) {
     throw RuleSourceUnsupportedException(sourceId, 'baseUrl 不允许指向本机或私有网络地址。');
   }
   return normalized;
@@ -1062,7 +1062,7 @@ bool _isPrivateIpv4Bytes(int a, int b) =>
     (a == 192 && b == 168) ||
     a >= 224;
 
-bool _isLocalOrPrivateHost(String host) {
+bool isLocalOrPrivateRuleHost(String host) {
   var normalized = host.trim().toLowerCase();
   if (normalized.startsWith('[') && normalized.endsWith(']')) {
     normalized = normalized.substring(1, normalized.length - 1);

@@ -822,6 +822,57 @@ void main() {
         );
       },
     );
+
+    test(
+      'chapter sanitization strips noscript/template and private IPv6 images, and invalid UTF-8 throws RuleSourceExtractionException',
+      () async {
+        final source = RuleSourceDefinition.fromJson(
+          _source(
+            rules: {
+              'content': {
+                'url': '{{chapterUrl}}',
+                'fields': {'content': {'selector': 'css:#body', 'value': 'html'}},
+              },
+            },
+          ),
+        );
+        final chapterTransport = _FakeTransport(
+          (_) async => _html(
+            '<div id="body"><p>正文</p>'
+            '<noscript>隐藏A</noscript><template>隐藏B</template>'
+            '<img src="http://[::ffff:7f00:1]/a.png">'
+            '<img src="http://[0:0:0:0:0:0:0:1]/b.png">'
+            '<img src="http://[fe90::1]/c.png">'
+            '<img src="https://cdn.fiction.example/ok.png"></div>',
+          ),
+        );
+        final chapter = await RuleSourceEngine(
+          source,
+          transport: chapterTransport,
+        ).chapter('https://fiction.example/c/1');
+        expect(chapter.contentHtml, contains('正文'));
+        expect(chapter.contentHtml, isNot(contains('隐藏A')));
+        expect(chapter.contentHtml, isNot(contains('隐藏B')));
+        expect(chapter.images.map((i) => i.url), [
+          'https://cdn.fiction.example/ok.png',
+        ]);
+
+        final badUtf8Transport = _FakeTransport(
+          (_) async => RuleSourceHttpResponse(
+            statusCode: 200,
+            headers: const {'content-type': 'text/html; charset=utf-8'},
+            bytes: Uint8List.fromList([0xff, 0xfe, 0xfd]),
+          ),
+        );
+        await expectLater(
+          RuleSourceEngine(
+            source,
+            transport: badUtf8Transport,
+          ).chapter('https://fiction.example/c/1'),
+          throwsA(isA<RuleSourceExtractionException>()),
+        );
+      },
+    );
   });
 }
 

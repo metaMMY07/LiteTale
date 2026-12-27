@@ -323,4 +323,43 @@ void main() {
       );
     },
   );
+
+  test(
+    'search/loadChapters clamp negative page and non-positive pageSize, and comments clamp negative totals',
+    () async {
+      final seen = <Uri>[];
+      final api = _api(
+        MockClient((request) async {
+          seen.add(request.url);
+          if (request.url.path.contains('/roasts')) {
+            return http.Response(
+              jsonEncode({
+                'code': 200,
+                'results': {'list': const [], 'total': -5, 'offset': -2},
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'code': 200,
+              'results': {'list': const [], 'total': 0},
+            }),
+            200,
+          );
+        }),
+      );
+      await api.search('q', page: -2, pageSize: 0);
+      expect(seen.last.queryParameters['offset'], '0');
+      expect(seen.last.queryParameters['limit'], '20');
+
+      await api.loadChapters('book', page: -1, pageSize: -10);
+      expect(seen.last.queryParameters['offset'], '0');
+      expect(seen.last.queryParameters['limit'], '100');
+
+      final comments = await api.loadChapterComments('book', 'ch1', offset: -4);
+      expect(comments.total, 0);
+      expect(comments.offset, 0);
+    },
+  );
 }

@@ -327,6 +327,87 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('VeneraComicApi guards malformed script payloads and clamps comment offsets', () async {
+    Object? searchResponse = {'comics': 'not-a-list', 'maxPage': double.nan};
+    Object? infoResponse = 'bad-info';
+    Object? epResponse = 'bad-ep';
+    Object? commentsResponse = 'bad-comments';
+    final runtime = _FakeVeneraRuntime((method, args) async {
+      switch (method) {
+        case 'search.load':
+          return searchResponse;
+        case 'comic.loadInfo':
+          return infoResponse;
+        case 'comic.loadEp':
+          return epResponse;
+        case 'comic.loadChapterComments':
+          return commentsResponse;
+        default:
+          return const {};
+      }
+    });
+    final api = VeneraComicApi(
+      runtime: runtime,
+      metadata: const {'chapterComments': true},
+      config: const ComicSourceConfig(
+        site: ComicSite('venera_test'),
+        apiBase: 'https://example.com',
+        webBase: 'https://example.com',
+      ),
+      transport: runtime.transport,
+    );
+
+    final searchPage = await api.search('q', page: -1, pageSize: 0);
+    expect(searchPage.items, isEmpty);
+    expect(searchPage.offset, 0);
+    expect(searchPage.limit, 20);
+
+    await expectLater(
+      api.loadDetail('c1'),
+      throwsA(
+        isA<ComicException>().having(
+          (e) => e.kind,
+          'kind',
+          ComicFailureKind.parse,
+        ),
+      ),
+    );
+
+    infoResponse = {
+      'title': 'T',
+      'cover': 'https://example.com/c.jpg',
+      'chapters': {'ch1': '第1话'},
+    };
+    await api.loadDetail('c1');
+    await expectLater(
+      api.loadChapter('c1', 'ch1'),
+      throwsA(
+        isA<ComicException>().having(
+          (e) => e.kind,
+          'kind',
+          ComicFailureKind.parse,
+        ),
+      ),
+    );
+
+    await expectLater(
+      api.loadChapterComments('c1', 'ch1'),
+      throwsA(
+        isA<ComicException>().having(
+          (e) => e.kind,
+          'kind',
+          ComicFailureKind.parse,
+        ),
+      ),
+    );
+
+    commentsResponse = {'comments': 'not-a-list', 'maxPage': '3'};
+    final comments = await api.loadChapterComments('c1', 'ch1', offset: -10);
+    expect(comments.items, isEmpty);
+    expect(comments.offset, 0);
+    expect(comments.total, 10);
+  });
 }
 
 class _FakeVeneraRuntime extends VeneraRuntime {

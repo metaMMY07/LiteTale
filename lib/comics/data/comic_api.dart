@@ -46,11 +46,15 @@ class ComicApi {
     config.apiUri,
     config.accountApiUri,
     config.webUri,
-    if (config.discoveryApiBase != null) Uri.parse(config.discoveryApiBase!),
+    if (config.discoveryApiBase != null)
+      if (Uri.tryParse(config.discoveryApiBase!) case final uri?) uri,
     if (config.fullChapterApiBase != null)
-      Uri.parse(config.fullChapterApiBase!),
-    for (final base in config.readerApiBases) Uri.parse(base),
-    if (_iosCopy) ...kiraReaderRouteTwo.map(Uri.parse),
+      if (Uri.tryParse(config.fullChapterApiBase!) case final uri?) uri,
+    for (final base in config.readerApiBases)
+      if (Uri.tryParse(base) case final uri?) uri,
+    if (_iosCopy)
+      for (final base in kiraReaderRouteTwo)
+        if (Uri.tryParse(base) case final uri?) uri,
   ];
 
   Future<ComicHomeFeed> loadHome() async {
@@ -117,11 +121,14 @@ class ComicApi {
         );
       }
     }
+    final safeOffset = offset < 0 ? 0 : offset;
+    final parsedTotal = _int(result['total']);
+    final parsedOffset = _int(result['offset']);
     return ComicChapterCommentsPage(
       chapterId: chapterId,
       items: List.unmodifiable(items),
-      total: _int(result['total']) ?? items.length,
-      offset: _int(result['offset']) ?? (offset < 0 ? 0 : offset),
+      total: parsedTotal != null && parsedTotal >= 0 ? parsedTotal : items.length,
+      offset: parsedOffset != null && parsedOffset >= 0 ? parsedOffset : safeOffset,
     );
   }
 
@@ -153,33 +160,35 @@ class ComicApi {
     required int page,
     int pageSize = 21,
   }) async {
-    final offset = page * pageSize;
+    final safePage = page < 0 ? 0 : page;
+    final safePageSize = pageSize < 1 ? 21 : pageSize;
+    final offset = safePage * safePageSize;
     final query = {
-      'limit': '$pageSize',
+      'limit': '$safePageSize',
       'offset': '$offset',
       'platform': '${config.platform}',
     };
     switch (section) {
       case CopyFeedSection.recommendations:
         final data = await _get('/api/v3/recs', {...query, 'pos': '3200102'});
-        return _listPage(data, offset, pageSize);
+        return _listPage(data, offset, safePageSize);
       case CopyFeedSection.newest:
         final data = await _get('/api/v3/update/newest', {
           ...query,
           'date': '',
         });
-        return _listPage(data, offset, pageSize);
+        return _listPage(data, offset, safePageSize);
       case CopyFeedSection.finished:
         return discover(
           ComicDiscoverQuery(
-            page: page,
-            pageSize: pageSize,
+            page: safePage,
+            pageSize: safePageSize,
             top: 'finish',
             ordering: '-datetime_updated',
           ),
         );
       case CopyFeedSection.hot:
-        final items = page == 0 ? (await loadHome()).hot : <ComicSummary>[];
+        final items = safePage == 0 ? (await loadHome()).hot : <ComicSummary>[];
         return ComicListPage(
           items: items,
           total: items.length,
@@ -194,14 +203,16 @@ class ComicApi {
     int page = 0,
     int pageSize = 20,
   }) async {
+    final safePage = page < 0 ? 0 : page;
+    final safePageSize = pageSize < 1 ? 20 : pageSize;
     final data = await _get('/api/v3/search/comic', {
       'q': query,
       'free_type': '1',
-      'limit': '$pageSize',
-      'offset': '${page * pageSize}',
+      'limit': '$safePageSize',
+      'offset': '${safePage * safePageSize}',
       'platform': '${config.platform}',
     });
-    return _listPage(data, page * pageSize, pageSize);
+    return _listPage(data, safePage * safePageSize, safePageSize);
   }
 
   Future<List<ComicSummary>> rank(ComicRankQuery query) async {
@@ -217,10 +228,12 @@ class ComicApi {
   }
 
   Future<List<ComicTopic>> loadTopics({int page = 0, int pageSize = 18}) async {
+    final safePage = page < 0 ? 0 : page;
+    final safePageSize = pageSize < 1 ? 18 : pageSize;
     final data = await _get('/api/v3/topics', {
       'type': '1',
-      'limit': '$pageSize',
-      'offset': '${page * pageSize}',
+      'limit': '$safePageSize',
+      'offset': '${safePage * safePageSize}',
       'platform': '${config.platform}',
     });
     final results = _results(data);
@@ -232,14 +245,16 @@ class ComicApi {
     int page = 0,
     int pageSize = 20,
   }) async {
+    final safePage = page < 0 ? 0 : page;
+    final safePageSize = pageSize < 1 ? 20 : pageSize;
     final data =
         await _get('/api/v3/topic/${Uri.encodeComponent(topicId)}/contents', {
           'type': '1',
-          'limit': '$pageSize',
-          'offset': '${page * pageSize}',
+          'limit': '$safePageSize',
+          'offset': '${safePage * safePageSize}',
           'platform': '${config.platform}',
         });
-    return _listPage(data, page * pageSize, pageSize);
+    return _listPage(data, safePage * safePageSize, safePageSize);
   }
 
   Future<ComicDetail> loadDetail(String comicId, {bool refresh = false}) async {
@@ -258,10 +273,12 @@ class ComicApi {
     int page = 0,
     int pageSize = 100,
   }) async {
+    final safePage = page < 0 ? 0 : page;
+    final safePageSize = pageSize < 1 ? 100 : pageSize;
     final data = await _readerGet(
       '/api/v3/comic/${Uri.encodeComponent(comicId)}'
       '/group/${Uri.encodeComponent(group)}/chapters',
-      {'limit': '$pageSize', 'offset': '${page * pageSize}', 'platform': '3'},
+      {'limit': '$safePageSize', 'offset': '${safePage * safePageSize}', 'platform': '3'},
       resource: SourceAccessResource.chapters,
       comicId: comicId,
     );
@@ -275,8 +292,8 @@ class ComicApi {
         groupId: group,
       ),
     );
-    final offset = _int(results['offset']) ?? page * pageSize;
-    final limit = _int(results['limit']) ?? pageSize;
+    final offset = _int(results['offset']) ?? safePage * safePageSize;
+    final limit = _int(results['limit']) ?? safePageSize;
     return ComicChapterPage(
       items: items,
       total: _int(results['total']) ?? items.length,
