@@ -492,4 +492,84 @@ void main() {
       await expectLater(source.search('小説', '', 1), throwsFormatException);
     },
   );
+
+  test(
+    'PixivComicApi and PixivBookSource reject malformed payloads, null seriesId, and credentialed image URLs',
+    () async {
+      var mode = 'bad-search';
+      final comicApi = PixivComicApi(
+        config: const ComicSourceConfig(
+          site: ComicSite('pixiv_manga'),
+          apiBase: 'https://www.pixiv.net',
+          webBase: 'https://www.pixiv.net',
+        ),
+        transport: transport((u) {
+          if (u.path.startsWith('/ajax/series/')) {
+            fail('must not request /ajax/series/ when seriesId is null');
+          }
+          if (mode == 'bad-search') return ['not-a-map'];
+          if (mode == 'null-series') {
+            return {
+              'id': '99',
+              'title': 'Single',
+              'pageCount': 1,
+              'seriesNavData': {'seriesId': null, 'title': null},
+            };
+          }
+          if (u.path.endsWith('/pages')) {
+            return [
+              {
+                'urls': {'original': 'https://user:pass@i.pximg.net/0.jpg'},
+              },
+            ];
+          }
+          return {'id': '99', 'title': 'Single', 'pageCount': 1};
+        }),
+      );
+
+      await expectLater(
+        comicApi.search('漫画', page: -1),
+        throwsA(isA<ComicException>()),
+      );
+      await expectLater(
+        comicApi.search('漫画'),
+        throwsA(isA<ComicException>()),
+      );
+
+      mode = 'null-series';
+      final detail = await comicApi.loadDetail('99');
+      expect(detail.groups['default']?.name, '图页');
+      final chapters = await comicApi.loadChapters('99');
+      expect(chapters.items.single.id, '99');
+
+      mode = 'cred-image';
+      await expectLater(
+        comicApi.loadChapter('99', '99'),
+        throwsA(isA<ComicException>()),
+      );
+
+      final novelSource = PixivBookSource(
+        RuleSourceDefinition.fromLegadoJson(rule('/novel')),
+        transport: transport((u) {
+          if (u.path.contains('/search/novels/')) {
+            return {'novel': 'not-a-map'};
+          }
+          return {
+            'id': '12',
+            'title': 'Novel',
+            'userName': 'Author',
+            'firstEpisode': 'not-a-map',
+          };
+        }),
+      );
+      final search = await novelSource.search('test', '', 1);
+      expect(search.records, isEmpty);
+      final bookId = ruleBookId(
+        novelSource.definition.id,
+        'https://www.pixiv.net/novel/show.php?id=12',
+      );
+      final novelDetail = await novelSource.detail(bookId);
+      expect(novelDetail.info.imgUrl, isEmpty);
+    },
+  );
 }

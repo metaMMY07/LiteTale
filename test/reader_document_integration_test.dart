@@ -186,5 +186,10 @@ void main() {
     await cubit.close();
     expect(cubit.pauseLocalBookWarm, returnsNormally);
     expect(cubit.toggleControls, returnsNormally);
+    expect(() => cubit.onPageChanged(0), returnsNormally);
+    await cubit.seekChapterPage(0);
+    await cubit.goToPreviousChapter();
+    await cubit.goToNextChapter();
+    await cubit.turnBookBoundary(1);
   });
 }

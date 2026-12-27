@@ -8,6 +8,40 @@ import 'package:wild/sources/pixiv_web_api.dart';
 class PixivComicApi extends ComicApi {
   PixivComicApi({required super.config, required super.transport});
   final _infos = <String, Map<String, dynamic>>{};
+  static const _maxInfos = 64;
+  static const _maxSeriesFirstPages = 32;
+
+  void _putInfo(String key, Map<String, dynamic> value) {
+    _infos.remove(key);
+    _infos[key] = value;
+    while (_infos.length > _maxInfos) {
+      _infos.remove(_infos.keys.first);
+    }
+  }
+
+  void _putSeriesFirst(String key, Map value) {
+    _seriesFirstPages.remove(key);
+    _seriesFirstPages[key] = value;
+    while (_seriesFirstPages.length > _maxSeriesFirstPages) {
+      _seriesFirstPages.remove(_seriesFirstPages.keys.first);
+    }
+  }
+
+  Map<String, dynamic> _asMap(Object? value) {
+    if (value is! Map) throw const ComicException('Pixiv 响应格式无效');
+    return Map<String, dynamic>.from(value);
+  }
+
+  List<dynamic> _asList(Object? value) {
+    if (value is! List) throw const ComicException('Pixiv 响应格式无效');
+    return value;
+  }
+
+  int? _finiteInt(Object? value) {
+    if (value is int) return value;
+    if (value is num && value.isFinite) return value.toInt();
+    return int.tryParse('$value');
+  }
   late final PixivWebApi _web = PixivWebApi(
     transport: transport,
     sourceId: config.site.id,
@@ -49,15 +83,19 @@ class PixivComicApi extends ComicApi {
     int page = 0,
     int pageSize = 20,
   }) async {
-    final body = await _read('search/artworks/${Uri.encodeComponent(query)}', {
-      'word': query,
-      'p': '${page + 1}',
-      'type': 'manga',
-      'mode': 'all',
-      's_mode': 's_tc',
-    });
-    final group = body['manga'] ?? body['illustManga'] ?? body['illust'] ?? {};
-    final raw = group['data'] as List? ?? [];
+    if (page < 0) throw const ComicException('页码无效');
+    final body = _asMap(
+      await _read('search/artworks/${Uri.encodeComponent(query)}', {
+        'word': query,
+        'p': '${page + 1}',
+        'type': 'manga',
+        'mode': 'all',
+        's_mode': 's_tc',
+      }),
+    );
+    final rawGroup = body['manga'] ?? body['illustManga'] ?? body['illust'];
+    final group = rawGroup is Map ? rawGroup : const <String, dynamic>{};
+    final raw = group['data'] is List ? group['data'] as List : const [];
     final items =
         raw
             .whereType<Map>()
@@ -67,7 +105,7 @@ class PixivComicApi extends ComicApi {
             .toList();
     return ComicListPage(
       items: items,
-      total: (group['total'] as num?)?.toInt() ?? items.length,
+      total: _finiteInt(group['total']) ?? items.length,
       offset: page * 60,
       limit: 60,
     );
@@ -102,33 +140,33 @@ class PixivComicApi extends ComicApi {
   }) async => const [];
   @override
   Future<ComicDetail> loadDetail(String comicId, {bool refresh = false}) async {
-    final info = Map<String, dynamic>.from(
-      await _read('illust/${Uri.encodeComponent(comicId)}') as Map,
-    );
-    _infos[comicId] = info;
+    final info = _asMap(await _read('illust/${Uri.encodeComponent(comicId)}'));
+    _putInfo(comicId, info);
     final nav = info['seriesNavData'];
     var count = 1;
     if (nav is Map) {
       final seriesId = '${nav['seriesId'] ?? ''}'.trim();
       if (seriesId.isNotEmpty) {
-        final first =
-            await _read('series/${Uri.encodeComponent(seriesId)}', {'p': '1'})
-                as Map;
-        _seriesFirstPages[comicId] = first;
-        count = int.tryParse('${first['page']?['total']}') ?? 1;
+        final first = _asMap(
+          await _read('series/${Uri.encodeComponent(seriesId)}', {'p': '1'}),
+        );
+        _putSeriesFirst(comicId, first);
+        final pageObj = first['page'];
+        count = pageObj is Map ? (_finiteInt(pageObj['total']) ?? 1) : 1;
       } else {
         _seriesFirstPages.remove(comicId);
       }
     } else {
       _seriesFirstPages.remove(comicId);
     }
+    final rawNavTitle = nav is Map ? '${nav['title'] ?? ''}'.trim() : '';
     return ComicDetail(
       comic: _summary({...info, 'id': comicId}),
       brief: '${info['description'] ?? ''}',
       groups: {
         'default': ComicGroup(
           pathWord: 'default',
-          name: nav is Map ? '${nav['title']}' : '图页',
+          name: rawNavTitle.isNotEmpty ? rawNavTitle : '图页',
           count: count,
         ),
       },
@@ -142,16 +180,28 @@ class PixivComicApi extends ComicApi {
     int page = 0,
     int pageSize = 100,
   }) async {
+    if (page < 0) {
+      return ComicChapterPage(
+        items: const [],
+        total: 0,
+        offset: 0,
+        limit: pageSize,
+        groupId: group,
+      );
+    }
     if (!_infos.containsKey(comicId)) await loadDetail(comicId);
     final info = _infos[comicId]!;
     final nav = info['seriesNavData'];
-    if (nav is Map) {
-      final seriesId = Uri.encodeComponent('${nav['seriesId']}');
+    final rawSeriesId = nav is Map ? '${nav['seriesId'] ?? ''}'.trim() : '';
+    if (rawSeriesId.isNotEmpty) {
+      final seriesId = Uri.encodeComponent(rawSeriesId);
       final first =
           _seriesFirstPages[comicId] ??
-          await _read('series/$seriesId', {'p': '1'}) as Map;
-      _seriesFirstPages[comicId] = first;
-      final total = int.tryParse('${first['page']?['total']}') ?? 0;
+          _asMap(await _read('series/$seriesId', {'p': '1'}));
+      _putSeriesFirst(comicId, first);
+      final firstPage = first['page'];
+      final total =
+          firstPage is Map ? (_finiteInt(firstPage['total']) ?? 0) : 0;
       if (total < 1) throw const ComicException('Pixiv 系列目录为空');
       const limit = 12;
       final pages = (total / limit).ceil();
@@ -168,15 +218,20 @@ class PixivComicApi extends ComicApi {
       final body =
           remotePage == 1
               ? first
-              : await _read('series/$seriesId', {'p': '$remotePage'}) as Map;
+              : _asMap(await _read('series/$seriesId', {'p': '$remotePage'}));
+      final bodyPage = body['page'];
       final ids =
-          (body['page']?['series'] as List? ?? const [])
+          (bodyPage is Map && bodyPage['series'] is List
+                  ? bodyPage['series'] as List
+                  : const [])
               .whereType<Map>()
               .toList();
+      final thumbRoot = body['thumbnails'];
       final thumbnails = {
-        for (final m
-            in (body['thumbnails']?['illust'] as List? ?? const [])
-                .whereType<Map>())
+        for (final m in (thumbRoot is Map && thumbRoot['illust'] is List
+                ? thumbRoot['illust'] as List
+                : const [])
+            .whereType<Map>())
           '${m['id']}': m,
       };
       if (ids.isEmpty) throw const ComicException('Pixiv 系列目录不完整');
@@ -194,13 +249,10 @@ class PixivComicApi extends ComicApi {
               comicId: comicId,
               id: '${m['workId']}',
               groupId: group,
-              index: (int.tryParse('${m['order']}') ?? 1) - 1,
+              index: (_finiteInt(m['order']) ?? 1) - 1,
               name: '${thumbnails['${m['workId']}']?['title'] ?? m['workId']}',
               size:
-                  int.tryParse(
-                    '${thumbnails['${m['workId']}']?['pageCount']}',
-                  ) ??
-                  0,
+                  _finiteInt(thumbnails['${m['workId']}']?['pageCount']) ?? 0,
             ),
         ],
       );
@@ -217,7 +269,7 @@ class PixivComicApi extends ComicApi {
                   groupId: group,
                   index: 0,
                   name: '${info['title'] ?? '图页'}',
-                  size: (info['pageCount'] as num?)?.toInt() ?? 0,
+                  size: _finiteInt(info['pageCount']) ?? 0,
                 ),
               ],
       total: 1,
@@ -233,26 +285,27 @@ class PixivComicApi extends ComicApi {
     String chapterId, {
     bool refresh = false,
   }) async {
-    final result =
-        await _read('illust/${Uri.encodeComponent(chapterId)}/pages') as List;
+    final result = _asList(
+      await _read('illust/${Uri.encodeComponent(chapterId)}/pages'),
+    );
     final info =
         !refresh && _infos.containsKey(chapterId)
             ? _infos[chapterId]!
-            : Map<String, dynamic>.from(
-              await _read('illust/${Uri.encodeComponent(chapterId)}') as Map,
-            );
-    _infos[chapterId] = info;
+            : _asMap(await _read('illust/${Uri.encodeComponent(chapterId)}'));
+    _putInfo(chapterId, info);
     final nav = info['seriesNavData'];
+    final prev = nav is Map && nav['prev'] is Map ? nav['prev'] as Map : null;
+    final next = nav is Map && nav['next'] is Map ? nav['next'] as Map : null;
     final chapter = ComicChapter(
       site: config.site,
       comicId: comicId,
       id: chapterId,
       groupId: 'default',
-      index: nav is Map ? (int.tryParse('${nav['order']}') ?? 1) - 1 : 0,
+      index: nav is Map ? (_finiteInt(nav['order']) ?? 1) - 1 : 0,
       name: '${info['title'] ?? '图页'}',
-      size: (info['pageCount'] as num?)?.toInt() ?? result.length,
-      prevId: nav is Map ? '${nav['prev']?['id'] ?? ''}' : '',
-      nextId: nav is Map ? '${nav['next']?['id'] ?? ''}' : '',
+      size: _finiteInt(info['pageCount']) ?? result.length,
+      prevId: prev == null ? '' : '${prev['id'] ?? ''}',
+      nextId: next == null ? '' : '${next['id'] ?? ''}',
     );
     if (result.isEmpty || result.length < chapter.size) {
       throw const ComicException('Pixiv 没有返回完整作品图页');
@@ -268,7 +321,8 @@ class PixivComicApi extends ComicApi {
           final parsed = Uri.tryParse(raw.trim());
           if (parsed != null &&
               parsed.scheme == 'https' &&
-              parsed.host.isNotEmpty) {
+              parsed.host.isNotEmpty &&
+              parsed.userInfo.isEmpty) {
             imageUrl = raw.trim();
             break;
           }

@@ -109,9 +109,10 @@ class PixivBookSource extends RuleBookSource {
         resource: SourceAccessResource.search,
       ),
     );
-    final group = body['novel'] as Map? ?? const {};
+    final rawNovel = body['novel'];
+    final group = rawNovel is Map ? rawNovel : const {};
     final records =
-        (group['data'] as List? ?? const [])
+        (group['data'] is List ? group['data'] as List : const [])
             .whereType<Map>()
             .where(
               (m) =>
@@ -217,7 +218,8 @@ class PixivBookSource extends RuleBookSource {
         status:
             series['isConcluded'] == true || seriesId == null ? '已完结' : '连载中',
         finUpdate: '${series['updateDate'] ?? info['uploadDate'] ?? ''}',
-        imgUrl: '${info['coverUrl'] ?? series['firstEpisode']?['url'] ?? ''}',
+        imgUrl:
+            '${info['coverUrl'] ?? (series['firstEpisode'] is Map ? (series['firstEpisode'] as Map)['url'] : null) ?? ''}',
         introduce:
             html
                 .parseFragment(

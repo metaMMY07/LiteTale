@@ -605,13 +605,21 @@ class ReaderCubit extends Cubit<ReaderState> {
         '${right.localIndex + 1}/${right.owner.pages.length}';
   }
 
+  EpubFlowPage? _windowRef(int index) {
+    final window = _bookWindow;
+    if (window == null || index < 0 || index >= window.refs.length) {
+      return null;
+    }
+    return window.refs[index];
+  }
+
   /// The full owning chapter, never the rolling EPUB preload window.
   ({int index, int count, Object revision}) get chapterProgress {
     final loaded = state;
     if (loaded is! ReaderLoaded || loaded.pages.isEmpty) {
       return (index: 0, count: 1, revision: this);
     }
-    final ref = _bookWindow?.refs[loaded.currentPageIndex];
+    final ref = _windowRef(loaded.currentPageIndex);
     return (
       index: ref?.localIndex ?? loaded.currentPageIndex,
       count: ref?.owner.pages.length ?? loaded.pages.length,
@@ -625,6 +633,7 @@ class ReaderCubit extends Cubit<ReaderState> {
   }
 
   Future<void> seekChapterPage(int page) async {
+    if (_closing || isClosed) return;
     final intent = ++_seekGeneration, request = _request;
     final loaded = state;
     if (loaded is! ReaderLoaded) return;
@@ -635,7 +644,8 @@ class ReaderCubit extends Cubit<ReaderState> {
       return;
     }
     if (_reflowingBook) return;
-    final ref = window.refs[loaded.currentPageIndex];
+    final ref = _windowRef(loaded.currentPageIndex);
+    if (ref == null) return;
     if (page < 0 || page >= ref.owner.pages.length) return;
     final next = await flow.open(ref.owner.chapter.cid, initialPage: page);
     if (_cssReader != null && flow.current) {
@@ -659,6 +669,7 @@ class ReaderCubit extends Cubit<ReaderState> {
   }
 
   void onPageChanged(int index) {
+    if (_closing || isClosed) return;
     _seekGeneration++;
     if (state is ReaderLoaded) {
       final currentState = state as ReaderLoaded;
@@ -721,7 +732,7 @@ class ReaderCubit extends Cubit<ReaderState> {
 
   ReaderMarkLocation markLocation(ReaderLoaded loaded) {
     final index = loaded.currentPageIndex;
-    final ref = _bookWindow?.refs[index];
+    final ref = _windowRef(index);
     final page = loaded.pages[index];
     final chapter = (aid: loaded.aid, cid: page.chapterId ?? loaded.cid);
     final title = page.chapterTitle ?? loaded.title;
@@ -892,7 +903,7 @@ class ReaderCubit extends Cubit<ReaderState> {
   }
 
   void _savePageHistory(ReaderLoaded currentState) {
-    final ref = _bookWindow?.refs[currentState.currentPageIndex];
+    final ref = _windowRef(currentState.currentPageIndex);
     final index = ref?.localIndex ?? currentState.currentPageIndex;
     final chapterPages = ref?.owner.pages ?? currentState.pages;
     final richPosition =
@@ -961,12 +972,14 @@ class ReaderCubit extends Cubit<ReaderState> {
   }
 
   Future<void> goToPreviousChapter() async {
+    if (_closing || isClosed) return;
     final chapter = _previousChapter();
     if (chapter == null) return;
     await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
   }
 
   Future<void> goToNextChapter() async {
+    if (_closing || isClosed) return;
     final chapter = _nextChapter();
     if (chapter == null) return;
     await loadChapter(aid: chapter.aid, cid: chapter.cid, initialPage: 0);
@@ -1356,6 +1369,7 @@ class ReaderCubit extends Cubit<ReaderState> {
     }
     _bookWarmTimer = Timer(const Duration(milliseconds: 300), () {
       _bookWarmTimer = null;
+      if (_closing || isClosed) return;
       localPagePreload.value = true;
       _extendLocalBook();
     });
@@ -1392,14 +1406,20 @@ class ReaderCubit extends Cubit<ReaderState> {
           window.index,
           prefetchDistance: _cssReader == null ? 16 : 4,
         );
-        if (extended == null || !flow.current || !identical(_bookFlow, flow)) {
+        if (_closing ||
+            isClosed ||
+            extended == null ||
+            !flow.current ||
+            !identical(_bookFlow, flow)) {
           return;
         }
         final latestWindow = _bookWindow;
         final latest = state;
         if (latestWindow == null ||
             latest is! ReaderLoaded ||
-            !identical(latestWindow.refs, window.refs)) {
+            !identical(latestWindow.refs, window.refs) ||
+            latest.currentPageIndex < 0 ||
+            latest.currentPageIndex >= latestWindow.refs.length) {
           return;
         }
         final currentRef = latestWindow.refs[latest.currentPageIndex];
@@ -1431,6 +1451,7 @@ class ReaderCubit extends Cubit<ReaderState> {
   }
 
   Future<void> turnBookBoundary(int direction) async {
+    if (_closing || isClosed) return;
     final flow = _bookFlow, window = _bookWindow;
     final loaded = state;
     if (flow == null ||
@@ -1446,6 +1467,8 @@ class ReaderCubit extends Cubit<ReaderState> {
     try {
       final next = await flow.across(window, direction);
       bool current() =>
+          !_closing &&
+          !isClosed &&
           intent == _seekGeneration &&
           flow.current &&
           identical(_bookFlow, flow) &&
