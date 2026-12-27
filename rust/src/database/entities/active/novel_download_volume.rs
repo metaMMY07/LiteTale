@@ -123,14 +123,22 @@ impl Entity {
         Ok(())
     }
 
-    pub async fn find_incomplete_by_novel(novel_id: &str) -> Result<Option<Model>, DbErr> {
+    pub(crate) async fn find_incomplete_by_novel_in_db(
+        db: &impl ConnectionTrait,
+        novel_id: &str,
+    ) -> Result<Option<Model>, DbErr> {
         Entity::find()
             .filter(Column::NovelId.eq(novel_id))
             .filter(Column::DownloadStatus.eq(0))
+            .order_by(Column::VolumeIdx, Order::Asc)
             .order_by(Column::Id, Order::Asc)
             .limit(1)
-            .one(get_connect().await.deref())
+            .one(db)
             .await
+    }
+
+    pub async fn find_incomplete_by_novel(novel_id: &str) -> Result<Option<Model>, DbErr> {
+        Self::find_incomplete_by_novel_in_db(get_connect().await.deref(), novel_id).await
     }
 
     pub async fn update_status(novel_id: &str, volume_id: &str, status: i32) -> Result<(), DbErr> {
@@ -276,5 +284,40 @@ pub mod migrations {
 
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sea_orm::{Database, Schema};
+
+    #[tokio::test]
+    async fn find_incomplete_by_novel_orders_by_volume_idx() {
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        let backend = db.get_database_backend();
+        let stmt = backend.build(&Schema::new(backend).create_table_from_entity(Entity));
+        db.execute(stmt).await.unwrap();
+
+        for (id, volume_idx) in [("10", 2), ("2", 1)] {
+            Entity::insert(ActiveModel {
+                id: Set(id.to_string()),
+                novel_id: Set("n1".to_string()),
+                volume_idx: Set(volume_idx),
+                title: Set(format!("Vol {id}")),
+                download_status: Set(0),
+                create_time: Set(0),
+            })
+            .exec(&db)
+            .await
+            .unwrap();
+        }
+
+        let next = Entity::find_incomplete_by_novel_in_db(&db, "n1")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(next.id, "2");
+        assert_eq!(next.volume_idx, 1);
     }
 }

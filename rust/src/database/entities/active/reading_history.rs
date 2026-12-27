@@ -60,7 +60,7 @@ pub(super) mod migrations {
 
             async fn down(
                 &self,
-                manager: &SchemaManager,
+                _manager: &SchemaManager,
             ) -> std::result::Result<(), sea_orm_migration::DbErr> {
                 Ok(())
             }
@@ -101,7 +101,7 @@ pub(super) mod migrations {
 
             async fn down(
                 &self,
-                manager: &SchemaManager,
+                _manager: &SchemaManager,
             ) -> std::result::Result<(), sea_orm_migration::DbErr> {
                 Ok(())
             }
@@ -141,7 +141,7 @@ pub(super) mod migrations {
                         .alter_table(
                             Table::alter()
                                 .table(super::super::Entity.table_ref())
-                                .add_column(&mut schema.get_column_def::<super::super::Entity>(
+                                .add_column(schema.get_column_def::<super::super::Entity>(
                                     super::super::Column::VolumeId,
                                 ))
                                 .to_owned(),
@@ -159,7 +159,7 @@ pub(super) mod migrations {
                         .alter_table(
                             Table::alter()
                                 .table(super::super::Entity.table_ref())
-                                .add_column(&mut schema.get_column_def::<super::super::Entity>(
+                                .add_column(schema.get_column_def::<super::super::Entity>(
                                     super::super::Column::NovelId,
                                 ))
                                 .to_owned(),
@@ -171,7 +171,7 @@ pub(super) mod migrations {
 
             async fn down(
                 &self,
-                manager: &SchemaManager,
+                _manager: &SchemaManager,
             ) -> std::result::Result<(), sea_orm_migration::DbErr> {
                 Ok(())
             }
@@ -211,7 +211,7 @@ pub(super) mod migrations {
                         .alter_table(
                             Table::alter()
                                 .table(super::super::Entity.table_ref())
-                                .add_column(&mut schema.get_column_def::<super::super::Entity>(
+                                .add_column(schema.get_column_def::<super::super::Entity>(
                                     super::super::Column::Cover,
                                 ))
                                 .to_owned(),
@@ -229,7 +229,7 @@ pub(super) mod migrations {
                         .alter_table(
                             Table::alter()
                                 .table(super::super::Entity.table_ref())
-                                .add_column(&mut schema.get_column_def::<super::super::Entity>(
+                                .add_column(schema.get_column_def::<super::super::Entity>(
                                     super::super::Column::Author,
                                 ))
                                 .to_owned(),
@@ -241,7 +241,7 @@ pub(super) mod migrations {
 
             async fn down(
                 &self,
-                manager: &SchemaManager,
+                _manager: &SchemaManager,
             ) -> std::result::Result<(), sea_orm_migration::DbErr> {
                 Ok(())
             }
@@ -297,7 +297,7 @@ pub(super) mod migrations {
 
             async fn down(
                 &self,
-                manager: &SchemaManager,
+                _manager: &SchemaManager,
             ) -> std::result::Result<(), sea_orm_migration::DbErr> {
                 Ok(())
             }

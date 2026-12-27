@@ -97,26 +97,35 @@ pub mod migrations {
 }
 
 impl Entity {
-    pub async fn save_web_cache(key: String, cache_content: String) -> Result<(), DbErr> {
-        let db = get_connect().await;
+    pub(crate) async fn upsert_web_cache_in_db(
+        db: &impl ConnectionTrait,
+        key: String,
+        cache_content: String,
+    ) -> Result<(), DbErr> {
         let model = ActiveModel {
             cache_key: Set(key),
             cache_time: Set(chrono::Utc::now().timestamp()),
             cache_content: Set(cache_content),
         };
-        model.insert(db.deref()).await?;
+        Entity::insert(model)
+            .on_conflict(
+                sea_orm::sea_query::OnConflict::column(Column::CacheKey)
+                    .update_columns([Column::CacheTime, Column::CacheContent])
+                    .to_owned(),
+            )
+            .exec(db)
+            .await?;
         Ok(())
+    }
+
+    pub async fn save_web_cache(key: String, cache_content: String) -> Result<(), DbErr> {
+        let db = get_connect().await;
+        Self::upsert_web_cache_in_db(db.deref(), key, cache_content).await
     }
 
     pub async fn update_web_cache(key: String, cache_content: String) -> Result<(), DbErr> {
         let db = get_connect().await;
-        let model = ActiveModel {
-            cache_key: Set(key),
-            cache_time: Set(chrono::Utc::now().timestamp()),
-            cache_content: Set(cache_content),
-        };
-        model.update(db.deref()).await?;
-        Ok(())
+        Self::upsert_web_cache_in_db(db.deref(), key, cache_content).await
     }
 
     pub async fn get_web_cache(key: &str) -> Result<Option<Model>, DbErr> {
@@ -140,5 +149,40 @@ impl Entity {
         let db = get_connect().await;
         Self::delete_many().exec(db.deref()).await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn upsert_web_cache_inserts_and_overwrites_cleanly() {
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        let backend = db.get_database_backend();
+        let stmt = backend.build(&Schema::new(backend).create_table_from_entity(Entity));
+        db.execute(stmt).await.unwrap();
+
+        Entity::upsert_web_cache_in_db(&db, "k1".to_string(), "v1".to_string())
+            .await
+            .unwrap();
+        Entity::upsert_web_cache_in_db(&db, "k1".to_string(), "v2".to_string())
+            .await
+            .unwrap();
+
+        let rows = Entity::find().all(&db).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].cache_content, "v2");
+
+        Entity::delete_many().exec(&db).await.unwrap();
+        Entity::upsert_web_cache_in_db(&db, "k1".to_string(), "v3".to_string())
+            .await
+            .unwrap();
+        let row = Entity::find_by_id("k1".to_string())
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.cache_content, "v3");
     }
 }

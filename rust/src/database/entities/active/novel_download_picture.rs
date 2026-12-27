@@ -134,6 +134,26 @@ impl Entity {
         Ok(())
     }
 
+    pub(crate) async fn update_download_status_in_db(
+        db: &impl ConnectionTrait,
+        aid: &str,
+        volume_id: &str,
+        chapter_id: &str,
+        picture_idx: i32,
+        download_status: i32,
+    ) -> Result<(), DbErr> {
+        Entity::update_many()
+            .col_expr(Column::DownloadStatus, Expr::value(download_status))
+            .filter(Column::Aid.eq(aid))
+            .filter(Column::VolumeId.eq(volume_id))
+            .filter(Column::ChapterId.eq(chapter_id))
+            .filter(Column::PictureIdx.eq(picture_idx))
+            .exec(db)
+            .await?;
+
+        Ok(())
+    }
+
     /// 更新图片下载状态
     pub async fn update_download_status(
         aid: &str,
@@ -142,25 +162,15 @@ impl Entity {
         picture_idx: i32,
         download_status: i32,
     ) -> Result<(), DbErr> {
-        let model = ActiveModel {
-            aid: Set(aid.to_string()),
-            volume_id: Set(volume_id.to_string()),
-            chapter_id: Set(chapter_id.to_string()),
-            picture_idx: Set(picture_idx),
-            url_md5: Set(String::new()), // 保持原有值
-            download_status: Set(download_status),
-            ..Default::default()
-        };
-
-        Entity::update(model)
-            .filter(Column::Aid.eq(aid))
-            .filter(Column::VolumeId.eq(volume_id))
-            .filter(Column::ChapterId.eq(chapter_id))
-            .filter(Column::PictureIdx.eq(picture_idx))
-            .exec(get_connect().await.deref())
-            .await?;
-
-        Ok(())
+        Self::update_download_status_in_db(
+            get_connect().await.deref(),
+            aid,
+            volume_id,
+            chapter_id,
+            picture_idx,
+            download_status,
+        )
+        .await
     }
 
     /// 根据小说ID删除所有图片
@@ -217,7 +227,6 @@ pub mod migrations {
     use super::Entity;
     use sea_orm::EntityName;
     use sea_orm::IdenStatic;
-    use sea_orm::Schema;
     use sea_orm_migration::prelude::*;
 
     pub struct M000001CreateTableNovelDownloadPicture;
@@ -396,9 +405,6 @@ pub mod migrations {
     impl MigrationTrait for M000005AddUrlMd5NovelDownloadPicture {
         async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
             // 添加 url_md5 列
-            let db = manager.get_connection();
-            let backend = db.get_database_backend();
-            let schema = Schema::new(backend);
             if !manager
                 .has_column(super::Entity.table_name(), super::Column::UrlMd5.as_str())
                 .await?
@@ -455,5 +461,41 @@ pub mod migrations {
 
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sea_orm::{Database, Schema};
+
+    #[tokio::test]
+    async fn update_download_status_preserves_url_md5() {
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        let backend = db.get_database_backend();
+        let stmt = backend.build(&Schema::new(backend).create_table_from_entity(Entity));
+        db.execute(stmt).await.unwrap();
+
+        Entity::insert(ActiveModel {
+            aid: Set("aid1".to_string()),
+            volume_id: Set("vol1".to_string()),
+            chapter_id: Set("ch1".to_string()),
+            picture_idx: Set(0),
+            url: Set("https://example.org/pic.jpg".to_string()),
+            url_md5: Set("abc123md5".to_string()),
+            download_status: Set(0),
+        })
+        .exec(&db)
+        .await
+        .unwrap();
+
+        Entity::update_download_status_in_db(&db, "aid1", "vol1", "ch1", 0, 1)
+            .await
+            .unwrap();
+
+        let rows = Entity::find().all(&db).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].download_status, 1);
+        assert_eq!(rows[0].url_md5, "abc123md5");
     }
 }

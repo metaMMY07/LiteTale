@@ -89,7 +89,12 @@ pub async fn get_cached_image(img_url: String) -> crate::Result<String> {
     if let Some(a) = novel_download_picture::Entity::find_by_url(img_url.as_str()).await? {
         if a.download_status == 1 {
             let novel_dir = Path::new(DOWNLOAD_FOLDER.get().unwrap()).join(&a.aid);
-            let picture_file_path = novel_dir.join(format!("picture_{}", a.url_md5));
+            let pic_md5 = if a.url_md5.is_empty() {
+                url_md5.as_str()
+            } else {
+                a.url_md5.as_str()
+            };
+            let picture_file_path = novel_dir.join(format!("picture_{}", pic_md5));
             let path = picture_file_path.to_str().unwrap().to_string();
             if is_usable_image(picture_file_path).await {
                 return Ok(path);

@@ -49,7 +49,7 @@ pub(super) mod migrations {
 
             async fn down(
                 &self,
-                manager: &SchemaManager,
+                _manager: &SchemaManager,
             ) -> std::result::Result<(), sea_orm_migration::DbErr> {
                 Ok(())
             }
