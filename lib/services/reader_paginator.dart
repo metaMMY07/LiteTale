@@ -126,6 +126,11 @@ List<ReaderPage> paginateReaderContent({
           if (split <= 0) split = paragraph.characters.first.length;
         }
         split = split.clamp(1, paragraph.length);
+        if (split < paragraph.length &&
+            _isLowSurrogate(paragraph.codeUnitAt(split)) &&
+            _isHighSurrogate(paragraph.codeUnitAt(split - 1))) {
+          split = split > 1 ? split - 1 : split + 1;
+        }
         paragraphOffsets.add(sourceOffset);
         sourceEnd = sourceOffset + split;
         currentPage.write(paragraph.substring(0, split));
@@ -151,3 +156,6 @@ List<ReaderPage> paginateReaderContent({
   flush();
   return pages.isEmpty ? [ReaderPage(content: '', isImage: false)] : pages;
 }
+
+bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
+bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;

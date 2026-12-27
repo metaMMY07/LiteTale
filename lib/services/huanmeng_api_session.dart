@@ -137,6 +137,9 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
 
   @override
   Future<Map<String, dynamic>> read(Uri uri) {
+    if (_disposed) {
+      return Future.error(const HuanmengApiException('幻梦网页请求已过期，请重试。'));
+    }
     if (!isApiTarget(uri)) {
       return Future.error(const HuanmengApiException('拒绝访问幻梦 API 以外的地址。'));
     }
@@ -277,11 +280,11 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
         ),
       );
       if (result['token'] == token && result['status'] == 429) {
-        _rateLimit(result['retryAfter'] as String?);
+        _rateLimit(result['retryAfter']?.toString());
       }
       if (result['token'] == token && result['done'] == true) {
         if (result['status'] == 429) {
-          _rateLimit(result['retryAfter'] as String?);
+          _rateLimit(result['retryAfter']?.toString());
         }
         if (result['tooLarge'] == true) {
           throw const HuanmengApiException('幻梦响应超过大小上限。');
@@ -296,7 +299,7 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
         }
         return _decodeResponse(
           result['text'],
-          retryAfter: result['retryAfter'] as String?,
+          retryAfter: result['retryAfter']?.toString(),
         );
       }
       await Future<void>.delayed(pollInterval);
@@ -304,9 +307,14 @@ class HuanmengApiSession extends ChangeNotifier implements HuanmengTransport {
   }
 
   Future<void> _networkSlot(DateTime deadline, int generation) async {
+    final now = DateTime.now();
     final next = _lastRequest?.add(requestSpacing);
-    if (next != null && next.isAfter(DateTime.now())) {
-      await Future<void>.delayed(next.difference(DateTime.now()));
+    if (next != null && next.isAfter(now)) {
+      final wait = next.difference(now);
+      final remaining = deadline.difference(now);
+      if (remaining > Duration.zero) {
+        await Future<void>.delayed(wait < remaining ? wait : remaining);
+      }
     }
     _check(deadline, generation);
     _lastRequest = DateTime.now();

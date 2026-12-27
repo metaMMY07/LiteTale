@@ -174,6 +174,11 @@ List<ReaderPage> paginateReaderDocument({
           // are adjusted, with the same error as the ordinary reader.
           throw ArgumentError('阅读区域过小，请减小字号或页边距');
         }
+        if (split < text.length &&
+            _isLowSurrogate(text.codeUnitAt(split)) &&
+            _isHighSurrogate(text.codeUnitAt(split - 1))) {
+          split = split - 1 > start ? split - 1 : split + 1;
+        }
         if (fragments.isEmpty) startOffset = offset + start;
         fragments.add(fragment(split));
         endOffset = offset + split;
@@ -199,3 +204,6 @@ List<ReaderPage> paginateReaderDocument({
       ]
       : pages;
 }
+
+bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
+bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;

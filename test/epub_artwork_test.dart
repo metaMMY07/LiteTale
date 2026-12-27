@@ -12,6 +12,7 @@ import 'package:wild/services/epub/epub_artwork_renderer.dart';
 import 'package:wild/services/epub/epub_models.dart';
 import 'package:wild/services/epub/epub_parser.dart';
 import 'package:wild/services/epub/local_epub_library.dart';
+import 'package:wild/services/reader_paginator.dart';
 import 'package:wild/services/reader_rich_paginator.dart';
 import 'support/epub_fixture.dart';
 
@@ -446,6 +447,55 @@ void main() {
           ),
           throwsArgumentError,
         );
+      }
+    },
+  );
+
+  testWidgets(
+    'plain and rich paginators never split UTF-16 surrogate pairs across page boundaries',
+    (tester) async {
+      final text = '𠮷🙂' * 40;
+      bool hasUnpairedSurrogate(String s) {
+        for (var i = 0; i < s.length; i++) {
+          final u = s.codeUnitAt(i);
+          if (u >= 0xD800 && u <= 0xDBFF) {
+            if (i + 1 >= s.length ||
+                s.codeUnitAt(i + 1) < 0xDC00 ||
+                s.codeUnitAt(i + 1) > 0xDFFF) {
+              return true;
+            }
+            i++;
+          } else if (u >= 0xDC00 && u <= 0xDFFF) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      final plainPages = paginateReaderContent(
+        content: text,
+        canvasWidth: 60,
+        canvasHeight: 80,
+        fontSize: 18,
+        paragraphSpacing: 8,
+        lineHeight: 1.5,
+      );
+      expect(plainPages.length, greaterThan(1));
+      for (final page in plainPages) {
+        expect(hasUnpairedSurrogate(page.content), isFalse);
+      }
+
+      final richPages = paginateReaderDocument(
+        document: ReaderDocument([ReaderBlock(runs: [ReaderRun(text)])]),
+        width: 60,
+        height: 80,
+        style: const TextStyle(fontSize: 18, height: 1.5),
+        textScaler: TextScaler.noScaling,
+        paragraphSpacing: 8,
+      );
+      expect(richPages.length, greaterThan(1));
+      for (final page in richPages) {
+        expect(hasUnpairedSurrogate(page.content), isFalse);
       }
     },
   );

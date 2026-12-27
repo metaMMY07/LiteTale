@@ -438,6 +438,7 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
       timedOut.completeError(error, StackTrace.current);
     });
     final operation = Future<T>.sync(() => run(session));
+    unawaited(operation.then<void>((_) {}, onError: (Object _, StackTrace __) {}));
     try {
       return await Future.any<T>([operation, timedOut.future]);
     } catch (error) {
@@ -568,7 +569,8 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
           card.querySelector(titleSelector);
       final title = (titleNode?.text ?? anchor.text).trim();
       if (title.isEmpty) continue;
-      final nid = int.parse(match.group(1)!);
+      final nid = int.tryParse(match.group(1)!);
+      if (nid == null) continue;
       dom.Element? image =
           card.querySelector('img.book-cover') ?? card.querySelector('img');
       if (image == null) {
@@ -678,13 +680,15 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
         final uri = _tryResolveSiteHref(href);
         if (uri == null || !_isSiteUri(uri)) continue;
         final foreign = RegExp(
-          r'^/novel/([1-9]\d*)/(\d+)\.html$',
+          r'^/novel/([1-9]\d*)/([1-9]\d*)\.html$',
         ).firstMatch(uri.path);
         if (foreign == null) continue;
-        if (int.parse(foreign.group(1)!) != nid) {
+        final bookNum = int.tryParse(foreign.group(1)!);
+        final cid = int.tryParse(foreign.group(2)!);
+        if (bookNum == null || cid == null) continue;
+        if (bookNum != nid) {
           throw const FormatException('目录章节不属于当前作品');
         }
-        final cid = int.parse(foreign.group(2)!);
         if (!seenChapterIds.add('$cid')) continue;
         final title = anchor.text.trim();
         if (title.isEmpty) throw const FormatException('目录章节名为空');
@@ -728,7 +732,9 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
   static int _parseBookId(String bookId) {
     final match = RegExp(r'^bili:([1-9]\d*)$').firstMatch(bookId);
     if (match == null) throw const FormatException('书籍编号无效');
-    return int.parse(match.group(1)!);
+    final parsed = int.tryParse(match.group(1)!);
+    if (parsed == null) throw const FormatException('书籍编号无效');
+    return parsed;
   }
 
   static String _bookId(int nid) => 'bili:$nid';
@@ -832,8 +838,11 @@ class BiliSiteSource implements BookSource, BookCommentsSource {
   }
 
   static Future<void> _cancelResponse(http.StreamedResponse response) async {
-    final subscription = response.stream.listen((_) {});
-    await subscription.cancel();
+    final subscription = response.stream.listen(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    await subscription.cancel().catchError((Object _) {});
   }
 }
 
@@ -877,7 +886,7 @@ class _SiteSession {
     late StreamSubscription<List<int>> subscription;
     void fail(Object error) {
       if (!completer.isCompleted) completer.completeError(error);
-      unawaited(subscription.cancel());
+      unawaited(subscription.cancel().catchError((Object _) {}));
     }
 
     subscription = stream.listen(
@@ -911,7 +920,7 @@ class _SiteSession {
       return await wait(completer.future, timeout, '哔哩轻小说页面读取超时');
     } finally {
       _cancelHandlers.remove(onCancel);
-      await subscription.cancel();
+      await subscription.cancel().catchError((Object _) {});
     }
   }
 

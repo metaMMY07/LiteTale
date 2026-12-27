@@ -784,5 +784,52 @@ void main() {
         );
       },
     );
+
+    test(
+      'skips overflowing book IDs on discover and zero/overflowing chapter IDs on catalog',
+      () async {
+        final source = _source(
+          client: MockClient((request) async {
+            if (request.url.path == '/') {
+              return _html('''
+                <div class="index_tpic_info">
+                  <a href="/novel/999999999999999999999.html">溢出书</a>
+                  <img src="/a.jpg">
+                </div>
+                <div class="index_tpic_info">
+                  <a href="/novel/2844.html">SeaBed</a>
+                  <img src="/b.jpg">
+                </div>
+              ''');
+            }
+            if (request.url.path == '/novel/2844.html') {
+              return _html(
+                '<div class="book-html-box"><h1 class="book-name">SeaBed</h1></div>',
+              );
+            }
+            return _html('''
+              <h1 class="book-title">SeaBed</h1>
+              <div id="volume-list">
+                <div class="volume">
+                  <h2 class="v-line">第一卷</h2>
+                  <a href="/novel/2844/vol_1.html">卷链</a>
+                  <ul class="chapter-list">
+                    <li><a href="/novel/2844/0.html">零号章</a></li>
+                    <li><a href="/novel/2844/999999999999999999999.html">溢出章</a></li>
+                    <li><a href="/novel/2844/101.html">第一章</a></li>
+                  </ul>
+                </div>
+              </div>
+            ''');
+          }),
+        );
+        final blocks = await source.discover();
+        expect(blocks.single.list.map((b) => b.aid), ['bili:2844']);
+        final detail = await source.detail('bili:2844');
+        expect(detail.volumes.single.chapters.map((c) => c.cid), [
+          'bili:2844:101',
+        ]);
+      },
+    );
   });
 }

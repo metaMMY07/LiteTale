@@ -471,4 +471,27 @@ void main() {
       await pending.timeout(const Duration(seconds: 1));
     },
   );
+
+  test(
+    'numeric retryAfter sets cooldown without TypeError and read after dispose fails cleanly',
+    () async {
+      final s = session(),
+          p =
+              Port()
+                ..response =
+                    (_) async => {
+                      'status': 429,
+                      'retryAfter': 240,
+                      'text': '',
+                    };
+      s.attach(p, 0);
+      await expectLater(s.read(target()), throwsA(isA<HuanmengApiException>()));
+      expect(
+        s.retryAt!.difference(DateTime.now()).inSeconds,
+        inInclusiveRange(235, 241),
+      );
+      s.dispose();
+      await expectLater(s.read(target(8)), throwsA(isA<HuanmengApiException>()));
+    },
+  );
 }

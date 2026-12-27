@@ -212,6 +212,25 @@ void main() {
     expect(await f.session.token(), 'recovered');
     expect(f.deletes, 0);
   });
+
+  test(
+    'oversized auth response throws shelfInvalidResponse and huge/non-finite JWT exp caches safely',
+    () async {
+      final big = MemorySession(
+        (_) async => http.Response('x' * (300 * 1024), 200),
+      );
+      await big.session.load();
+      await expectLater(big.session.token(), throwsA(same(shelfInvalidResponse)));
+
+      final payload = base64Url.encode(
+        utf8.encode(jsonEncode({'exp': 999999999999999999})),
+      );
+      final fakeJwt = 'h.$payload.s';
+      final hugeExp = MemorySession((_) async => access(fakeJwt));
+      await hugeExp.session.load();
+      expect(await hugeExp.session.token(), fakeJwt);
+    },
+  );
 }
 
 Future<http.Response> fPlaceholder(

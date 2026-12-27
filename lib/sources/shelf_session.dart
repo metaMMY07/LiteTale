@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,7 @@ class ShelfSession {
   static final instance = ShelfSession();
   static const _storage = FlutterSecureStorage();
   static const _key = 'litetale.lns.refresh';
+  static const _maxAuthResponseBytes = 256 * 1024;
   final http.Client Function() _createClient;
   final Future<String> Function() _deviceId;
   final Future<String?> Function() _readCredential;
@@ -165,13 +167,16 @@ class ShelfSession {
       final claims = jsonDecode(
         utf8.decode(base64Url.decode(base64Url.normalize(token.split('.')[1]))),
       );
-      if (claims is Map && claims['exp'] is num) {
-        final remaining =
-            DateTime.fromMillisecondsSinceEpoch(
-              (claims['exp'] as num).toInt() * 1000,
-            ).difference(DateTime.now()) -
-            const Duration(seconds: 30);
-        lifetime = Duration(seconds: remaining.inSeconds.clamp(0, 300));
+      if (claims is Map) {
+        final exp = claims['exp'];
+        if (exp is num && exp.isFinite) {
+          final remaining =
+              DateTime.fromMillisecondsSinceEpoch(
+                exp.toInt() * 1000,
+              ).difference(DateTime.now()) -
+              const Duration(seconds: 30);
+          lifetime = Duration(seconds: remaining.inSeconds.clamp(0, 300));
+        }
       }
     } catch (_) {
       /* Opaque tokens use a conservative short cache. */
@@ -244,24 +249,47 @@ class ShelfSession {
       }
       final remaining = requestTimeout - elapsed.elapsed;
       if (remaining <= Duration.zero) throw shelfTimeoutError;
-      final response = await client
-          .post(
-            Uri.parse('https://api.lightnovel.life$path'),
-            headers: {
+      final request =
+          http.Request('POST', Uri.parse('https://api.lightnovel.life$path'))
+            ..followRedirects = false
+            ..headers.addAll({
               'Content-Type': 'application/json',
               'User-Agent': 'LiteTale/0.1.17',
               'x-id': deviceId,
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(remaining);
+            })
+            ..body = jsonEncode(body);
+      final response = await client.send(request).timeout(remaining);
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        final sub = response.stream.listen(
+          (_) {},
+          onError: (Object _, StackTrace __) {},
+        );
+        unawaited(sub.cancel().catchError((Object _) {}));
         throw ShelfApiException.http(
           response.statusCode,
           refreshing: refreshing,
         );
       }
-      return jsonDecode(utf8.decode(response.bodyBytes));
+      if ((response.contentLength ?? 0) > _maxAuthResponseBytes) {
+        final sub = response.stream.listen(
+          (_) {},
+          onError: (Object _, StackTrace __) {},
+        );
+        unawaited(sub.cancel().catchError((Object _) {}));
+        throw shelfInvalidResponse;
+      }
+      final bodyRemaining = requestTimeout - elapsed.elapsed;
+      if (bodyRemaining <= Duration.zero) throw shelfTimeoutError;
+      final bytes = BytesBuilder(copy: false);
+      await (() async {
+        await for (final chunk in response.stream) {
+          if (bytes.length + chunk.length > _maxAuthResponseBytes) {
+            throw shelfInvalidResponse;
+          }
+          bytes.add(chunk);
+        }
+      })().timeout(bodyRemaining);
+      return jsonDecode(utf8.decode(bytes.takeBytes()));
     } on TimeoutException {
       throw shelfTimeoutError;
     } on http.ClientException {
