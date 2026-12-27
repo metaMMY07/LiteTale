@@ -445,7 +445,7 @@ async fn downloading_loop() -> Result<()> {
                 .count();
             let _ = novel_download::Entity::update_download_chapter_count(
                 &novel.novel_id,
-                success_chapter_count.try_into().unwrap(),
+                i32::try_from(success_chapter_count).unwrap_or(i32::MAX),
             )
             .await;
             let _ = novel_download::Entity::update_status(&novel.novel_id, 1).await;

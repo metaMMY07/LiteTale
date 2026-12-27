@@ -26,8 +26,11 @@ class NovelDownloadState {
 }
 
 class NovelDownloadCubit extends Cubit<NovelDownloadState> {
-  NovelDownloadCubit() : super(NovelDownloadState());
+  NovelDownloadCubit({Future<List<NovelDownload>> Function()? load})
+    : _load = load ?? allDownloads,
+      super(NovelDownloadState());
 
+  final Future<List<NovelDownload>> Function() _load;
   int _request = 0;
 
   Future<void> loadDownloads({bool keepVisible = false}) async {
@@ -38,7 +41,7 @@ class NovelDownloadCubit extends Cubit<NovelDownloadState> {
       emit(state.copyWith(isLoading: !refreshing));
     }
     try {
-      final downloads = await allDownloads();
+      final downloads = await _load();
       if (isClosed || request != _request) return;
       emit(state.copyWith(downloads: downloads, isLoading: false));
     } catch (e) {

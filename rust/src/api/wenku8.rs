@@ -8,7 +8,8 @@ use crate::{
     database::entities::{
         active::{
             novel_download, novel_download_chapter, novel_download_volume,
-            DOWNLOAD_STATUS_DELETING, DOWNLOAD_STATUS_NOT_DOWNLOAD,
+            DOWNLOAD_STATUS_DELETING, DOWNLOAD_STATUS_FAILED, DOWNLOAD_STATUS_NOT_DOWNLOAD,
+            DOWNLOAD_STATUS_SUCCESS,
         },
         CookieEntity, ReadingHistoryEntity, SignLogEntity,
     },
@@ -406,7 +407,13 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
                 if let Some(existing_chapter) =
                     novel_download_chapter::Entity::find_by_id(&chapter_id).await?
                 {
-                    // 如果章节已存在，跳过
+                    if should_reset_existing_chapter_status(existing_chapter.download_status) {
+                        novel_download_chapter::Entity::update_download_status(
+                            &chapter_id,
+                            DOWNLOAD_STATUS_NOT_DOWNLOAD,
+                        )
+                        .await?;
+                    }
                     continue;
                 }
 
@@ -439,7 +446,9 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
         let volume_id = volume.id.clone();
 
         // 检查卷是否已存在
-        if let Some(existing_volume) = novel_download_volume::Entity::find_by_id(&volume_id).await?
+        if novel_download_volume::Entity::find_by_id(&volume_id)
+            .await?
+            .is_some()
         {
             // 如果卷已存在，重置下载状态
             novel_download_volume::Entity::update_download_status(
@@ -463,69 +472,43 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
 
     // 3. 最后处理小说本体
     let novel_id = aid.clone();
+    let all_chapters = novel_download_chapter::Entity::find_by_novel_id(&aid).await?;
+    let chapter_statuses: Vec<i32> = all_chapters
+        .iter()
+        .map(|chapter| chapter.download_status)
+        .collect();
+    let (choose_chapter_count, download_chapter_count) =
+        compute_download_chapter_counts(&chapter_statuses);
+    let existing_novel = novel_download::Entity::find_by_novel_id(&novel_id).await?;
+    let cover_status =
+        preserved_cover_status(existing_novel.as_ref().map(|novel| novel.cover_download_status));
+    let novel_name = novel_detail.title.clone();
+    let cover_url = novel_detail.img_url.clone();
+    let author = novel_detail.author.clone();
+    let tags = novel_detail.tags.join(",");
+    let introduce = novel_detail.introduce.clone();
+    let trending = novel_detail.trending.clone();
+    let is_animated = novel_detail.is_animated;
+    let fin_update = novel_detail.fin_update.clone();
+    let status = novel_detail.status.clone();
 
-    // 检查小说是否已存在
-    if let Some(existing_novel) = novel_download::Entity::find_by_novel_id(&novel_id).await? {
-        // 如果小说已存在，更新信息并重置下载状态
-        let novel_name = novel_detail.title.clone();
-        let cover_url = novel_detail.img_url.clone();
-        let author = novel_detail.author.clone();
-        let tags = novel_detail.tags.join(",");
-        let introduce = novel_detail.introduce.clone();
-        let trending = novel_detail.trending.clone();
-        let is_animated = novel_detail.is_animated;
-        let fin_update = novel_detail.fin_update.clone();
-        let status = novel_detail.status.clone();
-        let choose_chapter_count = cid_list.len() as i32;
-
-        novel_download::Entity::upsert(
-            &novel_id,
-            &novel_name,
-            DOWNLOAD_STATUS_NOT_DOWNLOAD,
-            &cover_url,
-            DOWNLOAD_STATUS_NOT_DOWNLOAD,
-            &author,
-            &tags,
-            choose_chapter_count,
-            0, // 已下载章节数重置为0
-            &introduce,
-            &trending,
-            is_animated,
-            &fin_update,
-            &status,
-        )
-        .await?;
-    } else {
-        // 小说不存在，插入新小说
-        let novel_name = novel_detail.title.clone();
-        let cover_url = novel_detail.img_url.clone();
-        let author = novel_detail.author.clone();
-        let tags = novel_detail.tags.join(",");
-        let introduce = novel_detail.introduce.clone();
-        let trending = novel_detail.trending.clone();
-        let is_animated = novel_detail.is_animated;
-        let fin_update = novel_detail.fin_update.clone();
-        let status = novel_detail.status.clone();
-        let choose_chapter_count = cid_list.len() as i32;
-
-        novel_download::Entity::upsert(
-            &novel_id,
-            &novel_name,
-            DOWNLOAD_STATUS_NOT_DOWNLOAD,
-            &cover_url,
-            DOWNLOAD_STATUS_NOT_DOWNLOAD,
-            &author,
-            &tags,
-            choose_chapter_count,
-            0,
-            &introduce,
-            &trending,
-            is_animated,
-            &fin_update,
-            &status,
-        )
-        .await?;
-    }
+    novel_download::Entity::upsert(
+        &novel_id,
+        &novel_name,
+        DOWNLOAD_STATUS_NOT_DOWNLOAD,
+        &cover_url,
+        cover_status,
+        &author,
+        &tags,
+        choose_chapter_count,
+        download_chapter_count,
+        &introduce,
+        &trending,
+        is_animated,
+        &fin_update,
+        &status,
+    )
+    .await?;
 
     // 设置重启标志
     let mut restart_flag = RESTART_FLAG.lock().await;
@@ -537,7 +520,7 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
 pub async fn all_downloads() -> anyhow::Result<Vec<NovelDownload>> {
     let db = &*crate::database::ACTIVE_DB_CONNECT
         .get()
-        .unwrap()
+        .ok_or_else(|| anyhow::anyhow!("Active database is not initialized"))?
         .lock()
         .await;
     let downloads = novel_download::Entity::find_all_ordered_by_create_time(db).await?;
@@ -725,4 +708,79 @@ pub async fn reviews(aid: String, page_number: i32) -> Result<PageStatsReviews> 
         max_page: data.max_page,
         records: data.records,
     })
+}
+
+fn compute_download_chapter_counts(statuses: &[i32]) -> (i32, i32) {
+    let total = i32::try_from(statuses.len()).unwrap_or(i32::MAX);
+    let success = i32::try_from(
+        statuses
+            .iter()
+            .filter(|&&status| status == DOWNLOAD_STATUS_SUCCESS)
+            .count(),
+    )
+    .unwrap_or(i32::MAX);
+    (total, success)
+}
+
+fn should_reset_existing_chapter_status(status: i32) -> bool {
+    status == DOWNLOAD_STATUS_FAILED
+}
+
+fn preserved_cover_status(existing_status: Option<i32>) -> i32 {
+    if existing_status == Some(DOWNLOAD_STATUS_SUCCESS) {
+        DOWNLOAD_STATUS_SUCCESS
+    } else {
+        DOWNLOAD_STATUS_NOT_DOWNLOAD
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        compute_download_chapter_counts, preserved_cover_status,
+        should_reset_existing_chapter_status, DOWNLOAD_STATUS_FAILED,
+        DOWNLOAD_STATUS_NOT_DOWNLOAD, DOWNLOAD_STATUS_SUCCESS,
+    };
+
+    #[test]
+    fn compute_download_chapter_counts_tracks_total_and_succeeded() {
+        assert_eq!(compute_download_chapter_counts(&[]), (0, 0));
+        assert_eq!(
+            compute_download_chapter_counts(&[
+                DOWNLOAD_STATUS_SUCCESS,
+                DOWNLOAD_STATUS_NOT_DOWNLOAD,
+                DOWNLOAD_STATUS_FAILED,
+                DOWNLOAD_STATUS_SUCCESS,
+            ]),
+            (4, 2)
+        );
+    }
+
+    #[test]
+    fn should_reset_only_failed_chapters_for_retry() {
+        assert!(should_reset_existing_chapter_status(DOWNLOAD_STATUS_FAILED));
+        assert!(!should_reset_existing_chapter_status(
+            DOWNLOAD_STATUS_NOT_DOWNLOAD
+        ));
+        assert!(!should_reset_existing_chapter_status(
+            DOWNLOAD_STATUS_SUCCESS
+        ));
+    }
+
+    #[test]
+    fn preserved_cover_status_keeps_only_completed_covers() {
+        assert_eq!(
+            preserved_cover_status(Some(DOWNLOAD_STATUS_SUCCESS)),
+            DOWNLOAD_STATUS_SUCCESS
+        );
+        assert_eq!(
+            preserved_cover_status(Some(DOWNLOAD_STATUS_FAILED)),
+            DOWNLOAD_STATUS_NOT_DOWNLOAD
+        );
+        assert_eq!(
+            preserved_cover_status(Some(DOWNLOAD_STATUS_NOT_DOWNLOAD)),
+            DOWNLOAD_STATUS_NOT_DOWNLOAD
+        );
+        assert_eq!(preserved_cover_status(None), DOWNLOAD_STATUS_NOT_DOWNLOAD);
+    }
 }

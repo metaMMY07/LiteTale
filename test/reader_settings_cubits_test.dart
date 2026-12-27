@@ -7,8 +7,10 @@ import 'package:wild/cubits/font_settings_cubit.dart';
 import 'package:wild/pages/novel/auto_scroll_config_cubit.dart';
 import 'package:wild/pages/novel/bottom_bar_height_cubit.dart';
 import 'package:wild/pages/novel/font_size_cubit.dart';
+import 'package:wild/pages/novel/fullscreen_cubit.dart';
 import 'package:wild/pages/novel/left_padding_cubit.dart';
 import 'package:wild/pages/novel/line_height_cubit.dart';
+import 'package:wild/pages/novel/novel_download_cubit.dart';
 import 'package:wild/pages/novel/novel_download_info_cubit.dart';
 import 'package:wild/pages/novel/paragraph_spacing_cubit.dart';
 import 'package:wild/pages/novel/right_padding_cubit.dart';
@@ -277,5 +279,61 @@ void main() {
 
     await cubit.update((s) => s.copyWith(preventBack: true));
     expect(writes, 1);
+  });
+
+  test('FullscreenCubit ignores toggle after close', () async {
+    final cubit = FullscreenCubit();
+    cubit.toggle();
+    expect(cubit.state, isTrue);
+    await cubit.close();
+    cubit.toggle();
+    expect(cubit.state, isTrue);
+  });
+
+  test('NovelDownloadCubit discards stale loads, keeps visible on refresh error, and guards close', () async {
+    w8.NovelDownload item(String id, String name) => w8.NovelDownload(
+      novelId: id,
+      novelName: name,
+      downloadStatus: 1,
+      coverUrl: '',
+      coverDownloadStatus: 1,
+      author: '作者',
+      tags: '',
+      chooseChapterCount: 1,
+      downloadChapterCount: 1,
+      createTime: 0,
+      downloadTime: 0,
+      introduce: '',
+      trending: '',
+      isAnimated: false,
+      finUpdate: '',
+      status: '',
+    );
+
+    final firstGate = Completer<List<w8.NovelDownload>>();
+    var call = 0;
+    final cubit = NovelDownloadCubit(
+      load: () {
+        call++;
+        if (call == 1) return firstGate.future;
+        if (call == 2) return Future.value([item('2', '新书')]);
+        if (call == 3) return Future.error(StateError('offline'));
+        return Future.value([item('3', '关闭后')]);
+      },
+    );
+
+    final stale = cubit.loadDownloads();
+    await cubit.loadDownloads();
+    firstGate.complete([item('1', '旧书')]);
+    await stale;
+    expect(cubit.state.downloads.map((d) => d.novelId), ['2']);
+
+    await cubit.loadDownloads(keepVisible: true);
+    expect(cubit.state.downloads.map((d) => d.novelId), ['2']);
+    expect(cubit.state.error, isNull);
+
+    await cubit.close();
+    await cubit.loadDownloads();
+    expect(cubit.isClosed, isTrue);
   });
 }

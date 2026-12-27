@@ -4,6 +4,6 @@ class FullscreenCubit extends Cubit<bool> {
   FullscreenCubit() : super(false);
 
   void toggle() {
-    emit(!state);
+    if (!isClosed) emit(!state);
   }
 } 

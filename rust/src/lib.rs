@@ -100,15 +100,11 @@ pub async fn init(root: String) -> Result<()> {
     // 创建图片缓存目录
     let image_cache_dir = Path::new(&root).join("image_cache");
     std::fs::create_dir_all(&image_cache_dir)?;
-    IMAGE_CACHE_DIR
-        .set(image_cache_dir.to_str().unwrap().to_string())
-        .unwrap();
+    let _ = IMAGE_CACHE_DIR.set(image_cache_dir.to_string_lossy().into_owned());
     // 创建下载目录
     let download_folder = Path::new(&root).join("download");
     std::fs::create_dir_all(&download_folder)?;
-    DOWNLOAD_FOLDER
-        .set(download_folder.to_str().unwrap().to_string())
-        .unwrap();
+    let _ = DOWNLOAD_FOLDER.set(download_folder.to_string_lossy().into_owned());
 
     // 清理过期的图片缓存
     cleanup_image_cache().await?;
