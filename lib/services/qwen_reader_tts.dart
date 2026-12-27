@@ -35,9 +35,9 @@ class QwenTtsSettings {
   static bool acceptsApiKey(String apiKey) => _keyFormat.hasMatch(apiKey);
 
   static Future<QwenTtsSettings?> load() async {
-    final saved = await _storage.read(key: _key);
-    if (saved == null) return null;
     try {
+      final saved = await _storage.read(key: _key);
+      if (saved == null) return null;
       if (jsonDecode(saved) case {
         'region': final String name,
         'apiKey': final String apiKey,
@@ -48,6 +48,8 @@ class QwenTtsSettings {
         }
       }
     } on FormatException {
+      return null;
+    } on PlatformException {
       return null;
     }
     return null;
@@ -136,16 +138,19 @@ class QwenReaderTts {
       case 200:
         break;
       case 401 || 403:
+        _cancelStream(response.stream);
         throw PlatformException(
           code: 'tts_qwen_auth',
           message: '千问鉴权失败，请检查百炼 API Key 和地域',
         );
       case 429:
+        _cancelStream(response.stream);
         throw PlatformException(
           code: 'tts_qwen_limit',
           message: '千问请求受限，请检查百炼额度或稍后重试',
         );
       default:
+        _cancelStream(response.stream);
         throw const FormatException('Qwen synthesis failed');
     }
     final envelope = jsonDecode(
@@ -157,6 +162,8 @@ class QwenReaderTts {
       if (uri == null ||
           !const {'http', 'https'}.contains(uri.scheme) ||
           !uri.host.endsWith('.aliyuncs.com') ||
+          uri.host.length <= '.aliyuncs.com'.length ||
+          uri.host.startsWith('.') ||
           uri.userInfo.isNotEmpty ||
           uri.hasPort) {
         throw const FormatException('Invalid Qwen audio URL');
@@ -168,6 +175,7 @@ class QwenReaderTts {
           ..followRedirects = false,
       );
       if (audio.statusCode != 200) {
+        _cancelStream(audio.stream);
         throw const FormatException('Qwen audio download failed');
       }
       final bytes = await _readBytes(audio, _maxWavBytes, request);
@@ -180,6 +188,14 @@ class QwenReaderTts {
     throw const FormatException('Invalid Qwen audio');
   }
 
+  static void _cancelStream(http.ByteStream stream) {
+    final subscription = stream.listen(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    unawaited(subscription.cancel().catchError((Object _) {}));
+  }
+
   static Future<Uint8List> _readBytes(
     http.StreamedResponse response,
     int limit,
@@ -187,6 +203,7 @@ class QwenReaderTts {
   ) async {
     request.check();
     if ((response.contentLength ?? 0) > limit) {
+      _cancelStream(response.stream);
       throw const FormatException('Qwen response exceeds limit');
     }
     final bytes = BytesBuilder(copy: false);

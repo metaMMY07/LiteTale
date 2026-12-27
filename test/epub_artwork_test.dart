@@ -405,4 +405,48 @@ void main() {
       expect(dupResult.chapters.single.document?.blocks.single.artworkUrl, url);
     },
   );
+
+  testWidgets(
+    'paginateReaderDocument preserves offsets across empty blocks, honors breakAfter, and guards viewport',
+    (tester) async {
+      final doc = ReaderDocument([
+        ReaderBlock(runs: const [ReaderRun('第一段')]),
+        ReaderBlock(
+          runs: const [],
+          style: const ReaderBlockStyle(breakAfter: true),
+        ),
+        ReaderBlock(runs: const [ReaderRun('第二段')]),
+      ]);
+      final pages = paginateReaderDocument(
+        document: doc,
+        width: 300,
+        height: 500,
+        style: const TextStyle(),
+        textScaler: TextScaler.noScaling,
+        paragraphSpacing: 10,
+      );
+      expect(pages, hasLength(2));
+      expect(pages.last.textStart, doc.content.indexOf('第二段'));
+      expect(pages.last.fragments!.single.sourceOffset, pages.last.textStart);
+
+      for (final (w, h) in [
+        (0.0, 500.0),
+        (300.0, -1.0),
+        (double.nan, 500.0),
+        (300.0, double.infinity),
+      ]) {
+        expect(
+          () => paginateReaderDocument(
+            document: doc,
+            width: w,
+            height: h,
+            style: const TextStyle(fontSize: 16),
+            textScaler: TextScaler.noScaling,
+            paragraphSpacing: 10,
+          ),
+          throwsArgumentError,
+        );
+      }
+    },
+  );
 }

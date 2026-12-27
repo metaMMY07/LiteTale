@@ -585,6 +585,142 @@ void main() {
     }),
   );
 
+  test(
+    'Qwen cancels streams on 401/oversized responses and rejects bare .aliyuncs.com',
+    () async {
+      final stream401 = _CancellingStream();
+      final qwen401 = QwenReaderTts(
+        loadSettings:
+            () async => const QwenTtsSettings(
+              region: QwenTtsRegion.beijing,
+              apiKey: 'sk-test',
+            ),
+        createClient:
+            () => MockClient.streaming(
+              (_, __) async => http.StreamedResponse(stream401, 401),
+            ),
+      );
+      await expectLater(
+        qwen401.synthesize('Chelsie', '测试', ReadRequest()),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'tts_qwen_auth',
+          ),
+        ),
+      );
+      expect(stream401.cancelled, isTrue);
+
+      final streamLarge = _CancellingStream();
+      final qwenLarge = QwenReaderTts(
+        loadSettings:
+            () async => const QwenTtsSettings(
+              region: QwenTtsRegion.beijing,
+              apiKey: 'sk-test',
+            ),
+        createClient:
+            () => MockClient.streaming(
+              (_, __) async => http.StreamedResponse(
+                streamLarge,
+                200,
+                contentLength: 1024 * 1024,
+              ),
+            ),
+      );
+      await expectLater(
+        qwenLarge.synthesize('Chelsie', '测试', ReadRequest()),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(streamLarge.cancelled, isTrue);
+
+      var getCalls = 0;
+      final qwenBadHost = QwenReaderTts(
+        loadSettings:
+            () async => const QwenTtsSettings(
+              region: QwenTtsRegion.beijing,
+              apiKey: 'sk-test',
+            ),
+        createClient:
+            () => MockClient((request) async {
+              if (request.method == 'GET') getCalls++;
+              return http.Response(
+                jsonEncode({
+                  'output': {
+                    'audio': {'url': 'https://.aliyuncs.com/clip.wav'},
+                  },
+                }),
+                200,
+              );
+            }),
+      );
+      await expectLater(
+        qwenBadHost.synthesize('Chelsie', '测试', ReadRequest()),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(getCalls, 0);
+    },
+  );
+
+  test(
+    'OnlineReaderSpeech normalizes rates, survives throwing dispose, and guards invalid saved voices/rates',
+    () async {
+      addTearDown(() => FlutterSecureStorage.setMockInitialValues({}));
+      for (final badVoice in [
+        {'source': 'online', 'id': 'zh-CN-Test', 'name': '   ', 'language': 'zh-CN'},
+        {'source': 'online', 'id': 'zh-CN-Test', 'name': 'Test', 'language': ''},
+      ]) {
+        FlutterSecureStorage.setMockInitialValues({
+          'litetale.listening.voice.v1': jsonEncode({'voice': badVoice}),
+        });
+        expect(await ListeningVoice.load(), same(ListeningVoice.xiaoxiao));
+      }
+
+      final directory = await Directory.systemTemp.createTemp(
+        'litetale-tts-rate-',
+      );
+      final player = _AudioPlayer()..disposeError = StateError('boom');
+      final engine = OnlineReaderSpeech(
+        createPlayer: () => player,
+        temporaryDirectory: () async => directory,
+        synthesize:
+            (_, __, ___) async => EdgeTtsSynthesisResult(
+              audioBytes: Uint8List.fromList([1, 2, 3]),
+              metadata: const [],
+              requestId: 'rate',
+            ),
+      );
+      final eventsClosed = Completer<void>();
+      engine.events.listen((_) {}, onDone: eventsClosed.complete);
+      addTearDown(() async {
+        if (await directory.exists()) await directory.delete();
+      });
+
+      await engine.speak('u1', '测试文本', double.nan, null);
+      expect(player.speeds.last, 1.0);
+      await engine.setPlaybackRate('u1', -1);
+      expect(player.speeds.last, 0.25);
+      await engine.setPlaybackRate('u1', 0);
+      expect(player.speeds.last, 0.25);
+      await engine.setPlaybackRate('u1', 10);
+      expect(player.speeds.last, 4.0);
+      await engine.dispose();
+      await eventsClosed.future.timeout(const Duration(seconds: 2));
+
+      final speechEngine = _SpeechEngine();
+      final controller = ReaderSpeechController(engine: speechEngine);
+      addTearDown(() {
+        controller.dispose();
+        return speechEngine.close();
+      });
+      final initialRate = controller.rate;
+      for (final bad in [double.nan, double.infinity, 0.0, -1.0]) {
+        controller.setRate(bad);
+        expect(controller.rate, initialRate);
+      }
+    },
+  );
+
   testWidgets(
     'listening controls reserve their viewport and use the platform scrubber',
     (tester) async {
@@ -1205,6 +1341,8 @@ class _AudioPlayer extends Fake implements AudioPlayer {
   Completer<void>? _completion;
   int playCount = 0;
   final loadedPaths = <String>[];
+  final speeds = <double>[];
+  Object? disposeError;
   Stream<int> get plays => _plays.stream;
 
   @override
@@ -1265,11 +1403,46 @@ class _AudioPlayer extends Fake implements AudioPlayer {
   Future<void> stop() => pause();
 
   @override
-  Future<void> setSpeed(double speed) async {}
+  Future<void> setSpeed(double speed) async {
+    speeds.add(speed);
+  }
 
   @override
   Future<void> dispose() async {
     await _states.close();
     await _plays.close();
+    if (disposeError != null) throw disposeError!;
   }
+}
+
+class _CancellingStream extends Stream<List<int>> {
+  bool cancelled = false;
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => _CancellingSubscription(() => cancelled = true);
+}
+
+class _CancellingSubscription implements StreamSubscription<List<int>> {
+  _CancellingSubscription(this._onCancel);
+  final void Function() _onCancel;
+  @override
+  Future<void> cancel() async => _onCancel();
+  @override
+  void onData(void Function(List<int> data)? handleData) {}
+  @override
+  void onError(Function? handleError) {}
+  @override
+  void onDone(void Function()? handleDone) {}
+  @override
+  void pause([Future<void>? resumeSignal]) {}
+  @override
+  void resume() {}
+  @override
+  bool get isPaused => false;
+  @override
+  Future<E> asFuture<E>([E? futureValue]) => Completer<E>().future;
 }

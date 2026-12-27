@@ -12,6 +12,10 @@ List<ReaderPage> paginateReaderDocument({
   required TextScaler textScaler,
   required double paragraphSpacing,
 }) {
+  if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) {
+    throw ArgumentError('阅读区域过小，请减小字号或页边距');
+  }
+  final fontSize = style.fontSize ?? 16.0;
   final pages = <ReaderPage>[];
   final fragments = <ReaderFragment>[];
   var usedHeight = 0.0;
@@ -54,7 +58,11 @@ List<ReaderPage> paginateReaderDocument({
       continue;
     }
     final text = block.text;
-    if (text.isEmpty) continue;
+    if (text.isEmpty) {
+      offset += 1;
+      if (block.style.breakAfter) flush();
+      continue;
+    }
     var start = 0;
     var tableAsText = false;
     if (block.cells.isNotEmpty) {
@@ -70,15 +78,18 @@ List<ReaderPage> paginateReaderDocument({
         width: width,
         textScaler: textScaler,
       );
-      tableAsText = row.height > height;
-      row.dispose();
+      try {
+        tableAsText = row.height > height;
+      } finally {
+        row.dispose();
+      }
     }
     while (start < text.length) {
       final first = start == 0;
       final top =
           first
               ? block.style.marginTop
-                  .resolve(style.fontSize!, referenceWidth: width)
+                  .resolve(fontSize, referenceWidth: width)
                   .clamp(0.0, height * .4)
               : 0.0;
       final gap = first ? math.max(pendingBottom, top) : 0.0;
@@ -108,7 +119,7 @@ List<ReaderPage> paginateReaderDocument({
           pendingBottom =
               block.style.hasMargins
                   ? block.style.marginBottom
-                      .resolve(style.fontSize!, referenceWidth: width)
+                      .resolve(fontSize, referenceWidth: width)
                       .clamp(0.0, height * .4)
                   : paragraphSpacing;
           start = text.length;

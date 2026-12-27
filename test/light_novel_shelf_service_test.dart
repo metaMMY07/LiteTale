@@ -250,4 +250,29 @@ void main() {
       await expectLater(badShape.detail('lns:1'), throwsFormatException);
     },
   );
+
+  test('rejects non-positive IDs and invalid cover URLs', () {
+    for (final item in [
+      {'Id': 0, 'Title': '示例', 'Cover': 'https://example.com/a.jpg'},
+      {'Id': -3, 'Title': '示例', 'Cover': 'https://example.com/a.jpg'},
+      {'Id': 1, 'Title': '示例', 'Cover': 'javascript:alert(1)'},
+      {'Id': 1, 'Title': '示例', 'Cover': 'ftp://example.com/a.jpg'},
+      {
+        'Id': 1,
+        'Title': '示例',
+        'Cover': 'https://user:pass@example.com/a.jpg',
+      },
+      {'Id': 1, 'Title': '示例', 'Cover': '/relative.jpg'},
+    ]) {
+      expect(
+        () => decodeLightNovelShelfLatestBooks({
+          'success': true,
+          'response': {
+            'data': [item],
+          },
+        }),
+        throwsFormatException,
+      );
+    }
+  });
 }

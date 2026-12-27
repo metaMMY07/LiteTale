@@ -201,7 +201,7 @@ class ReaderSpeechController extends ChangeNotifier {
   }
 
   void setRate(double value) {
-    if (_disposed || rate == value) return;
+    if (_disposed || !value.isFinite || value <= 0 || rate == value) return;
     final id = _utterance;
     final engine = _engine;
     if (id != null && engine is ReaderSpeechLiveRate) {

@@ -207,6 +207,7 @@ class LightNovelShelfService {
           }, onError: (Object _, StackTrace __) {}),
         );
         socket = await connection;
+        scope?.check();
         if (expired) throw shelfTimeoutError;
         records = StreamIterator(_records(socket!));
         socket!.add(
@@ -360,7 +361,7 @@ List<LightNovelShelfBook> decodeLightNovelShelfLatestBooks(Object? result) {
         final id = _asInt(raw['Id'] ?? raw['id']);
         final title = _cleanText(raw['Title'] ?? raw['title']);
         final cover = _cleanText(raw['Cover'] ?? raw['cover']);
-        if (id == null || title.isEmpty || cover.isEmpty) {
+        if (id == null || id <= 0 || title.isEmpty || !_isValidCoverUrl(cover)) {
           throw const FormatException(
             'LightNovelShelf book item is incomplete',
           );
@@ -399,4 +400,13 @@ String _cleanText(Object? value) {
 String _categoryName(Object? value) {
   if (value is Map) return _cleanText(value['Name'] ?? value['name']);
   return _cleanText(value);
+}
+
+bool _isValidCoverUrl(String value) {
+  if (value.isEmpty) return false;
+  final uri = Uri.tryParse(value);
+  return uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty;
 }

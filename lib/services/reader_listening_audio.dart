@@ -69,11 +69,15 @@ class ListeningVoice {
               'Yunxi · zh-CN · 男声',
             );
           }
-          return ListeningVoice(
-            id,
-            voice['name'] as String,
-            language: voice['language'] as String,
-          );
+          final name = voice['name'];
+          final language = voice['language'];
+          if (name is! String ||
+              name.trim().isEmpty ||
+              language is! String ||
+              language.trim().isEmpty) {
+            return xiaoxiao;
+          }
+          return ListeningVoice(id, name, language: language);
         }
       }
     } catch (_) {
@@ -279,16 +283,25 @@ class OnlineReaderSpeech
     return next;
   }
 
+  static double _normalizeRate(double rate) =>
+      rate.isFinite ? rate.clamp(0.25, 4.0).toDouble() : 1.0;
+
+  static void _cancelSub(StreamSubscription<Object?>? subscription) {
+    if (subscription != null) {
+      unawaited(subscription.cancel().catchError((Object _) {}));
+    }
+  }
+
   @override
   Future<void> speak(String id, String text, double rate, String? voice) async {
     if (_closed) return;
     _id = id;
-    _rate = rate;
+    _rate = _normalizeRate(rate);
     _paused = _loaded = false;
     final key = _key(text, voice);
     _cancelRequests(except: key);
     final clip = await _audio(key);
-    if (id != _id) return;
+    if (_closed || id != _id) return;
     final directory = await _temporaryDirectory();
     if (_closed || id != _id) return;
     final file = File(
@@ -323,7 +336,7 @@ class OnlineReaderSpeech
     List<_WordOffset> offsets,
     int textLength,
   ) {
-    unawaited(_position?.cancel());
+    _cancelSub(_position);
     var next = 0;
     var previous = -1;
     _position = player.positionStream.listen((position) {
@@ -390,8 +403,8 @@ class OnlineReaderSpeech
 
   void _stopObservingPlayback() {
     _playRevision++;
-    unawaited(_playerState?.cancel());
-    unawaited(_playerError?.cancel());
+    _cancelSub(_playerState);
+    _cancelSub(_playerError);
     _playerState = null;
     _playerError = null;
   }
@@ -428,7 +441,7 @@ class OnlineReaderSpeech
   @override
   Future<void> setPlaybackRate(String id, double rate) async {
     if (id != _id) return;
-    _rate = rate;
+    _rate = _normalizeRate(rate);
     await _command(() async {
       if (id == _id && _loaded) await _player?.setSpeed(_rate);
     });
@@ -440,7 +453,7 @@ class OnlineReaderSpeech
     _id = null;
     _loaded = false;
     _stopObservingPlayback();
-    unawaited(_position?.cancel());
+    _cancelSub(_position);
     _position = null;
     _cancelRequests();
     await _command(() async {
@@ -459,9 +472,15 @@ class OnlineReaderSpeech
       _cancelRequests();
     }
     await _commands;
-    await _player?.dispose();
-    _ready.clear();
-    await _events.close();
+    final player = _player;
+    _player = null;
+    try {
+      await player?.dispose();
+    } catch (_) {
+    } finally {
+      _ready.clear();
+      await _events.close();
+    }
   }
 
   static Future<void> _delete(File? file) async {
