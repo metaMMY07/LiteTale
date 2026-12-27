@@ -71,11 +71,14 @@ class ScopedRuleSourceTransport implements RuleSourceTransport {
       if (verified != null) {
         request.headers.set(HttpHeaders.userAgentHeader, verified.userAgent);
         final cookies = <String, String>{
-          if (cookiesEnabled)
-            for (final cookie in _matchingCookies(uri))
-              cookie.name: cookie.value,
           for (final cookie in verified.cookies) cookie.name: cookie.value,
         };
+        if (cookiesEnabled) {
+          // Verified values win. Local matches are ordered longest path first.
+          for (final cookie in _matchingCookies(uri)) {
+            cookies.putIfAbsent(cookie.name, () => cookie.value);
+          }
+        }
         if (cookies.isNotEmpty) {
           request.headers.set(
             HttpHeaders.cookieHeader,

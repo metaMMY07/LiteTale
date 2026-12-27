@@ -199,6 +199,8 @@ void main() {
         if (request.uri.path == '/' && seen.length == 1) {
           request.response.cookies.addAll([
             Cookie('root', 'ok'),
+            Cookie('root', 'specific')..path = '/verified',
+            Cookie('auth', 'local')..path = '/',
             Cookie('short', 'stale')
               ..path = '/'
               ..expires = DateTime.now().add(const Duration(milliseconds: 50)),
@@ -266,7 +268,7 @@ void main() {
         timeout: const Duration(seconds: 2),
         maxBytes: 1024,
       );
-      expect(seen['/verified'], {'root': 'ok', 'auth': 'live'});
+      expect(seen['/verified'], {'root': 'specific', 'auth': 'live'});
     },
   );
 }
