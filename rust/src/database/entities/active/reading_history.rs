@@ -331,6 +331,55 @@ impl Entity {
         Ok(record)
     }
 
+    pub(crate) async fn upsert_in_db(
+        db: &impl ConnectionTrait,
+        novel_id: &str,
+        novel_name: &str,
+        volume_id: &str,
+        volume_name: &str,
+        chapter_id: &str,
+        chapter_title: &str,
+        progress: i32,
+        progress_page: i32,
+        cover: &str,
+        author: &str,
+        last_read_at: i64,
+    ) -> crate::Result<()> {
+        let model = ActiveModel {
+            novel_id: Set(novel_id.to_string()),
+            novel_name: Set(novel_name.to_string()),
+            volume_id: Set(volume_id.to_string()),
+            volume_name: Set(volume_name.to_string()),
+            chapter_id: Set(chapter_id.to_string()),
+            chapter_title: Set(chapter_title.to_string()),
+            last_read_at: Set(last_read_at),
+            progress: Set(progress),
+            progress_page: Set(progress_page),
+            cover: Set(cover.to_string()),
+            author: Set(author.to_string()),
+        };
+        Entity::insert(model)
+            .on_conflict(
+                sea_orm::sea_query::OnConflict::column(Column::NovelId)
+                    .update_columns([
+                        Column::NovelName,
+                        Column::VolumeId,
+                        Column::VolumeName,
+                        Column::ChapterId,
+                        Column::ChapterTitle,
+                        Column::LastReadAt,
+                        Column::Progress,
+                        Column::ProgressPage,
+                        Column::Cover,
+                        Column::Author,
+                    ])
+                    .to_owned(),
+            )
+            .exec(db)
+            .await?;
+        Ok(())
+    }
+
     pub async fn upsert(
         novel_id: &str,
         novel_name: &str,
@@ -345,27 +394,21 @@ impl Entity {
     ) -> crate::Result<()> {
         let db = super::get_connect().await;
         let time = chrono::Local::now().timestamp_millis();
-        let model = ActiveModel {
-            novel_id: Set(novel_id.to_string()),
-            novel_name: Set(novel_name.to_string()),
-            volume_id: Set(volume_id.to_string()),
-            volume_name: Set(volume_name.to_string()),
-            chapter_id: Set(chapter_id.to_string()),
-            chapter_title: Set(chapter_title.to_string()),
-            last_read_at: Set(time),
-            progress: Set(progress),
-            progress_page: Set(progress_page),
-            cover: Set(cover.to_string()),
-            author: Set(author.to_string()),
-        };
-        if let Some(_existing_record) = Entity::find_by_id(novel_id).one(db.deref()).await? {
-            // 如果记录已存在，则更新
-            model.update(db.deref()).await?;
-        } else {
-            // 如果记录不存在，则插入
-            model.insert(db.deref()).await?;
-        }
-        Ok(())
+        Self::upsert_in_db(
+            db.deref(),
+            novel_id,
+            novel_name,
+            volume_id,
+            volume_name,
+            chapter_id,
+            chapter_title,
+            progress,
+            progress_page,
+            cover,
+            author,
+            time,
+        )
+        .await
     }
 
     /// 删除100条以后的阅读历史记录
@@ -426,5 +469,31 @@ mod tests {
         assert_eq!(sanitize_page_bounds(10, -5), None);
         assert_eq!(sanitize_page_bounds(-3, 20), Some((0, 20)));
         assert_eq!(sanitize_page_bounds(5, 25), Some((5, 25)));
+    }
+
+    #[tokio::test]
+    async fn upsert_in_db_inserts_and_updates_without_duplicating_rows() {
+        use super::Entity;
+        use sea_orm::{ConnectionTrait, Database, EntityTrait, Schema};
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        let schema = Schema::new(db.get_database_backend());
+        let stmt = db
+            .get_database_backend()
+            .build(&schema.create_table_from_entity(Entity));
+        db.execute(stmt).await.unwrap();
+
+        Entity::upsert_in_db(&db, "1", "书名", "v1", "第一卷", "c1", "第一章", 0, 1, "a.jpg", "作者", 100)
+            .await
+            .unwrap();
+        Entity::upsert_in_db(&db, "1", "书名", "v1", "第一卷", "c2", "第二章", 1, 5, "b.jpg", "作者", 200)
+            .await
+            .unwrap();
+
+        let rows = Entity::find().all(&db).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].chapter_id, "c2");
+        assert_eq!(rows[0].progress_page, 5);
+        assert_eq!(rows[0].last_read_at, 200);
+        assert_eq!(rows[0].cover, "b.jpg");
     }
 }

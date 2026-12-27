@@ -1,6 +1,6 @@
 use super::get_connect;
 use sea_orm::entity::prelude::*;
-use sea_orm::{ActiveValue::Set, IntoActiveModel, QueryOrder, QuerySelect};
+use sea_orm::{ActiveValue::Set, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
 
@@ -65,34 +65,34 @@ impl Entity {
         Ok(())
     }
 
+    pub(crate) async fn save_or_update_in_db(
+        db: &impl ConnectionTrait,
+        search_type: String,
+        search_key: String,
+        now: i64,
+    ) -> crate::Result<()> {
+        let model = ActiveModel {
+            search_type: Set(search_type),
+            search_key: Set(search_key),
+            search_time: Set(now),
+        };
+        Entity::insert(model)
+            .on_conflict(
+                sea_orm::sea_query::OnConflict::columns([Column::SearchType, Column::SearchKey])
+                    .update_column(Column::SearchTime)
+                    .to_owned(),
+            )
+            .exec(db)
+            .await?;
+
+        Ok(())
+    }
+
     /// 保存或更新搜索记录
     pub async fn save_or_update(search_type: String, search_key: String) -> crate::Result<()> {
         let db = get_connect().await;
         let now = chrono::Utc::now().timestamp();
-
-        // 检查记录是否存在
-        let exists = Entity::find()
-            .filter(Column::SearchType.eq(search_type.as_str()))
-            .filter(Column::SearchKey.eq(search_key.as_str()))
-            .one(db.deref())
-            .await?;
-
-        if let Some(exists) = exists {
-            // 更新已存在的记录
-            let mut model = exists.into_active_model();
-            model.search_time = Set(now);
-            model.update(db.deref()).await?;
-        } else {
-            // 插入新记录
-            let model = ActiveModel {
-                search_type: Set(search_type),
-                search_key: Set(search_key),
-                search_time: Set(now),
-            };
-            model.insert(db.deref()).await?;
-        }
-
-        Ok(())
+        Self::save_or_update_in_db(db.deref(), search_type, search_key, now).await
     }
 }
 
@@ -182,3 +182,30 @@ pub(super) mod migrations {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelatedEntity)]
 pub enum RelatedEntity {}
+
+#[cfg(test)]
+mod tests {
+    use super::Entity;
+    use sea_orm::{ConnectionTrait, Database, EntityTrait, Schema};
+
+    #[tokio::test]
+    async fn save_or_update_in_db_upserts_without_duplicating_rows() {
+        let db = Database::connect("sqlite::memory:").await.unwrap();
+        let schema = Schema::new(db.get_database_backend());
+        let stmt = db
+            .get_database_backend()
+            .build(&schema.create_table_from_entity(Entity));
+        db.execute(stmt).await.unwrap();
+
+        Entity::save_or_update_in_db(&db, "articlename".to_string(), "魔法".to_string(), 100)
+            .await
+            .unwrap();
+        Entity::save_or_update_in_db(&db, "articlename".to_string(), "魔法".to_string(), 250)
+            .await
+            .unwrap();
+
+        let rows = Entity::find().all(&db).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].search_time, 250);
+    }
+}

@@ -127,13 +127,8 @@ impl Entity {
 
     /// 更新章节下载状态
     pub async fn update_download_status(id: &str, download_status: i32) -> Result<(), DbErr> {
-        let model = ActiveModel {
-            id: Set(id.to_string()),
-            download_status: Set(download_status),
-            ..Default::default()
-        };
-
-        Entity::update(model)
+        Entity::update_many()
+            .col_expr(Column::DownloadStatus, Expr::value(download_status))
             .filter(Column::Id.eq(id))
             .exec(get_connect().await.deref())
             .await?;

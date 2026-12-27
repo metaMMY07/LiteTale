@@ -136,14 +136,9 @@ impl Entity {
 
     pub async fn update_download_status(novel_id: &str, download_status: i32) -> Result<(), DbErr> {
         let now = chrono::Utc::now().timestamp();
-        let model = ActiveModel {
-            novel_id: Set(novel_id.to_string()),
-            download_status: Set(download_status),
-            download_time: Set(now),
-            ..Default::default()
-        };
-
-        Entity::update(model)
+        Entity::update_many()
+            .col_expr(Column::DownloadStatus, Expr::value(download_status))
+            .col_expr(Column::DownloadTime, Expr::value(now))
             .filter(Column::NovelId.eq(novel_id))
             .exec(get_connect().await.deref())
             .await?;
@@ -155,13 +150,11 @@ impl Entity {
         novel_id: &str,
         cover_download_status: i32,
     ) -> Result<(), DbErr> {
-        let model = ActiveModel {
-            novel_id: Set(novel_id.to_string()),
-            cover_download_status: Set(cover_download_status),
-            ..Default::default()
-        };
-
-        Entity::update(model)
+        Entity::update_many()
+            .col_expr(
+                Column::CoverDownloadStatus,
+                Expr::value(cover_download_status),
+            )
             .filter(Column::NovelId.eq(novel_id))
             .exec(get_connect().await.deref())
             .await?;
@@ -198,6 +191,8 @@ impl Entity {
     pub async fn find_first_deleting() -> Result<Option<Model>, DbErr> {
         Entity::find()
             .filter(Column::DownloadStatus.eq(3))
+            .order_by_asc(Column::CreateTime)
+            .order_by_asc(Column::NovelId)
             .one(get_connect().await.deref())
             .await
     }
@@ -205,6 +200,8 @@ impl Entity {
     pub async fn find_first_not_started() -> Result<Option<Model>, DbErr> {
         Entity::find()
             .filter(Column::DownloadStatus.eq(0))
+            .order_by_asc(Column::CreateTime)
+            .order_by_asc(Column::NovelId)
             .one(get_connect().await.deref())
             .await
     }
@@ -225,12 +222,11 @@ impl Entity {
         novel_id: &str,
         download_chapter_count: i32,
     ) -> Result<(), DbErr> {
-        let model = ActiveModel {
-            novel_id: Set(novel_id.to_string()),
-            download_chapter_count: Set(download_chapter_count),
-            ..Default::default()
-        };
-        Entity::update(model)
+        Entity::update_many()
+            .col_expr(
+                Column::DownloadChapterCount,
+                Expr::value(download_chapter_count),
+            )
             .filter(Column::NovelId.eq(novel_id))
             .exec(get_connect().await.deref())
             .await?;

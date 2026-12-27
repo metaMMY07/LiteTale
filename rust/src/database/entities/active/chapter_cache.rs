@@ -1,10 +1,7 @@
 use crate::database;
 use sea_orm::{prelude::*, IntoActiveModel};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::ops::Deref;
-use std::sync::Arc;
-use tokio::sync::Mutex;
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "chapter_cache")]
@@ -21,12 +18,6 @@ pub struct Model {
 pub enum Relation {}
 
 impl ActiveModelBehavior for ActiveModel {}
-
-// 章节下载锁
-lazy_static::lazy_static! {
-    static ref CHAPTER_LOCKS: Arc<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> =
-        Arc::new(Mutex::new(HashMap::new()));
-}
 
 pub(super) mod migrations {
     pub(crate) mod m000001_create_table_chapter_cache {

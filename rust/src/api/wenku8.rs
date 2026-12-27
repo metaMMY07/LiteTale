@@ -18,6 +18,7 @@ use crate::{
 };
 use anyhow::Ok;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::time::Duration;
 
 #[flutter_rust_bridge::frb]
@@ -90,37 +91,16 @@ pub async fn download_image(url: String) -> anyhow::Result<String> {
 
 pub async fn chapter_content(aid: String, cid: String) -> anyhow::Result<String> {
     let content = crate::get_chapter_content(&aid, &cid).await?;
+    Ok(normalize_chapter_content(&content))
+}
 
-    // 处理内容中的空白字符
-    let processed_content = content
-        .lines() // 按行分割
-        .filter(|line| !line.trim().is_empty()) // 移除空行
-        .collect::<Vec<&str>>()
-        .join("\n") // 重新组合，每行之间用单个换行符连接
-        .replace(|c: char| c.is_whitespace() && c != '\n', " "); // 将其他空白字符替换为空格
-
-    // 将连续的两个以上换行符替换为两个换行符
-    let mut result = String::new();
-    let mut newline_count = 0;
-
-    for c in processed_content.chars() {
-        if c == '\n' {
-            newline_count += 1;
-            if newline_count <= 2 {
-                result.push(c);
-            }
-        } else {
-            if newline_count > 2 {
-                // 如果之前有超过两个换行符，添加两个换行符
-                result.push('\n');
-                result.push('\n');
-            }
-            newline_count = 0;
-            result.push(c);
-        }
-    }
-
-    Ok(result)
+fn normalize_chapter_content(content: &str) -> String {
+    content
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.replace(|c: char| c.is_whitespace() && c != '\n', " "))
+        .collect::<Vec<String>>()
+        .join("\n")
 }
 
 pub async fn novel_info(aid: String) -> anyhow::Result<NovelInfo> {
@@ -394,15 +374,16 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
             .flat_map(|v| v.chapters.iter().map(|c| c.cid.clone()))
             .collect();
     }
+    let selected_cids: HashSet<&str> = cid_list.iter().map(String::as_str).collect();
 
     // 1. 先处理章节信息
     for volume in &volumes {
         let volume_id = volume.id.clone();
-        for chapter in &volume.chapters {
+        for (chapter_idx, chapter) in volume.chapters.iter().enumerate() {
             let chapter_id = chapter.cid.clone();
 
             // 检查章节是否在下载列表中
-            if cid_list.contains(&chapter_id) {
+            if selected_cids.contains(chapter_id.as_str()) {
                 // 检查章节是否已存在
                 if let Some(existing_chapter) =
                     novel_download_chapter::Entity::find_by_id(&chapter_id).await?
@@ -420,11 +401,6 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
                 // 章节不存在，插入新章节
                 let chapter_title = chapter.title.clone();
                 let chapter_url = chapter.url.clone();
-                let chapter_idx = volume
-                    .chapters
-                    .iter()
-                    .position(|c| c.cid == chapter.cid)
-                    .unwrap_or(0) as i32;
 
                 novel_download_chapter::Entity::upsert(
                     &chapter_id,
@@ -434,7 +410,7 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
                     &volume_id,
                     DOWNLOAD_STATUS_NOT_DOWNLOAD,
                     0, // 总图片数初始为0
-                    chapter_idx,
+                    chapter_idx as i32,
                 )
                 .await?;
             }
@@ -444,18 +420,25 @@ pub async fn download_novel(aid: String, cid_list: Vec<String>) -> anyhow::Resul
     // 2. 处理卷信息
     for (volume_idx, volume) in volumes.iter().enumerate() {
         let volume_id = volume.id.clone();
+        let volume_has_selected = volume
+            .chapters
+            .iter()
+            .any(|c| selected_cids.contains(c.cid.as_str()));
 
         // 检查卷是否已存在
-        if novel_download_volume::Entity::find_by_id(&volume_id)
-            .await?
-            .is_some()
+        if let Some(existing_volume) =
+            novel_download_volume::Entity::find_by_id(&volume_id).await?
         {
-            // 如果卷已存在，重置下载状态
-            novel_download_volume::Entity::update_download_status(
-                &volume_id,
-                DOWNLOAD_STATUS_NOT_DOWNLOAD,
-            )
-            .await?;
+            if should_reset_existing_volume_status(
+                volume_has_selected,
+                existing_volume.download_status,
+            ) {
+                novel_download_volume::Entity::update_download_status(
+                    &volume_id,
+                    DOWNLOAD_STATUS_NOT_DOWNLOAD,
+                )
+                .await?;
+            }
         } else {
             // 卷不存在，插入新卷
             let volume_title = volume.title.clone();
@@ -726,6 +709,13 @@ fn should_reset_existing_chapter_status(status: i32) -> bool {
     status == DOWNLOAD_STATUS_FAILED
 }
 
+fn should_reset_existing_volume_status(
+    volume_has_selected_chapter: bool,
+    existing_status: i32,
+) -> bool {
+    volume_has_selected_chapter || existing_status == DOWNLOAD_STATUS_FAILED
+}
+
 fn preserved_cover_status(existing_status: Option<i32>) -> i32 {
     if existing_status == Some(DOWNLOAD_STATUS_SUCCESS) {
         DOWNLOAD_STATUS_SUCCESS
@@ -737,9 +727,9 @@ fn preserved_cover_status(existing_status: Option<i32>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        compute_download_chapter_counts, preserved_cover_status,
-        should_reset_existing_chapter_status, DOWNLOAD_STATUS_FAILED,
-        DOWNLOAD_STATUS_NOT_DOWNLOAD, DOWNLOAD_STATUS_SUCCESS,
+        compute_download_chapter_counts, normalize_chapter_content, preserved_cover_status,
+        should_reset_existing_chapter_status, should_reset_existing_volume_status,
+        DOWNLOAD_STATUS_FAILED, DOWNLOAD_STATUS_NOT_DOWNLOAD, DOWNLOAD_STATUS_SUCCESS,
     };
 
     #[test]
@@ -782,5 +772,30 @@ mod tests {
             DOWNLOAD_STATUS_NOT_DOWNLOAD
         );
         assert_eq!(preserved_cover_status(None), DOWNLOAD_STATUS_NOT_DOWNLOAD);
+    }
+
+    #[test]
+    fn normalize_chapter_content_strips_blank_lines_and_normalizes_inline_ws() {
+        let input = "第一行\t制表符\r\n   \r\n\n第二行\u{3000}空格\n\n\n第三行";
+        assert_eq!(
+            normalize_chapter_content(input),
+            "第一行 制表符\n第二行 空格\n第三行"
+        );
+    }
+
+    #[test]
+    fn should_reset_existing_volume_status_preserves_unselected_completed_volumes() {
+        assert!(!should_reset_existing_volume_status(
+            false,
+            DOWNLOAD_STATUS_SUCCESS
+        ));
+        assert!(should_reset_existing_volume_status(
+            true,
+            DOWNLOAD_STATUS_SUCCESS
+        ));
+        assert!(should_reset_existing_volume_status(
+            false,
+            DOWNLOAD_STATUS_FAILED
+        ));
     }
 }

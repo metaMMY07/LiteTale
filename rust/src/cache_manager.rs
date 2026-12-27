@@ -10,9 +10,51 @@ use image::GenericImageView;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::fs as async_fs;
 use once_cell::sync::Lazy;
+
+static TEMP_FILE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn is_valid_chapter_content(content: &str) -> bool {
+    let trimmed = content.trim();
+    !trimmed.is_empty() && trimmed != "0"
+}
+
+async fn decode_image_dimensions(bytes: Vec<u8>) -> crate::Result<(u32, u32)> {
+    tokio::task::spawn_blocking(move || -> crate::Result<(u32, u32)> {
+        let img = ImageReader::new(std::io::Cursor::new(&bytes))
+            .with_guessed_format()?
+            .decode()?;
+        Ok(img.dimensions())
+    })
+    .await?
+}
+
+async fn write_file_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("cache");
+    let seq = TEMP_FILE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let temp_name = format!("{file_name}.tmp.{}.{seq}", std::process::id());
+    let temp_path = path.with_file_name(temp_name);
+    async_fs::write(&temp_path, bytes).await?;
+    if let Err(first_err) = async_fs::rename(&temp_path, path).await {
+        if path.exists() {
+            let _ = async_fs::remove_file(path).await;
+            if let Err(second_err) = async_fs::rename(&temp_path, path).await {
+                let _ = async_fs::remove_file(&temp_path).await;
+                return Err(second_err);
+            }
+            return Ok(());
+        }
+        let _ = async_fs::remove_file(&temp_path).await;
+        return Err(first_err);
+    }
+    Ok(())
+}
 
 // Cover downloads must not own a detail/catalog or chapter cache lock. Use a
 // full-key hash within separate pools rather than the last digit of a book ID.
@@ -47,6 +89,9 @@ pub async fn cleanup_image_cache() -> crate::Result<()> {
     let image_cache_dir = get_image_cache_dir();
     let seven_days_ago = Utc::now().timestamp() - (7 * 24 * 60 * 60);
     let expired_records = image_cache::Entity::expired_images(seven_days_ago).await?;
+    if expired_records.is_empty() {
+        return Ok(());
+    }
     // 删除过期的文件
     for record in &expired_records {
         let file_path = format!("{}/{}", image_cache_dir, record.url_md5);
@@ -77,27 +122,33 @@ pub async fn get_cached_image(img_url: String) -> crate::Result<String> {
 
     if let Some(a) = novel_download::Entity::find_by_image_url(img_url.as_str()).await? {
         if a.cover_download_status == 1 {
-            let novel_dir = Path::new(DOWNLOAD_FOLDER.get().unwrap()).join(&a.novel_id);
-            let picture_file_path = novel_dir.join("cover");
-            let path = picture_file_path.to_str().unwrap().to_string();
-            if is_usable_image(picture_file_path).await {
-                return Ok(path);
+            if let Some(download_folder) = DOWNLOAD_FOLDER.get() {
+                let novel_dir = Path::new(download_folder).join(&a.novel_id);
+                let picture_file_path = novel_dir.join("cover");
+                if let Some(path) = picture_file_path.to_str().map(str::to_owned) {
+                    if is_usable_image(picture_file_path).await {
+                        return Ok(path);
+                    }
+                }
             }
         }
     }
 
     if let Some(a) = novel_download_picture::Entity::find_by_url(img_url.as_str()).await? {
         if a.download_status == 1 {
-            let novel_dir = Path::new(DOWNLOAD_FOLDER.get().unwrap()).join(&a.aid);
-            let pic_md5 = if a.url_md5.is_empty() {
-                url_md5.as_str()
-            } else {
-                a.url_md5.as_str()
-            };
-            let picture_file_path = novel_dir.join(format!("picture_{}", pic_md5));
-            let path = picture_file_path.to_str().unwrap().to_string();
-            if is_usable_image(picture_file_path).await {
-                return Ok(path);
+            if let Some(download_folder) = DOWNLOAD_FOLDER.get() {
+                let novel_dir = Path::new(download_folder).join(&a.aid);
+                let pic_md5 = if a.url_md5.is_empty() {
+                    url_md5.as_str()
+                } else {
+                    a.url_md5.as_str()
+                };
+                let picture_file_path = novel_dir.join(format!("picture_{}", pic_md5));
+                if let Some(path) = picture_file_path.to_str().map(str::to_owned) {
+                    if is_usable_image(picture_file_path).await {
+                        return Ok(path);
+                    }
+                }
             }
         }
     }
@@ -114,14 +165,11 @@ pub async fn get_cached_image(img_url: String) -> crate::Result<String> {
     let buff = CLIENT.download_image(img_url.as_str()).await?;
 
     // 获取图片尺寸
-    let img = ImageReader::new(std::io::Cursor::new(&buff))
-        .with_guessed_format()?
-        .decode()?;
-    let (width, height) = img.dimensions();
+    let (width, height) = decode_image_dimensions(buff.clone()).await?;
 
     // 保存文件
     async_fs::create_dir_all(image_cache_dir).await?;
-    async_fs::write(&file_path, &buff).await?;
+    write_file_atomic(Path::new(&file_path), &buff).await?;
 
     // 保存数据库记录
     let cache = image_cache::Model {
@@ -162,13 +210,17 @@ pub(crate) async fn get_chapter_content(aid: &str, cid: &str) -> anyhow::Result<
                         }
 
                         // Refresh old downloaded chapter text once so illustrations appear.
-                        // If the network is unavailable, keep the existing offline text.
+                        // If the network is unavailable or returns empty/"0", keep offline text.
                         return match CLIENT.c_content(aid, cid).await {
-                            Ok(refreshed) => {
-                                let _ = tokio::fs::write(&chapter_file_path, &refreshed).await;
+                            Ok(refreshed) if is_valid_chapter_content(&refreshed) => {
+                                let _ = write_file_atomic(
+                                    &chapter_file_path,
+                                    refreshed.as_bytes(),
+                                )
+                                .await;
                                 Ok(refreshed)
                             }
-                            Err(_) => Ok(content),
+                            _ => Ok(content),
                         };
                     }
                 }
@@ -179,8 +231,7 @@ pub(crate) async fn get_chapter_content(aid: &str, cid: &str) -> anyhow::Result<
     // 先尝试从缓存获取（跳过无效的缓存内容）
     if let Some(cache) = chapter_cache::Entity::get_chapter_content(aid, cid).await? {
         if cache.download_time >= CHAPTER_IMAGE_PARSER_V2_EPOCH
-            && !cache.content.trim().is_empty()
-            && cache.content.trim() != "0"
+            && is_valid_chapter_content(&cache.content)
         {
             return Ok(cache.content);
         }
@@ -190,8 +241,14 @@ pub(crate) async fn get_chapter_content(aid: &str, cid: &str) -> anyhow::Result<
     let content = CLIENT.c_content(aid, cid).await?;
 
     // 保存到缓存
-    chapter_cache::Entity::save_chapter_content(aid.to_string(), cid.to_string(), content.clone())
+    if is_valid_chapter_content(&content) {
+        chapter_cache::Entity::save_chapter_content(
+            aid.to_string(),
+            cid.to_string(),
+            content.clone(),
+        )
         .await?;
+    }
 
     Ok(content)
 }
@@ -301,5 +358,49 @@ mod read_lock_tests {
         let mismatched: Option<Vec<i32>> =
             try_decode_fresh_cache(100, 110, Duration::from_secs(60), r#"{"a":1}"#);
         assert_eq!(mismatched, None);
+    }
+
+    #[test]
+    fn is_valid_chapter_content_rejects_empty_and_zero_placeholders() {
+        assert!(!is_valid_chapter_content(""));
+        assert!(!is_valid_chapter_content("   \n\t "));
+        assert!(!is_valid_chapter_content("0"));
+        assert!(!is_valid_chapter_content(" 0 \n"));
+        assert!(is_valid_chapter_content("第一章 正文"));
+    }
+
+    #[tokio::test]
+    async fn decode_image_dimensions_parses_png_and_rejects_invalid_bytes() {
+        let png: Vec<u8> = vec![
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+            0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99,
+            0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        ];
+        assert_eq!(decode_image_dimensions(png).await.unwrap(), (1, 1));
+        assert!(decode_image_dimensions(b"not an image".to_vec()).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn write_file_atomic_replaces_existing_file_without_leftover_temp() {
+        let dir = std::env::temp_dir().join(format!(
+            "litetale_atomic_test_{}",
+            std::process::id()
+        ));
+        let _ = async_fs::create_dir_all(&dir).await;
+        let path = dir.join("entry.bin");
+        write_file_atomic(&path, b"first").await.unwrap();
+        assert_eq!(async_fs::read(&path).await.unwrap(), b"first");
+        write_file_atomic(&path, b"second").await.unwrap();
+        assert_eq!(async_fs::read(&path).await.unwrap(), b"second");
+        let mut entries = async_fs::read_dir(&dir).await.unwrap();
+        let mut names = Vec::new();
+        while let Some(entry) = entries.next_entry().await.unwrap() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+        assert_eq!(names, vec!["entry.bin"]);
+        let _ = async_fs::remove_file(&path).await;
+        let _ = async_fs::remove_dir(&dir).await;
     }
 }
