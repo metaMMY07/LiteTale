@@ -59,21 +59,30 @@ String readerMarkText(String content, ReaderDocument? document) {
   return _documents[document] = text.toString();
 }
 
+bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
+
 /// Resolve an EPUB position between its paginated DOM and its plain transcript.
 /// The two layouts can insert different whitespace around the same characters.
 int? matchEpubTextOffset(String source, int offset, String target) {
   if (source == target) return offset.clamp(0, target.length);
   if (source.isEmpty || target.isEmpty) return null;
 
-  final center = offset.clamp(0, source.length - 1);
+  var center = offset.clamp(0, source.length - 1);
+  if (center > 0 && _isLowSurrogate(source.codeUnitAt(center))) center--;
   final priorLine = center == 0 ? -1 : source.lastIndexOf('\n', center - 1);
   final priorImage = source.lastIndexOf(_imageMarker, center);
-  final start = (center - 18).clamp(priorLine + 1, center);
+  var start = (center - 18).clamp(priorLine + 1, center);
+  if (start > 0 &&
+      start < source.length &&
+      _isLowSurrogate(source.codeUnitAt(start))) {
+    start--;
+  }
   final prefixStart =
       priorImage < start
           ? start
           : (priorImage + _imageMarker.length).clamp(start, center);
   var end = (center + 24).clamp(center, source.length);
+  if (end < source.length && _isLowSurrogate(source.codeUnitAt(end))) end++;
   final nextImage = source.indexOf(_imageMarker, center);
   if (nextImage >= 0 && nextImage < end) end = nextImage;
 

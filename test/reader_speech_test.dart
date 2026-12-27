@@ -314,6 +314,19 @@ void main() {
     expect(matchEpubTextOffset(dom, css, text), raw);
   });
 
+  test('matchEpubTextOffset snaps off UTF-16 low-surrogate boundaries', () {
+    const source = '甲🙂乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未𠮷申酉戌亥';
+    const target = '甲🙂乙丙丁  戊己庚辛壬癸子丑寅卯辰巳午未𠮷申酉戌亥';
+    final lowSurrogate = source.indexOf('𠮷') + 1;
+    final expected = target.indexOf('𠮷');
+    expect(matchEpubTextOffset(source, lowSurrogate, target), expected);
+
+    const startWrap = '一二三四五六七八九十甲乙丙丁戊己庚𠮷目标文字一二三四五六七八九十甲乙丙丁戊己庚🙂尾';
+    const targetWrap = '一二三四五六七八九十甲乙丙丁戊己庚𠮷  目标文字一二三四五六七八九十甲乙丙丁戊己庚🙂尾';
+    final at = startWrap.indexOf('目标');
+    expect(matchEpubTextOffset(startWrap, at, targetWrap), targetWrap.indexOf('目标'));
+  });
+
   test('segments preserve punctuation and skip illustrations', () {
     expect(
       ReaderSpeechPlan(

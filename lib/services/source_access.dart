@@ -260,11 +260,13 @@ class SourceBrowserCookie {
     final path = map['path']?.toString().trim() ?? '/';
     final rawExpiry = map['expiresAt'];
     DateTime? expiresAt;
-    if (rawExpiry is num && rawExpiry > 0) {
+    if (rawExpiry is num && rawExpiry.isFinite && rawExpiry > 0) {
+      const maxEpochMs = 8640000000000000;
+      final scaled = rawExpiry < 1000000000000 ? rawExpiry * 1000 : rawExpiry;
       final millis =
-          rawExpiry < 1000000000000
-              ? rawExpiry.toInt() * 1000
-              : rawExpiry.toInt();
+          scaled >= maxEpochMs
+              ? maxEpochMs
+              : scaled.truncate().clamp(1, maxEpochMs);
       expiresAt = DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
     }
     return SourceBrowserCookie(
@@ -754,11 +756,11 @@ class SourceSessionAuthority {
   SourceSessionRequestHeaders? headersFor(
     SourceSessionScope scope,
     Uri target,
-  ) => _grants[scope.key]?.headersFor(target);
+  ) => _grants[scope.key]?.headersFor(target, now: _now());
 
   bool hasGrant(SourceAccessIssue issue) {
     final grant = _grants[issue.sessionScope.key];
-    if (grant == null || grant.isExpired) return false;
+    if (grant == null || !grant.expiresAt.isAfter(_now())) return false;
     return grant.allows(issue.target);
   }
 

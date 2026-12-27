@@ -516,4 +516,42 @@ void main() {
     expect(bookCookie.matches(Uri.parse('https://example.com/books')), isFalse);
     expect(bookCookie.matches(Uri.parse('https://example.com')), isFalse);
   });
+
+  test('cookie fromChannel guards non-finite and far-future expiresAt values', () {
+    final origin = Uri.parse('https://example.com');
+    for (final bad in [double.infinity, double.nan, -10, 0]) {
+      final cookie = SourceBrowserCookie.fromChannel(
+        {'name': 'cf', 'value': '1', 'expiresAt': bad},
+        origin: origin,
+      );
+      expect(cookie, isNotNull);
+      expect(cookie!.expiresAt, isNull);
+    }
+    final farFuture = SourceBrowserCookie.fromChannel(
+      {'name': 'cf', 'value': '1', 'expiresAt': 1e20},
+      origin: origin,
+    );
+    expect(
+      farFuture!.expiresAt,
+      DateTime.fromMillisecondsSinceEpoch(8640000000000000, isUtc: true),
+    );
+  });
+
+  test('SourceSessionAuthority honors injected now clock in hasGrant and headersFor', () async {
+    var clock = DateTime.utc(2026, 12, 1, 12, 0);
+    final issue = _issue(Uri.parse('https://novel.example/api'));
+    final authority = SourceSessionAuthority(
+      reader: _Reader((issue) => _session(issue)),
+      probe: _Probe(true),
+      lifetime: const Duration(minutes: 5),
+      now: () => clock,
+    );
+    expect(await authority.confirm(issue), isTrue);
+    expect(authority.hasGrant(issue), isTrue);
+    expect(authority.headersFor(issue.sessionScope, issue.target), isNotNull);
+
+    clock = clock.add(const Duration(minutes: 6));
+    expect(authority.hasGrant(issue), isFalse);
+    expect(authority.headersFor(issue.sessionScope, issue.target), isNull);
+  });
 }

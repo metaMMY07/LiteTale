@@ -54,6 +54,7 @@ class BookCoverPreviewCache {
     final owned = image.clone();
     ui.Image? small;
     try {
+      if (owned.width <= 0 || owned.height <= 0) return null;
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       final fitted = applyBoxFit(
@@ -192,20 +193,23 @@ class BookCoverPreviewCache {
           pixels[p + 3] = 255;
         }
       }
-      final buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
-      final descriptor = ui.ImageDescriptor.raw(
-        buffer,
-        width: 32,
-        height: 48,
-        pixelFormat: ui.PixelFormat.rgba8888,
-      );
-      final codec = await descriptor.instantiateCodec();
+      ui.ImmutableBuffer? buffer;
+      ui.ImageDescriptor? descriptor;
+      ui.Codec? codec;
       try {
+        buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
+        descriptor = ui.ImageDescriptor.raw(
+          buffer,
+          width: 32,
+          height: 48,
+          pixelFormat: ui.PixelFormat.rgba8888,
+        );
+        codec = await descriptor.instantiateCodec();
         image = (await codec.getNextFrame()).image;
       } finally {
-        codec.dispose();
-        descriptor.dispose();
-        buffer.dispose();
+        codec?.dispose();
+        descriptor?.dispose();
+        buffer?.dispose();
       }
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) return null;
