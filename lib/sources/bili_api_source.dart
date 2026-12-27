@@ -246,10 +246,10 @@ class BiliApiSource implements BookSource {
         }
       }
 
+      final maxWorkers =
+          budget.maxConcurrentVolumes < 1 ? 1 : budget.maxConcurrentVolumes;
       final workerCount =
-          volumeRefs.length < budget.maxConcurrentVolumes
-              ? volumeRefs.length
-              : budget.maxConcurrentVolumes;
+          volumeRefs.length < maxWorkers ? volumeRefs.length : maxWorkers;
       await Future.wait(List.generate(workerCount, (_) => worker()));
       session.throwIfCancelled();
       final volumes = fetched
@@ -482,7 +482,7 @@ class _RequestSession {
     late StreamSubscription<List<int>> subscription;
     void fail(Object error) {
       if (!completer.isCompleted) completer.completeError(error);
-      unawaited(subscription.cancel());
+      unawaited(subscription.cancel().catchError((_) {}));
     }
 
     subscription = stream.listen(
@@ -659,7 +659,11 @@ String _statusFromLabels(List<String> labels) {
 
 String? _safeImageUrl(String raw) {
   final value = raw.trim();
-  if (value.isEmpty) return null;
+  if (value.isEmpty ||
+      value.length > 4096 ||
+      value.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+    return null;
+  }
   try {
     final parsed = Uri.parse(value);
     final resolved =
@@ -689,18 +693,20 @@ String _sanitizeChapterHtml(String source, List<_ChapterImage> images) {
     'svg',
     'math',
     'template',
+    'noscript',
     'link',
     'meta',
   };
 
-  void sanitize(dom.Node parent) {
+  void sanitize(dom.Node parent, [int depth = 0]) {
+    if (depth > 128) throw const FormatException('章节正文嵌套超过上限');
     for (final child in List<dom.Node>.from(parent.nodes)) {
       if (child is dom.Comment) {
         child.remove();
         continue;
       }
       if (child is! dom.Element) {
-        sanitize(child);
+        sanitize(child, depth + 1);
         continue;
       }
       final tag = child.localName;
@@ -725,7 +731,7 @@ String _sanitizeChapterHtml(String source, List<_ChapterImage> images) {
         continue;
       }
       child.attributes.clear();
-      sanitize(child);
+      sanitize(child, depth + 1);
     }
   }
 

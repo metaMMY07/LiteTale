@@ -247,4 +247,37 @@ void main() {
       );
     },
   );
+
+  test(
+    'chapter strips noscript/template and rejects deeply nested HTML',
+    () async {
+      final t = Transport((uri) async {
+        if (uri.path.endsWith('/456.html')) {
+          return response('''
+          <html><head><title>Ch - ESJ Zone</title></head><body>
+          <div class="forum-content">
+            <p>可见正文</p>
+            <noscript><p>hidden-noscript</p></noscript>
+            <template><p>hidden-template</p></template>
+          </div>
+          </body></html>''');
+        }
+        final open = '<div>' * 140;
+        final close = '</div>' * 140;
+        return response('''
+        <html><head><title>Ch - ESJ Zone</title></head><body>
+        <div class="forum-content">$open<p>deep</p>$close</div>
+        </body></html>''');
+      });
+      final api = source(t);
+      final chapter = await api.chapter('esj:123', 'esj:123:456');
+      expect(chapter.content, contains('可见正文'));
+      expect(chapter.content, isNot(contains('hidden-noscript')));
+      expect(chapter.content, isNot(contains('hidden-template')));
+      await expectLater(
+        api.chapter('esj:123', 'esj:123:457'),
+        throwsFormatException,
+      );
+    },
+  );
 }

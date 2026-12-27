@@ -134,6 +134,10 @@ class ComicRepository with ComicReaderSource {
     return '${config.sourceRevision}|${config.apiBase}|$authPart';
   }
 
+  void _fireAndForget(Future<void> future) {
+    unawaited(future.catchError((_) {}));
+  }
+
   void _syncCacheState() {
     final authGen = account.generation;
     if (authGen != _lastAuthGeneration) {
@@ -141,7 +145,7 @@ class ComicRepository with ComicReaderSource {
       clearMemoryCaches();
       final store = _diskCache;
       if (store != null && store.isInitialized) {
-        unawaited(store.clearComicSource(config.site.id));
+        _fireAndForget(store.clearComicSource(config.site.id));
       }
     }
     final store = _diskCache;
@@ -257,7 +261,7 @@ class ComicRepository with ComicReaderSource {
     await Future.wait([library.ensureLoaded(), account.ensureLoaded()]);
     final store = _diskCache;
     if (store != null && store.isInitialized) {
-      unawaited(
+      _fireAndForget(
         store.syncComicShelfBooks(
           config.site.id,
           library.bookmarks
@@ -419,6 +423,7 @@ class ComicRepository with ComicReaderSource {
     final scope = diskCacheScope;
     final key = _detailKey(comicId);
     final store = _diskCache;
+    final detailsEpoch = store?.detailsClearEpoch ?? 0;
     if (refresh) {
       _details.invalidate(key);
       _chapterPages.invalidateWhere(
@@ -427,7 +432,7 @@ class ComicRepository with ComicReaderSource {
         ),
       );
       if (store != null && store.isInitialized) {
-        unawaited(
+        _fireAndForget(
           store.removeComicDetail(
             siteId: config.site.id,
             scope: scope,
@@ -452,7 +457,10 @@ class ComicRepository with ComicReaderSource {
       }
       final loaded = await api.loadDetail(comicId, refresh: refresh);
       ReadRequest.current?.check();
-      if (store != null && store.isInitialized && account.generation == gen) {
+      if (store != null &&
+          store.isInitialized &&
+          account.generation == gen &&
+          store.detailsClearEpoch == detailsEpoch) {
         await store.writeComicDetail(
           siteId: config.site.id,
           scope: scope,
@@ -482,6 +490,7 @@ class ComicRepository with ComicReaderSource {
       generation: gen,
     );
     final store = _diskCache;
+    final detailsEpoch = store?.detailsClearEpoch ?? 0;
     if (refresh) _chapterPages.invalidate(key);
     return _chapterPages.getOrLoad(key, () async {
       if (!refresh && store != null && store.isInitialized) {
@@ -512,6 +521,7 @@ class ComicRepository with ComicReaderSource {
       if (store != null &&
           store.isInitialized &&
           account.generation == gen &&
+          store.detailsClearEpoch == detailsEpoch &&
           (loaded.items.isNotEmpty || loaded.total == 0)) {
         await store.writeComicChapterPage(
           siteId: config.site.id,
@@ -539,7 +549,7 @@ class ComicRepository with ComicReaderSource {
   }) async {
     final items = <ComicChapter>[];
     final seen = <String>{};
-    for (var page = 0; ; page++) {
+    for (var page = 0; page < 200 && items.length < 20000; page++) {
       final batch = await chapters(comicId, group: group, page: page);
       ReadRequest.current?.check();
       if (isStillCurrent?.call() == false) throw const ReadCancelled();
@@ -552,6 +562,7 @@ class ComicRepository with ComicReaderSource {
         return items;
       }
     }
+    return items;
   }
 
   ComicChapterContent? peekChapter(String comicId, String chapterId) {
@@ -586,13 +597,14 @@ class ComicRepository with ComicReaderSource {
     final scope = diskCacheScope;
     final key = _chapterKey(comicId, chapterId, generation: gen);
     final store = _diskCache;
+    final chaptersEpoch = store?.chaptersClearEpoch ?? 0;
     if (!isPrefetch) {
       touchRecentComic(comicId);
     }
     if (refresh) {
       _chapters.invalidate(key);
       if (store != null && store.isInitialized) {
-        unawaited(
+        _fireAndForget(
           store.removeComicChapter(
             siteId: config.site.id,
             scope: scope,
@@ -629,7 +641,8 @@ class ComicRepository with ComicReaderSource {
           store.isInitialized &&
           loaded.isComplete &&
           loaded.pages.isNotEmpty &&
-          account.generation == gen) {
+          account.generation == gen &&
+          store.chaptersClearEpoch == chaptersEpoch) {
         await store.writeComicChapter(
           siteId: config.site.id,
           scope: scope,
@@ -648,7 +661,7 @@ class ComicRepository with ComicReaderSource {
   void touchRecentComic(String comicId) {
     final store = _diskCache;
     if (store != null && store.isInitialized) {
-      unawaited(
+      _fireAndForget(
         store.touchRecentBook(
           SourceCacheStore.comicBookKey(config.site.id, comicId),
         ),
@@ -659,7 +672,7 @@ class ComicRepository with ComicReaderSource {
   void updateReadingWindow(String comicId, List<String> chapterIds) {
     final store = _diskCache;
     if (store != null && store.isInitialized) {
-      unawaited(
+      _fireAndForget(
         store.updateReadingWindow(
           SourceCacheStore.comicBookKey(config.site.id, comicId),
           chapterIds,
@@ -711,9 +724,9 @@ class ComicRepository with ComicReaderSource {
         detail.comic.pathWord,
       );
       if (saved) {
-        unawaited(store.pinShelfBook(bookKey));
+        _fireAndForget(store.pinShelfBook(bookKey));
       } else {
-        unawaited(store.unpinShelfBook(bookKey));
+        _fireAndForget(store.unpinShelfBook(bookKey));
       }
     }
     return saved;
@@ -749,7 +762,7 @@ class ComicRepository with ComicReaderSource {
     await library.removeBookmark(comicId);
     final store = _diskCache;
     if (store != null && store.isInitialized) {
-      unawaited(
+      _fireAndForget(
         store.unpinShelfBook(
           SourceCacheStore.comicBookKey(config.site.id, comicId),
         ),
@@ -761,7 +774,7 @@ class ComicRepository with ComicReaderSource {
     await library.removeHistory(comicId);
     final store = _diskCache;
     if (store != null && store.isInitialized) {
-      unawaited(
+      _fireAndForget(
         store.forgetRecentBook(
           SourceCacheStore.comicBookKey(config.site.id, comicId),
         ),
@@ -780,7 +793,7 @@ class ComicRepository with ComicReaderSource {
     final store = _diskCache;
     if (store != null && store.isInitialized) {
       for (final comicId in removedIds) {
-        unawaited(
+        _fireAndForget(
           store.forgetRecentBook(
             SourceCacheStore.comicBookKey(config.site.id, comicId),
           ),

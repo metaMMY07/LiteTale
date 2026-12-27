@@ -671,6 +671,53 @@ void main() {
         );
       },
     );
+
+    test(
+      'chapter strips noscript, rejects control-char image URLs, and caps DOM depth',
+      () async {
+        final source = BiliApiSource(
+          client: MockClient((request) async {
+            final cid = int.parse(request.url.path.split('/').last);
+            if (cid == 101) {
+              return _jsonResponse(
+                _envelope({
+                  'nid': 42,
+                  'vid': 1,
+                  'cid': 101,
+                  'title': 'Chapter',
+                  'content':
+                      '<p>正常正文</p><noscript><p>hidden-noscript</p></noscript>'
+                      '<img src="https://img.example/a\nb.jpg">',
+                  'images': [
+                    {'src': 'https://img.example/c\rb.jpg', 'alt': 'bad'},
+                  ],
+                }),
+              );
+            }
+            final open = '<div>' * 140;
+            final close = '</div>' * 140;
+            return _jsonResponse(
+              _envelope({
+                'nid': 42,
+                'vid': 1,
+                'cid': 102,
+                'title': 'Deep',
+                'content': '$open<p>deep</p>$close',
+                'images': const [],
+              }),
+            );
+          }),
+        );
+        final chapter = await source.chapter('bili:42', 'bili:42:101');
+        expect(chapter.content, contains('正常正文'));
+        expect(chapter.content, isNot(contains('hidden-noscript')));
+        expect(chapter.content, isNot(contains('<!--image-->')));
+        await expectLater(
+          source.chapter('bili:42', 'bili:42:102'),
+          throwsFormatException,
+        );
+      },
+    );
   });
 }
 

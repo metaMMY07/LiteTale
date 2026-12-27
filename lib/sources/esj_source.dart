@@ -58,13 +58,13 @@ class EsjSource implements BookSource {
     }
     final deadline = DateTime.now().add(_budget);
     final task = _tail.then((_) async {
+      if (_cooldown?.isAfter(DateTime.now()) == true) {
+        throw const EsjSourceException('ESJ 请求过于频繁，请稍后重试');
+      }
       final wait = _next.difference(DateTime.now());
       if (wait > Duration.zero) await Future<void>.delayed(wait);
       var remaining = deadline.difference(DateTime.now());
       if (remaining <= Duration.zero) throw TimeoutException('ESJ 请求排队超时');
-      if (_cooldown?.isAfter(DateTime.now()) == true) {
-        throw const EsjSourceException('ESJ 请求过于频繁，请稍后重试');
-      }
       _next = DateTime.now().add(spacing);
       if (remaining > const Duration(seconds: 12)) {
         remaining = const Duration(seconds: 12);
@@ -401,17 +401,18 @@ class EsjSource implements BookSource {
     if (body == null) throw const EsjSourceException('本章正文未公开或需要原站登录，请前往原站确认');
     final copy = body.clone(true);
     for (final element in copy.querySelectorAll(
-      'script,style,iframe,form,button,object,embed,svg,canvas,nav',
+      'script,style,iframe,form,button,object,embed,svg,canvas,nav,noscript,template',
     )) {
       element.remove();
     }
-    void sanitize(dom.Node node) {
+    void sanitize(dom.Node node, [int depth = 0]) {
+      if (depth > 128) throw const FormatException('ESJ 正文嵌套超过上限');
       if (node is dom.Text) node.text = node.text.replaceAll('<!--', '＜!--');
       for (final child in node.nodes.toList()) {
         if (child is dom.Comment) {
           child.remove();
         } else {
-          sanitize(child);
+          sanitize(child, depth + 1);
         }
       }
     }

@@ -1199,6 +1199,125 @@ void main() {
       expect(images.peek(page), isNull);
     },
   );
+
+  test(
+    'clearDetails/clearChapters block stale writes and catalogForResume stops at safety cap',
+    () async {
+      final store = SourceCacheStore();
+      await store.initialize(tempDir.path);
+      addTearDown(store.dispose);
+
+      final detailGate = Completer<void>();
+      final chapterGate = Completer<void>();
+      final detailStarted = Completer<void>();
+      final chapterStarted = Completer<void>();
+
+      final repo = _makeRepo(
+        store: store,
+        handler: (request) async {
+          final path = request.url.path;
+          if (path.endsWith('/comic2/c-epoch')) {
+            if (!detailStarted.isCompleted) detailStarted.complete();
+            await detailGate.future;
+            return _json({
+              'code': 200,
+              'results': {
+                'comic': {
+                  'uuid': 'c-epoch-id',
+                  'path_word': 'c-epoch',
+                  'name': 'Epoch Comic',
+                  'cover': 'https://img.example/cover.png',
+                },
+                'groups': {
+                  'default': {'name': '默认', 'path_word': 'default', 'count': 1},
+                },
+              },
+            });
+          }
+          if (path.contains('/chapter/ch-epoch') ||
+              path.contains('/chapter2/ch-epoch')) {
+            if (!chapterStarted.isCompleted) chapterStarted.complete();
+            await chapterGate.future;
+            return _json({
+              'code': 200,
+              'results': {
+                'chapter': {
+                  'uuid': 'ch-epoch',
+                  'name': '第1话',
+                  'comic_path_word': 'c-epoch',
+                  'size': 1,
+                  'contents': [
+                    {'url': 'https://img.example/p0.png'},
+                  ],
+                  'words': [0],
+                },
+              },
+            });
+          }
+          if (path.contains('/group/default/chapters')) {
+            final offset =
+                int.tryParse(request.url.queryParameters['offset'] ?? '0') ?? 0;
+            return _json({
+              'code': 200,
+              'results': {
+                'total': 999999,
+                'limit': 1,
+                'offset': offset,
+                'list': [
+                  {
+                    'uuid': 'ch-$offset',
+                    'name': '第${offset + 1}话',
+                    'size': 1,
+                    'index': offset,
+                  },
+                ],
+              },
+            });
+          }
+          return _json({'code': 200, 'results': {}});
+        },
+      );
+      addTearDown(repo.close);
+
+      final detailFuture = repo.detail('c-epoch');
+      await detailStarted.future;
+      await store.clearDetails();
+      detailGate.complete();
+      await detailFuture;
+      await store.flush();
+      expect(
+        store.readComicDetailBundleSync(
+          siteId: ComicSite.copy.id,
+          scope: repo.diskCacheScope,
+          comicId: 'c-epoch',
+          site: ComicSite.copy,
+        ),
+        isNull,
+      );
+
+      final chapterFuture = repo.chapter('c-epoch', 'ch-epoch');
+      await chapterStarted.future;
+      await store.clearChapters();
+      chapterGate.complete();
+      await chapterFuture;
+      await store.flush();
+      expect(
+        store.hasComicChapterSync(
+          siteId: ComicSite.copy.id,
+          scope: repo.diskCacheScope,
+          comicId: 'c-epoch',
+          chapterId: 'ch-epoch',
+        ),
+        isFalse,
+      );
+
+      final resumed = await repo.catalogForResume(
+        'c-cap',
+        chapterId: 'never-found',
+      );
+      expect(resumed, hasLength(200));
+    },
+  );
 }
 
 class _GatedComicImageStore extends SourceCacheStore {
